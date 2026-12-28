@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Character report</title>
+<style>
+:root { color-scheme: dark; --bg: #14130f; --panel: #1d1b16; --line: #38342a; --text: #ebe5d6; --muted: #a49c88; --accent: #d9b76a;
+  --rare: #f0c64a; --uncommon: #c9a2f5; --enhance: #8fc6f2; --unique: #6fd46f; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, sans-serif; }
+header { position: sticky; top: 0; z-index: 1; padding: 12px 20px 0; background: var(--panel); border-bottom: 1px solid var(--line); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+h1 { margin: 0 12px 0 0; font-size: 16px; font-weight: 600; }
+#summary, #status, .muted { color: var(--muted); }
+#status { min-height: 1.45em; margin-left: auto; }
+input, select, button { height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
+input { flex: 1 1 260px; min-width: 0; }
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+nav { display: flex; gap: 4px; margin-top: 10px; overflow-x: auto; }
+nav button { flex: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); }
+nav button[aria-selected=true] { color: var(--text); border-color: var(--accent); }
+main { padding: 12px 20px 40px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.text { white-space: pre-line; color: var(--muted); max-width: 60ch; }
+td.nowrap { white-space: nowrap; }
+.rare { color: var(--rare); } .uncommon { color: var(--uncommon); } .enhance { color: var(--enhance); } .unique { color: var(--unique); }
+.empty { padding: 32px 0; color: var(--muted); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <h1>Character report</h1><span id="summary"></span><span id="status" role="status"></span>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <input id="search" type="search" placeholder="Search items, skills, attributes and quests" aria-label="Search" autofocus>
+    <select id="place" aria-label="Item location"></select>
+    <button id="copy-shown" type="button">Copy shown</button>
+    <button id="copy-all" type="button">Copy all as JSON</button>
+  </div>
+  <nav role="tablist" aria-label="Sections"></nav>
+</header>
+<main id="view" role="tabpanel"></main>
+<script id="data" type="application/json">__REPORT__</script>
+<script>
+"use strict";
+const report = JSON.parse(document.getElementById("data").textContent);
+const $ = (id) => document.getElementById(id);
+const text = (value) => value === null || value === undefined ? "" : String(value);
+const character = report.character;
+const sections = {
+  items: { label: "Items", rows: report.items, columns: [
+    ["Name", (r) => r.name, (r) => r.rarity], ["Qty", (r) => r.quantity, "num"], ["Location", (r) => r.location, "nowrap"],
+    ["Slot", (r) => r.slot, "num"], ["Type", (r) => r.type, "nowrap"], ["Details", (r) => r.details, "text"]] },
+  skills: { label: "Skills", rows: character?.skills ?? null, columns: [
+    ["Name", (r) => r.name], ["Bar slot", (r) => r.barSlot, "num"], ["Profession", (r) => r.profession, "nowrap"],
+    ["Attribute", (r) => r.attribute, "nowrap"], ["Type", (r) => r.type, "nowrap"], ["Elite", (r) => r.elite ? "Yes" : ""], ["Description", (r) => r.description, "text"]] },
+  attributes: { label: "Attributes", rows: character?.attributes ?? null, columns: [
+    ["Name", (r) => r.name], ["Rank without bonuses", (r) => r.rank, "num"]] },
+  quests: { label: "Quests", rows: report.quests, columns: [
+    ["Name", (r) => r.name], ["Selected", (r) => r.selected ? "Yes" : ""], ["Completed", (r) => r.completed ? "Yes" : ""], ["Region", (r) => r.region, "nowrap"], ["From", (r) => r.giver, "nowrap"],
+    ["Start map", (r) => r.startMap], ["Target map", (r) => r.targetMap],
+    ["Text", (r) => [...(r.objectives ?? []).map((o) => `${o.done ? "✓" : "•"} ${o.text}`), r.description].filter(Boolean).join("\n") || "Not loaded by the game", "text"]] },
+};
+let active = "items";
+
+const places = [...new Set(report.items.map((item) => item.location))];
+$("place").append(new Option("All locations", ""), ...places.map((place) => new Option(place, place)));
+$("summary").textContent = [character?.professions?.join(" / "), report.map, new Date(report.at).toLocaleString()].filter(Boolean).join(" · ");
+
+/** Every word must occur somewhere in the row's visible text. */
+function matching(id) {
+  const words = $("search").value.toLowerCase().split(/\s+/u).filter(Boolean);
+  const { rows, columns } = sections[id];
+  return (rows ?? []).filter((row) => {
+    if (id === "items" && $("place").value && row.location !== $("place").value) return false;
+    const haystack = columns.map(([, read]) => text(read(row))).join(" ").toLowerCase();
+    return words.every((word) => haystack.includes(word));
+  });
+}
+
+function render() {
+  document.querySelector("nav").replaceChildren(...Object.entries(sections).map(([id, section]) => {
+    const tab = document.createElement("button");
+    tab.type = "button"; tab.role = "tab"; tab.dataset.id = id;
+    tab.ariaSelected = String(id === active); tab.tabIndex = id === active ? 0 : -1;
+    tab.textContent = `${section.label} ${section.rows ? matching(id).length : "–"}`;
+    return tab;
+  }));
+  $("place").hidden = active !== "items";
+  const { rows, columns } = sections[active];
+  const shown = matching(active);
+  if (shown.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = rows ? "Nothing matches the search." : "The game did not provide this section.";
+    $("view").replaceChildren(empty);
+    return;
+  }
+  const table = document.createElement("table");
+  const head = table.createTHead().insertRow();
+  for (const [label, , kind] of columns) {
+    const cell = document.createElement("th");
+    cell.scope = "col"; cell.textContent = label; if (kind === "num") cell.className = "num";
+    head.append(cell);
+  }
+  const body = table.createTBody();
+  for (const row of shown) {
+    const line = body.insertRow();
+    for (const [, read, kind] of columns) {
+      const cell = line.insertCell();
+      cell.textContent = text(read(row));
+      cell.className = text(typeof kind === "function" ? kind(row) : kind);
+    }
+  }
+  $("view").replaceChildren(table);
+}
+
+async function copy(value, message) {
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(value, null, 2));
+    $("status").textContent = message;
+  } catch {
+    $("status").textContent = "Copy failed. The browser blocked the clipboard.";
+  }
+}
+
+$("search").addEventListener("input", render);
+$("place").addEventListener("change", render);
+$("copy-shown").addEventListener("click", () => {
+  const rows = matching(active);
+  void copy({ [active]: rows }, `Copied ${rows.length} ${active}.`);
+});
+$("copy-all").addEventListener("click", () => void copy(report, "Copied the full report."));
+document.querySelector("nav").addEventListener("click", (event) => {
+  const tab = event.target.closest("button");
+  if (tab) { active = tab.dataset.id; render(); document.querySelector("nav [aria-selected=true]").focus(); }
+});
+document.querySelector("nav").addEventListener("keydown", (event) => {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+  if (!step) return;
+  const ids = Object.keys(sections);
+  active = ids[(ids.indexOf(active) + step + ids.length) % ids.length];
+  render(); document.querySelector("nav [aria-selected=true]").focus();
+});
+render();
+</script>
+</body>
+</html>

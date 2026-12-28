@@ -34,6 +34,7 @@ const FEATURE_NAMES = Object.freeze({
   effectIconGeometry: "FEATURE_EFFECT_ICON_GEOMETRY",
   alcoholObservation: "FEATURE_ALCOHOL_OBSERVATION",
   progressObservation: "FEATURE_PROGRESS_OBSERVATION",
+  inventoryObservation: "FEATURE_INVENTORY_OBSERVATION",
 } as const);
 
 const DISPATCH_NAMES = Object.freeze({

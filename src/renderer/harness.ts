@@ -227,6 +227,7 @@ const developerProgramNames: Readonly<Record<
   'xunlai-storage': 'Xunlai Storage',
   'reconnect-probe': 'Reconnect Probe',
   'effect-observer': 'Effect Observer',
+  'inventory-observer': 'Inventory Observer',
 });
 const developerProgram = native().init.enhancementProgram;
 if (developerProgram !== 'none') {

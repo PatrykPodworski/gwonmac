@@ -680,6 +680,23 @@ describe("Companion kernel", () => {
     assert.deepEqual(changed.slots[1]?.professions, [1, 5]);
   });
 
+  it("reads a character skill list longer than the account's", async () => {
+    const kernel = await createKernel({ partyDetail: true });
+    installGameGraph(kernel.view);
+    installPartyDetailGraph(kernel.view);
+    const list = ADDRESSES.world + DETAIL.characterSkills;
+    kernel.view.setUint32(list + 4, 76, true);
+    kernel.view.setUint32(list + 8, 76, true);
+    kernel.view.setUint32(ADDRESSES.characterSkillBuffer + 75 * 4, 1 << 18, true);
+    assert.equal(kernel.init({ features: TOOLBOX_FEATURES }), 1);
+    kernel.tick();
+
+    assert.deepEqual(readyParty(kernel.party()).characterSkills, {
+      knownThrough: 2_432,
+      unlocked: [202, 216, 2_418],
+    });
+  });
+
   it("keeps character unlocks when the account table fails closed", async () => {
     const kernel = await createKernel({ partyDetail: true });
     installGameGraph(kernel.view);

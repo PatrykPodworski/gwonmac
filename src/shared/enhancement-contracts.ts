@@ -23,6 +23,7 @@ export const ENHANCEMENT_PROGRAMS = [
   "xunlai-storage",
   "reconnect-probe",
   "effect-observer",
+  "inventory-observer",
 ] as const;
 
 export type EnhancementProgram = (typeof ENHANCEMENT_PROGRAMS)[number];
@@ -450,6 +451,9 @@ export function enhancementCapabilitiesFor(
     // that required Core installs in production.
     case "reconnect-probe": return ENHANCEMENT_CAPABILITY_PRESETS.reconnect;
     case "effect-observer": return ENHANCEMENT_CAPABILITY_PRESETS.effectObserver;
+    // The item reader relies on the offsets that Quick Item Move certifies.
+    // The release Tools profile is the one derived artifact already proved.
+    case "inventory-observer": return ENHANCEMENT_CAPABILITY_PRESETS.all;
   }
 }
 
