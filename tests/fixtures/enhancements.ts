@@ -709,6 +709,8 @@ export async function createKernel(
     agentFacing: 0x50,
     agentHealth: 0x134,
     agentTraits: 0x15c,
+    agentProfession: 0x10e,
+    worldNpcs: 0x7fc,
   } as const)) {
     setConfigField(
       config,

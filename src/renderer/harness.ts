@@ -572,6 +572,7 @@ window.gwToolsSettings = () => Object.freeze({
   eliteSkillsEnabled: appSettings?.eliteSkillsEnabled ?? true,
   eliteMissionMapMarkers: appSettings?.eliteMissionMapMarkers ?? "saved",
   minimapEnabled: appSettings?.minimapEnabled ?? false,
+  minimapAllQuests: appSettings?.minimapAllQuests ?? false,
   minimapLetters: appSettings?.minimapLetters ?? true,
   minimapSkillRanges: appSettings?.minimapSkillRanges ?? true,
   minimapQuestPath: appSettings?.minimapQuestPath ?? true,

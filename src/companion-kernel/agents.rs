@@ -1,5 +1,5 @@
 //! Bounded publication of the agents around the current player, for the
-//! minimap, and of the active quest marker. It publishes positions, facing and
+//! minimap, and of the quest markers. It publishes positions, facing and
 //! certified state bits, never a name, a pointer or a health value.
 //!
 //! Agents are published only in PvE with a known player, so a loading screen
@@ -29,6 +29,15 @@ const AREA_SPIRITS: [u32; 3] = [2_927, 2_937, 2_926];
 
 /// One quest-log record. The proved "set active quest" function searches the
 /// log with this stride and tests both marker coordinates for infinity.
+/// One class record of a non-player character, and the tag of its number.
+const CLASS_BYTES: u32 = 0x30;
+const CLASS_FLAGS: u32 = 0x10;
+const CLASS_PROFESSION: u32 = 0x14;
+const CLASS_TAG: u32 = 0x2000_0000;
+/// The game's own target filter refuses an agent of such a class.
+const CLASS_HIDDEN: u32 = 0x1_0000;
+const PROFESSIONS: u32 = 10;
+
 const QUEST_BYTES: u32 = 0x34;
 const QUEST_MARKER: u32 = 0x18;
 const MAX_QUESTS: u32 = 1_024;
@@ -42,15 +51,19 @@ struct Table {
     size: u32,
     /// Bytes every record needs for the furthest certified field.
     record_bytes: u32,
+    classes: u32,
+    class_count: u32,
 }
 
-unsafe fn table(layout: Layout) -> Option<Table> {
+unsafe fn table(layout: Layout, game: u32) -> Option<Table> {
     if layout.agent_status == 0
         || layout.agent_login_number == 0
         || layout.agent_allegiance == 0
         || layout.agent_facing == 0
         || layout.agent_health == 0
         || layout.agent_traits == 0
+        || layout.agent_profession == 0
+        || layout.world_npcs == 0
     {
         return None;
     }
@@ -72,10 +85,33 @@ unsafe fn table(layout: Layout) -> Option<Table> {
         layout.agent_health,
         layout.agent_traits,
         layout.agent_player_number & !3,
+        layout.agent_profession & !3,
     ]
     .into_iter()
     .max()?;
-    Some(Table { buffer, size, record_bytes: checked_add(furthest, 4)? })
+    let (classes, class_count) = unsafe { class_table(layout, game) }.unwrap_or((0, 0));
+    Some(Table { buffer, size, record_bytes: checked_add(furthest, 4)?, classes, class_count })
+}
+
+unsafe fn class_table(layout: Layout, game: u32) -> Option<(u32, u32)> {
+    let world = offset(game, layout.world_context)
+        .and_then(|at| unsafe { pointer(at, checked_add(layout.world_npcs, 12)?) })?;
+    let classes = unsafe { read_u32(offset(world, layout.world_npcs)?) }?;
+    let count = unsafe { read_u32(offset(world, checked_add(layout.world_npcs, 8)?)?) }?;
+    (classes != 0 && contains(classes, checked_mul(count, CLASS_BYTES)?)).then_some((classes, count))
+}
+
+/// The flags and the profession of a character class; zeros when it is unknown.
+unsafe fn class_of(table: &Table, class: u32) -> (u32, u32) {
+    let index = class ^ CLASS_TAG;
+    if index >= table.class_count {
+        return (0, 0);
+    }
+    let word = |field: u32| indexed(table.classes, index, CLASS_BYTES)
+        .and_then(|record| offset(record, field))
+        .and_then(|at| unsafe { read_u32(at) })
+        .unwrap_or(0);
+    (word(CLASS_FLAGS), word(CLASS_PROFESSION))
 }
 
 unsafe fn read_agent(layout: Layout, table: &Table, id: u32) -> Option<AgentRecord> {
@@ -91,6 +127,7 @@ unsafe fn read_agent(layout: Layout, table: &Table, id: u32) -> Option<AgentReco
     if !finite_position(x) || !finite_position(y) || !facing.iter().all(|part| (-1.01..=1.01).contains(part)) {
         return None;
     }
+    let mut model = 0;
     let state = match word(layout.agent_type)? {
         // Only a living record has the fields below.
         LIVING_AGENT_TYPE => {
@@ -102,7 +139,17 @@ unsafe fn read_agent(layout: Layout, table: &Table, id: u32) -> Option<AgentReco
             let traits = word(layout.agent_traits)?;
             let player = word(layout.agent_login_number)? != 0;
             let bit = |set: bool, value: u32| if set { value } else { 0 };
-            let creature = word(layout.agent_player_number & !3)? >> ((layout.agent_player_number & 3) * 8) & 0xffff;
+            let class = word(layout.agent_player_number & !3)?;
+            let creature = class & 0xffff;
+            let (class_flags, class_profession) = if player { (0, 0) } else { unsafe { class_of(table, class) } };
+            if class_flags & CLASS_HIDDEN != 0 {
+                return None;
+            }
+            if !player {
+                model = creature;
+            }
+            let own = word(layout.agent_profession & !3)? >> ((layout.agent_profession & 3) * 8) & 0xff;
+            let profession = if own != 0 { own } else { class_profession };
             let spirit = AREA_SPIRITS.iter().position(|known| !player && *known == creature);
             side | bit(word(layout.agent_status)? & STATUS_DEAD != 0, AGENT_DEAD)
                 | bit(player, AGENT_PLAYER)
@@ -110,17 +157,17 @@ unsafe fn read_agent(layout: Layout, table: &Table, id: u32) -> Option<AgentReco
                 | bit(traits & TRAIT_QUEST != 0, AGENT_QUEST)
                 | bit(float(layout.agent_health)? <= HURT_HEALTH, AGENT_HURT)
                 | spirit.map_or(0, |index| (index as u32 + 1) << AGENT_SPIRIT_SHIFT)
+                | if profession <= PROFESSIONS { profession << AGENT_PROFESSION_SHIFT } else { 0 }
         },
         ITEM_AGENT_TYPE => AGENT_ITEM,
         GADGET_AGENT_TYPE => AGENT_GADGET,
         _ => return None,
     };
-    Some(AgentRecord { id, state, x, y, facing })
+    Some(AgentRecord { id, state, x, y, facing, model })
 }
 
-/// The marker of the active quest. An infinite coordinate means the quest has
-/// no place on this map.
-unsafe fn read_objective(layout: Layout, game: u32) -> Option<(f32, f32)> {
+/// The quest log: the active quest's number, the records and their count.
+unsafe fn quest_log(layout: Layout, game: u32) -> Option<(u32, u32, u32)> {
     if layout.world_context == 0 || layout.world_active_quest == 0 || layout.world_quest_log == 0 {
         return None;
     }
@@ -129,27 +176,30 @@ unsafe fn read_objective(layout: Layout, game: u32) -> Option<(f32, f32)> {
     let active = unsafe { read_u32(offset(world, layout.world_active_quest)?) }?;
     let log = offset(world, layout.world_quest_log)?;
     let size = unsafe { read_u32(offset(log, 8)?) }?;
-    if active == 0 || size == 0 || size > MAX_QUESTS {
+    if size == 0 || size > MAX_QUESTS {
         return None;
     }
-    let records = unsafe { pointer(log, checked_mul(size, QUEST_BYTES)?) }?;
-    for index in 0..size {
-        let quest = indexed(records, index, QUEST_BYTES)?;
-        if unsafe { read_u32(quest) }? == active {
-            let marker = offset(quest, QUEST_MARKER)?;
-            let x = unsafe { read_f32(marker) }?;
-            let y = unsafe { read_f32(offset(marker, 4)?) }?;
-            return if finite_position(x) && finite_position(y) { Some((x, y)) } else { None };
-        }
+    Some((active, unsafe { pointer(log, checked_mul(size, QUEST_BYTES)?) }?, size))
+}
+
+/// A quest's number and marker. An infinite coordinate means the quest has no
+/// place on this map.
+unsafe fn read_quest(records: u32, index: u32) -> Option<(u32, [f32; 2])> {
+    let quest = indexed(records, index, QUEST_BYTES)?;
+    let marker = offset(quest, QUEST_MARKER)?;
+    let x = unsafe { read_f32(marker) }?;
+    let y = unsafe { read_f32(offset(marker, 4)?) }?;
+    if !finite_position(x) || !finite_position(y) {
+        return None;
     }
-    None
+    Some((unsafe { read_u32(quest) }?, [x, y]))
 }
 
 struct Source {
     layout: Layout,
     table: Table,
     player: AgentRecord,
-    objective: Option<(f32, f32)>,
+    quests: Option<(u32, u32, u32)>,
 }
 
 /// Writes one complete publication. The odd sequence brackets the records as
@@ -161,13 +211,21 @@ unsafe fn publish(flags: u32, map_id: u32, source: Option<Source>) {
     let mut flags = flags;
     let mut count = 0;
     let mut position = (0.0, 0.0);
-    let mut marker = (0.0, 0.0);
+    let mut marker = [0.0, 0.0];
+    let mut quest_count = 0;
     let mut player_state = 0;
     let mut facing = [0.0, 0.0];
-    if let Some(Source { layout, table, player, objective }) = source {
-        if let Some(objective) = objective {
-            flags |= FLAG_AGENTS_OBJECTIVE;
-            marker = objective;
+    if let Some(Source { layout, table, player, quests }) = source {
+        let (active, records, size) = quests.unwrap_or((0, 0, 0));
+        for index in 0..size {
+            let Some((id, place)) = (unsafe { read_quest(records, index) }) else { continue };
+            if id == active {
+                flags |= FLAG_AGENTS_OBJECTIVE;
+                marker = place;
+            } else if quest_count < QUEST_RECORDS {
+                unsafe { write_volatile(addr_of_mut!((*target).quests[quest_count]), place) };
+                quest_count += 1;
+            }
         }
         position = (player.x, player.y);
         player_state = player.state;
@@ -199,9 +257,10 @@ unsafe fn publish(flags: u32, map_id: u32, source: Option<Source>) {
         write_volatile(addr_of_mut!((*target).count), count as u32);
         write_volatile(addr_of_mut!((*target).player_x), position.0);
         write_volatile(addr_of_mut!((*target).player_y), position.1);
-        write_volatile(addr_of_mut!((*target).objective_x), marker.0);
-        write_volatile(addr_of_mut!((*target).objective_y), marker.1);
+        write_volatile(addr_of_mut!((*target).objective_x), marker[0]);
+        write_volatile(addr_of_mut!((*target).objective_y), marker[1]);
         write_volatile(addr_of_mut!((*target).player_state), player_state);
+        write_volatile(addr_of_mut!((*target).quest_count), quest_count as u32);
         write_volatile(addr_of_mut!((*target).player_facing), facing);
         write_volatile(addr_of_mut!((*target).sequence), next);
         SEQUENCE = next;
@@ -224,10 +283,10 @@ pub(crate) unsafe fn tick(layout: Layout) {
         GameState::Loading => return unsafe { publish(FLAG_AGENTS_LOADING, 0, None) },
         GameState::Ready { .. } | GameState::Unavailable => return unsafe { publish(0, 0, None) },
     };
-    let source = unsafe { table(layout) }.and_then(|table| {
+    let source = unsafe { table(layout, game) }.and_then(|table| {
         let id = unsafe { find_player_agent(layout, player_number) }?;
         let player = unsafe { read_agent(layout, &table, id) }?;
-        Some(Source { layout, table, player, objective: unsafe { read_objective(layout, game) } })
+        Some(Source { layout, table, player, quests: unsafe { quest_log(layout, game) } })
     });
     match source {
         Some(source) => unsafe { publish(FLAG_AGENTS_READY, map_id, Some(source)) },

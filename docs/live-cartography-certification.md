@@ -57,6 +57,9 @@ Enable **Minimap** in Settings → Maps. Compare it with the native Compass.
 | Use Heart of Shadow on a target | You land on the ring, at the end of the purple line. |
 | Use Shadow Walk, then let it end | You return to the purple square. |
 | Press **Mark target**, then select another agent | The first agent stays yellow. |
+| Compare the characters with the screen | No mark stands where the game shows nobody. |
+| Meet bosses of different professions | Each has the color of its profession. |
+| Turn on **All quests** | Each quest with a place on this map has a dark green mark. |
 | Open the World Map | The minimap hides, and returns when the World Map closes. |
 
 ### Compass ranges

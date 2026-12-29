@@ -22,11 +22,11 @@ async function showMinimap(page: Page) {
     const content: Content = {
       direction: { x: 0, y: 1 }, player: { x: 0, y: 0, facing: { x: 0, y: 1 }, dead: false }, ranges: [], targetId: 2, objective: { x: -40_000, y: 0 },
       route: [{ x: 0, y: 0 }, { x: 0, y: -2_500 }, { x: -40_000, y: -2_500 }], theme: "color",
-      shape: "circle", letters: true, marked: new Set(), escape: false, returnPlace: null,
+      quests: [], shape: "circle", letters: true, marked: new Set(), escape: false, returnPlace: null,
       // Ground north of the player, with a slanted west side.
       corners: Float32Array.of(-4_000, 5_000, 5_000, -1_000, 5_000, 0),
       agents: [{ id: 2, x: 2_500, y: 0, facing: { x: 1, y: 0 }, kind: "enemy", dead: false, player: false,
-        boss: false, quest: false, hurt: false, spirit: null }],
+        boss: false, quest: false, hurt: false, spirit: null, profession: null, model: 0 }],
     };
     window.minimapShown = true;
     window.minimapSquare = false;

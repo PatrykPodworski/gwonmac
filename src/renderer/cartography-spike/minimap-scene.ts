@@ -52,6 +52,8 @@ export type MinimapScene = Readonly<{
   /** The way to the objective, from the player. */
   route: readonly Readonly<{ x: number; y: number }>[];
   objective: MinimapObjective | null;
+  /** Quests that are not active. */
+  quests: readonly MinimapObjective[];
   /** Half the length of the cross in the middle while the view is away from the player. */
   cross: number | null;
   /** The point of the edge to the north. */
@@ -72,7 +74,11 @@ const LOOKS = Object.freeze({
   neutral: ["#0000dc", 100],
   enemy: ["#f00000", 100],
 } as const);
-const HURT_ENEMY = "#a00000";
+const HURT_SHADE = 0x50;
+/** From Warrior to Dervish. */
+const PROFESSION_COLORS = Object.freeze([
+  "#eeaa33", "#55aa00", "#4444bb", "#00aa55", "#8800aa", "#bb3333", "#aa0088", "#00aaaa", "#996600", "#7777cc",
+]);
 const DEAD_FRIEND = "#00640064";
 const SELF = "#ff8000";
 const DEAD_SELF = "#ff800064";
@@ -100,15 +106,20 @@ const LAYERS = Object.keys(LOOKS) as (keyof typeof LOOKS)[];
 const TARGET_LAYER = LAYERS.length;
 const PLAYER_LAYER = TARGET_LAYER + 1;
 
+const darker = (color: string) => `#${[1, 3, 5].map((at) =>
+  Math.max(0, Number.parseInt(color.slice(at, at + 2), 16) - HURT_SHADE).toString(16).padStart(2, "0")).join("")}`;
+
 function lookOf(agent: NearbyAgent): Readonly<{ layer: number; color: string; units: number }> {
   if (agent.dead) {
     const friend = agent.kind !== "enemy" && agent.kind !== "neutral";
     return { layer: 0, color: friend ? DEAD_FRIEND : LOOKS.dead[0], units: LOOKS.dead[1] };
   }
   const [color, units] = LOOKS[agent.kind];
+  const alive = agent.kind === "enemy" && agent.boss && agent.profession !== null
+    ? PROFESSION_COLORS[agent.profession - 1]! : color;
   return {
     layer: agent.player ? PLAYER_LAYER : LAYERS.indexOf(agent.kind),
-    color: agent.kind === "enemy" && agent.hurt ? HURT_ENEMY : color,
+    color: agent.kind === "enemy" && agent.hurt ? darker(alive) : alive,
     units: agent.boss ? BOSS_SIZE : units,
   };
 }
@@ -126,6 +137,7 @@ export function projectMinimap(input: Readonly<{
   targetId: number | null;
   objective: Readonly<{ x: number; y: number }> | null;
   route: readonly Readonly<{ x: number; y: number }>[] | null;
+  quests: readonly Readonly<{ x: number; y: number }>[];
   ranges: readonly CompassRangeSelection[];
   theme: CompassRangeTheme;
   ground: MinimapGroundPlace | null;
@@ -207,15 +219,18 @@ export function projectMinimap(input: Readonly<{
     return Object.freeze({ x: center + right, y: center + down });
   });
 
-  let objective: MinimapObjective | null = null;
-  if (input.objective !== null) {
-    const { right, down } = place(input.objective);
+  const questMark = (quest: Readonly<{ x: number; y: number }>): MinimapObjective => {
+    const { right, down } = place(quest);
     const distance = reach(right, down);
     const edge = radius * 0.95;
-    objective = Object.freeze(distance <= edge
+    return Object.freeze(distance <= edge
       ? { x: center + right, y: center + down, angle: null }
       : { x: center + right / distance * edge, y: center + down / distance * edge, angle: Math.atan2(right, -down) });
-  }
+  };
+  const objective = input.objective === null ? null : questMark(input.objective);
+  // Several quests can lead to one place.
+  const others = new Map(input.quests
+    .filter(({ x, y }) => x !== input.objective?.x || y !== input.objective.y).map((quest) => [`${quest.x}:${quest.y}`, quest]));
 
   const ring = (x: number, y: number, units: number, color: string, opacity: number) =>
     Object.freeze({ x, y, radius: units * scale, color, opacity });
@@ -270,7 +285,7 @@ export function projectMinimap(input: Readonly<{
   return Object.freeze({
     shape: input.shape, lines: Object.freeze(lines), letters: Object.freeze(letters),
     center, radius, ground, rings: Object.freeze(rings), areas: Object.freeze(areas), dots: Object.freeze(dots),
-    route: Object.freeze(route), objective,
+    route: Object.freeze(route), objective, quests: Object.freeze([...others.values()].map(questMark)),
     cross: input.pan.x === 0 && input.pan.y === 0 ? null : CROSS_UNITS * scale,
     north: Object.freeze({ ...edgeOf(0, 1, 0), angle: Math.atan2(-sin, cos) }),
   });

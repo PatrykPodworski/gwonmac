@@ -134,6 +134,7 @@ export class LauncherOrchestrator {
         eliteSkillsEnabled: settings.eliteSkillsEnabled,
         eliteMissionMapMarkers: settings.eliteMissionMapMarkers,
         minimapEnabled: settings.minimapEnabled,
+        minimapAllQuests: settings.minimapAllQuests,
         minimapLetters: settings.minimapLetters,
         minimapSkillRanges: settings.minimapSkillRanges,
         minimapQuestPath: settings.minimapQuestPath,

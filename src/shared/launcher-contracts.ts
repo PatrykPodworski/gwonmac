@@ -241,6 +241,7 @@ export interface LauncherSettings {
   readonly eliteSkillsEnabled: boolean;
   readonly eliteMissionMapMarkers: EliteMissionMapMarkers;
   readonly minimapEnabled: boolean;
+  readonly minimapAllQuests: boolean;
   readonly minimapLetters: boolean;
   readonly minimapSkillRanges: boolean;
   readonly minimapQuestPath: boolean;
@@ -471,7 +472,7 @@ export function parseLauncherSettingsPatch(value: unknown): LauncherSettingsPatc
     "cartographyRevealMode",
     "cartographyPresetLibrary", "cartographyWalkabilityOpacity", "cartographyGridOpacity",
     "cartographyControlIdleOpacity", "eliteSkillsEnabled", "eliteMissionMapMarkers",
-    "minimapEnabled", "minimapLetters", "minimapSkillRanges", "minimapQuestPath", "minimapRotation", "minimapShape", "minimapRange", "minimapPlacement",
+    "minimapEnabled", "minimapAllQuests", "minimapLetters", "minimapSkillRanges", "minimapQuestPath", "minimapRotation", "minimapShape", "minimapRange", "minimapPlacement",
   ], "launcher settings patch");
   const result: { -readonly [K in keyof LauncherSettings]?: LauncherSettings[K] } = {};
   if (source.uiStyle !== undefined) {
@@ -507,7 +508,7 @@ export function parseLauncherSettingsPatch(value: unknown): LauncherSettingsPatc
     "reminderCons", "reminderPcons", "reminderAlcohol", "reminderBeforeEnd", "reminderAtEnd", "reminderSound",
     "cartographyOverlayEnabled", "cartographyGridEnabled", "cartographyCompassGridEnabled", "compassRangeIndicatorsEnabled",
     "compassRangeEarshotEnabled", "compassRangeCastEnabled", "compassRangeSpiritEnabled", "compassRangeSpiritExtendedEnabled",
-    "eliteSkillsEnabled", "minimapEnabled", "minimapLetters", "minimapSkillRanges", "minimapQuestPath",
+    "eliteSkillsEnabled", "minimapEnabled", "minimapAllQuests", "minimapLetters", "minimapSkillRanges", "minimapQuestPath",
   ] as const) {
     if (source[key] === undefined) continue;
     if (typeof source[key] !== "boolean") throw new Error(`${key} must be a boolean`);

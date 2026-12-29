@@ -12,7 +12,7 @@ const AGENT_TABLE = 0x28_0000;
 
 type Agent = Readonly<{
   id: number; x: number; y: number; allegiance: number;
-  status?: number; login?: number; type?: number; self?: boolean;
+  status?: number; profession?: number; login?: number; type?: number; self?: boolean;
   model?: number; facing?: readonly [number, number]; health?: number; traits?: number;
 }>;
 
@@ -37,6 +37,7 @@ function installAgents(view: DataView, agents: readonly Agent[], slots: number, 
     view.setUint32(at + 0x13c, agent.status ?? 0, true);
     view.setUint32(at + 0x184, agent.login ?? 0, true);
     view.setUint8(at + 0x1b5, agent.allegiance);
+    view.setUint8(at + 0x10e, agent.profession ?? 0);
   }
 }
 
@@ -97,6 +98,41 @@ test("facing, boss glow, quest marker, lost health and area spirits are copied",
   assert.deepEqual([facing.x.toFixed(2), facing.y.toFixed(2)], ["-0.60", "0.80"]);
 });
 
+test("a hidden character is skipped, and a profession comes from the agent or its class", async () => {
+  const { kernel, state } = await fixture([
+    SELF,
+    { id: 4, x: 1, y: 1, allegiance: 3, model: 1 },
+    { id: 5, x: 1, y: 1, allegiance: 3, model: 2 },
+    { id: 6, x: 1, y: 1, allegiance: 3, model: 2, profession: 5 },
+    { id: 7, x: 1, y: 1, allegiance: 3, model: 3 },
+    { id: 8, x: 1, y: 1, allegiance: 1, model: 9, login: 6, profession: 10 },
+    { id: 9, x: 1, y: 1, allegiance: 0, type: 0x400, model: 1 },
+  ]);
+  const classes = 0x29_0000;
+  const world = kernel.view.getUint32(ADDRESSES.game + 0x2c, true);
+  const define = (index: number, flags: number, profession: number) => {
+    kernel.view.setUint32(classes + index * 0x30 + 0x10, flags, true);
+    kernel.view.setUint32(classes + index * 0x30 + 0x14, profession, true);
+  };
+  define(1, 0x1_0000, 1);
+  define(2, 0x30, 3);
+  define(3, 0, 11);
+  kernel.view.setUint32(world + 0x7fc, classes, true);
+  kernel.view.setUint32(world + 0x804, 3, true);
+  const seen = () => {
+    kernel.tick();
+    const ready = state();
+    return ready.status === "ready" ? ready.agents.map(({ id, profession, model }) => [id, profession, model]) : ready;
+  };
+  // Class 3 is outside the table, so nothing is known about it.
+  assert.deepEqual(seen(), [[5, 3, 2], [6, 5, 2], [7, null, 3], [8, 10, 0], [9, null, 0]]);
+  kernel.view.setUint32(world + 0x804, 4, true);
+  assert.deepEqual(seen(), [[5, 3, 2], [6, 5, 2], [7, null, 3], [8, 10, 0], [9, null, 0]]);
+  // Without a class table every character stays visible.
+  kernel.view.setUint32(world + 0x7fc, 0, true);
+  assert.deepEqual(seen(), [[4, null, 1], [5, null, 2], [6, 5, 2], [7, null, 3], [8, 10, 0], [9, null, 0]]);
+});
+
 test("items and gadgets follow the characters and never push one out", async () => {
   const items = Array.from({ length: 254 }, (_, index): Agent => ({ id: index + 10, x: index, y: 0, allegiance: 0, type: 0x400 }));
   const { kernel, state } = await fixture([
@@ -148,11 +184,21 @@ test("the active quest's marker is the objective, wherever it is in the log", as
     return ready.status === "ready" ? ready.objective : ready;
   };
   assert.deepEqual(objective(550), { x: -23_172, y: 17_315 });
+  const others = () => { const ready = state(); return ready.status === "ready" ? ready.quests : ready; };
+  assert.deepEqual(others(), [{ x: 1, y: 2 }]);
   assert.equal(objective(564), null);
   assert.equal(objective(999), null);
   assert.equal(objective(0), null);
+  // Without an active quest every other marker stays.
+  assert.deepEqual(others(), [{ x: 1, y: 2 }, { x: -23_172, y: 17_315 }]);
+  for (let index = 0; index < 40; index += 1) quest(index, 700 + index, index, 5);
+  kernel.view.setUint32(world + 0x534, 40, true);
+  assert.deepEqual(objective(739), { x: 39, y: 5 });
+  const many = others();
+  assert.deepEqual("length" in many && [many.length, many.at(-1)], [32, { x: 31, y: 5 }]);
   kernel.view.setUint32(world + 0x534, 5_000, true);
   assert.equal(objective(550), null);
+  assert.deepEqual(others(), []);
 });
 
 test("a map load, a PvP map and a missing player withdraw every agent", async () => {

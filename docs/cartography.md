@@ -237,8 +237,8 @@ square. **Compass letters** shows N, E, S and W.
 **Range** is the distance from the player to the edge, from 1,500 to 25,000 units.
 
 The current target has a yellow border. The active quest has a star, or an arrow at
-the edge when it is outside the range. The minimap hides while the World Map is
-open.
+the edge when it is outside the range. **All quests** also marks the other quests of the log in dark green; it is
+off by default. The minimap hides while the World Map is open.
 
 **Path to quest** draws the way from you to the objective. It is on by default. The
 reachability kernel copies each way between two reachable trapezoids, so the path
@@ -256,17 +256,19 @@ drag to move, pull the corner to resize, then select the lock. The box keeps its
 
 The companion kernel publishes at most 256 agents, characters first. Each has a
 position, a facing, a kind, and state bits: dead, player, boss, quest giver, and
-90% health or less. Three area spirits have a number. It never publishes a name, a
+90% health or less. Three area spirits have a number. A character also has its profession, and a
+non-player its creature number. The kernel skips a character that the game's own target filter hides.
+It also publishes at most 32 markers of other quests. It never publishes a name, a
 health value, or a pointer. It publishes only in PvE with a known player. A map load, a PvP map, a
 torn publication, or 500 ms without an update hides the minimap. The fields
-are proved from eight official functions; a changed function withdraws only
+are proved from eleven official functions; a changed function withdraws only
 `agentObservation`.
 
 | Mark | Meaning |
 | --- | --- |
 | Orange, with a point | You, and the direction you look |
 | Red, dark red | Enemy, enemy at 90% health or less |
-| Large | Boss |
+| Large, in a profession color | Boss |
 | Green, light green, star | Ally or player, other character, quest giver |
 | Olive, small teal, blue | Spirit or pet, minion, neutral creature |
 | Black, faint green | Dead enemy, dead friend |

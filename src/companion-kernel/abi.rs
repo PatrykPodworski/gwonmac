@@ -113,6 +113,8 @@ pub(crate) const AGENT_HURT: u32 = 1 << 12;
 pub(crate) const AGENT_ITEM: u32 = 7;
 pub(crate) const AGENT_GADGET: u32 = 8;
 pub(crate) const AGENT_SPIRIT_SHIFT: u32 = 16;
+pub(crate) const AGENT_PROFESSION_SHIFT: u32 = 24;
+pub(crate) const QUEST_RECORDS: usize = 32;
 
 pub(crate) const SKILL_SLOT_BYTES: u32 = size_of::<SkillSlotSnapshot>() as u32;
 pub(crate) const SKILL_SLOT_MAGIC: u32 = 0x534b_5747;
@@ -404,6 +406,8 @@ pub(crate) struct Layout {
     pub(crate) agent_facing: u32,
     pub(crate) agent_health: u32,
     pub(crate) agent_traits: u32,
+    pub(crate) agent_profession: u32,
+    pub(crate) world_npcs: u32,
 }
 
 impl Layout {
@@ -551,6 +555,8 @@ impl Layout {
         agent_facing: 0,
         agent_health: 0,
         agent_traits: 0,
+        agent_profession: 0,
+        world_npcs: 0,
     };
 }
 
@@ -637,7 +643,8 @@ pub(crate) struct ProgressSnapshot {
 
 /// One agent. `state` holds the certified side (1-6), `AGENT_ITEM` or
 /// `AGENT_GADGET` in its low byte, then the `AGENT_*` bits, then the number of
-/// an area spirit. `facing` is the cosine and sine of its direction.
+/// an area spirit and the profession. `facing` is the cosine and sine of its
+/// direction. `model` is the creature number, zero for a player or a thing.
 #[derive(Clone, Copy)]
 #[repr(C)]
 pub(crate) struct AgentRecord {
@@ -646,6 +653,7 @@ pub(crate) struct AgentRecord {
     pub(crate) x: f32,
     pub(crate) y: f32,
     pub(crate) facing: [f32; 2],
+    pub(crate) model: u32,
 }
 
 #[repr(C)]
@@ -662,6 +670,9 @@ pub(crate) struct AgentSnapshot {
     pub(crate) objective_y: f32,
     pub(crate) player_state: u32,
     pub(crate) player_facing: [f32; 2],
+    /// Markers of the quests that are not active.
+    pub(crate) quest_count: u32,
+    pub(crate) quests: [[f32; 2]; QUEST_RECORDS],
     pub(crate) agents: [AgentRecord; AGENT_RECORDS],
 }
 
@@ -843,8 +854,8 @@ pub(crate) struct PartySnapshot {
     pub(crate) character_skills: [u32; SKILL_UNLOCK_WORDS],
 }
 
-const _: [(); 620] = [(); size_of::<Layout>()];
-const _: [(); 6196] = [(); size_of::<AgentSnapshot>()];
+const _: [(); 628] = [(); size_of::<Layout>()];
+const _: [(); 7480] = [(); size_of::<AgentSnapshot>()];
 const _: [(); 18616] = [(); size_of::<ProgressSnapshot>()];
 const _: [(); 72] = [(); size_of::<CharacterRecord>()];
 const _: [(); 4632] = [(); size_of::<CharacterListSnapshot>()];

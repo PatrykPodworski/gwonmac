@@ -12,6 +12,7 @@ const BACKDROP = "rgb(0 0 0 / 20%)";
 const GROUND_SHADOW = "#120808";
 const TARGET = "#ffff00";
 const QUEST = "#22ef22";
+const OTHER_QUEST = "#006400";
 const NORTH = "#ff8000";
 const CROSS = "#881188";
 /** Share of a color channel that shading adds in the middle and takes at the edge. */
@@ -150,13 +151,14 @@ export function paintMinimap(
     });
   }
 
-  if (scene.objective !== null) {
-    const { x, y, angle } = scene.objective;
+  const paintQuest = ({ x, y, angle }: NonNullable<MinimapScene["objective"]>, color: string) => {
     // The marker grows and shrinks by 30% about every two seconds, and the star turns.
     const phase = now === null ? 0 : now * 0.003;
     const size = radius * (1 + Math.sin(phase) * 0.3);
-    paintMarker(QUEST, () => at(x, y, angle ?? phase / 5, size, () => trace(context, angle === null ? QUEST_STAR : QUEST_ARROW)));
-  }
+    paintMarker(color, () => at(x, y, angle ?? phase / 5, size, () => trace(context, angle === null ? QUEST_STAR : QUEST_ARROW)));
+  };
+  for (const quest of scene.quests) paintQuest(quest, OTHER_QUEST);
+  if (scene.objective !== null) paintQuest(scene.objective, QUEST);
   context.font = "bold 13px sans-serif";
   context.textAlign = "center";
   context.textBaseline = "middle";

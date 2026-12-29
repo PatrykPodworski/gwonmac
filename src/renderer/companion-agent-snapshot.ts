@@ -12,11 +12,14 @@ const ABI = COMPANION_ABI.agents;
 const MAGIC = 0x4147_5747;
 const FLAGS = Object.freeze({ ready: 1, loading: 2, truncated: 4, objective: 8 });
 const KNOWN_FLAGS = FLAGS.ready | FLAGS.loading | FLAGS.truncated | FLAGS.objective;
-const RECORDS_AT = 52;
-const RECORD_BYTES = 24;
+const QUEST_LIMIT = 32;
+const RECORDS_AT = 312;
+const RECORD_BYTES = 28;
 const STATE = Object.freeze({ dead: 1 << 8, player: 1 << 9, boss: 1 << 10, quest: 1 << 11, hurt: 1 << 12 });
 const SPIRIT_SHIFT = 16;
-const KNOWN_STATE = 0xff | STATE.dead | STATE.player | STATE.boss | STATE.quest | STATE.hurt | 0xff << SPIRIT_SHIFT;
+const PROFESSION_SHIFT = 24;
+const PROFESSIONS = 10;
+const KNOWN_STATE = 0xff | 0xf << PROFESSION_SHIFT | STATE.dead | STATE.player | STATE.boss | STATE.quest | STATE.hurt | 0xff << SPIRIT_SHIFT;
 const KINDS = Object.freeze(["ally", "neutral", "enemy", "spirit", "minion", "npc", "item", "gadget"] as const);
 /** Spirits that change the rules of a whole area. */
 const AREA_SPIRITS = Object.freeze([null, "edge-of-extinction", "quickening-zephyr", "winnowing"] as const);
@@ -38,6 +41,10 @@ export type NearbyAgent = Readonly<{
   /** At or below 90% health. */
   hurt: boolean;
   spirit: (typeof AREA_SPIRITS)[number];
+  /** From 1, Warrior, to 10, Dervish. */
+  profession: number | null;
+  /** The creature number; zero for a player or a thing. */
+  model: number;
 }>;
 export type NearbyAgentState =
   | Readonly<{ status: "waiting"; reason: "loading" | "unavailable" | "snapshot" }>
@@ -48,6 +55,8 @@ export type NearbyAgentState =
       player: Readonly<{ x: number; y: number; facing: Direction; dead: boolean }>;
       /** Where the active quest leads on this map, however far away it is. */
       objective: Readonly<{ x: number; y: number }> | null;
+      /** Markers of the other quests in the log. */
+      quests: readonly Readonly<{ x: number; y: number }>[];
       /** The map holds more agents than one publication can carry. */
       truncated: boolean;
       agents: readonly NearbyAgent[];
@@ -74,36 +83,42 @@ export function readCompanionAgents(buffer: ArrayBuffer, pointer: number): Nearb
   if ((flags & FLAGS.ready) === 0) {
     return waiting((flags & FLAGS.loading) !== 0 ? "loading" : "unavailable");
   }
-  const direction = (at: number): Direction =>
+  const point = (at: number): Direction =>
     Object.freeze({ x: view.getFloat32(at, true), y: view.getFloat32(at + 4, true) });
   const player = Object.freeze({
-    x: view.getFloat32(24, true), y: view.getFloat32(28, true), facing: direction(44),
+    x: view.getFloat32(24, true), y: view.getFloat32(28, true), facing: point(44),
     dead: (view.getUint32(40, true) & STATE.dead) !== 0,
   });
   if (mapId === 0 || !validDirection(player.facing) || !validPosition(player.x) || !validPosition(player.y)) return waiting("snapshot");
   const objective = (flags & FLAGS.objective) === 0
     ? null : Object.freeze({ x: view.getFloat32(32, true), y: view.getFloat32(36, true) });
   if (objective !== null && (!validPosition(objective.x) || !validPosition(objective.y))) return waiting("snapshot");
+  const questCount = view.getUint32(52, true);
+  if (questCount > QUEST_LIMIT) return waiting("snapshot");
+  const quests = Array.from({ length: questCount }, (_, index) => point(56 + index * 8));
+  if (!quests.every(({ x, y }) => validPosition(x) && validPosition(y))) return waiting("snapshot");
   const agents: NearbyAgent[] = [];
   for (let index = 0; index < count; index += 1) {
     const at = RECORDS_AT + index * RECORD_BYTES;
     const state = view.getUint32(at + 4, true);
     const kind = KINDS[(state & 0xff) - 1];
-    const spirit = AREA_SPIRITS[state >>> SPIRIT_SHIFT];
-    const facing = direction(at + 16);
+    const spirit = AREA_SPIRITS[state >>> SPIRIT_SHIFT & 0xff];
+    const profession = state >>> PROFESSION_SHIFT;
+    const facing = point(at + 16);
     const x = view.getFloat32(at + 8, true);
     const y = view.getFloat32(at + 12, true);
-    if (kind === undefined || spirit === undefined || (state & ~KNOWN_STATE) !== 0
+    if (kind === undefined || spirit === undefined || (state & ~KNOWN_STATE) !== 0 || profession > PROFESSIONS
       || !validDirection(facing) || !validPosition(x) || !validPosition(y)) return waiting("snapshot");
     agents.push(Object.freeze({
       id: view.getUint32(at, true), x, y, facing, kind, spirit,
+      profession: profession === 0 ? null : profession, model: view.getUint32(at + 24, true),
       dead: (state & STATE.dead) !== 0, player: (state & STATE.player) !== 0, boss: (state & STATE.boss) !== 0,
       quest: (state & STATE.quest) !== 0, hurt: (state & STATE.hurt) !== 0,
     }));
   }
   if (view.getUint32(8, true) !== sequence) return waiting("snapshot");
   return Object.freeze({
-    status: "ready", sequence, mapId, player, objective,
+    status: "ready", sequence, mapId, player, objective, quests: Object.freeze(quests),
     truncated: (flags & FLAGS.truncated) !== 0, agents: Object.freeze(agents),
   });
 }

@@ -120,7 +120,9 @@ export const COMPANION_KERNEL_DYLINK0 = Object.freeze([
   //               data and adds its pointer, sequence and copy flag.
   // 4724 -> 4772: nearby agents add eight certified layout words, a pointer, a
   //               sequence and three spirit numbers; the 6196-byte snapshot remains host-owned.
-  0x01, 0x05, 0xa4, 0x25, 0x03, 0x00, 0x00,
+  // 4772 -> 4788: profession and character class add two layout words to the
+  //               zero and the live layout; the snapshot is now 7480 bytes.
+  0x01, 0x05, 0xb4, 0x25, 0x03, 0x00, 0x00,
 ]);
 
 const WASM_PAGE_BYTES = 65_536;

@@ -6,7 +6,7 @@ import type { NearbyAgent } from "../../src/renderer/companion-agent-snapshot.js
 
 const agent = (value: Partial<NearbyAgent>): NearbyAgent =>
   ({ id: 7, x: 0, y: 0, facing: { x: 1, y: 0 }, kind: "enemy", dead: false, player: false,
-    boss: false, quest: false, hurt: false, spirit: null, ...value });
+    boss: false, quest: false, hurt: false, spirit: null, profession: null, model: 0, ...value });
 
 test("Heart of Shadow and Viper's Defense are escape skills", () => {
   assert.deepEqual([[1_032, 0], [0, 769], [1_031, 770], []].map(hasEscapeSkill), [true, true, false, false]);

@@ -487,7 +487,7 @@ export interface KnownEnhancementBuild {
       areaInfo: ProgressIndexedAccessor;
     }>;
   }>;
-  /** Side, state, facing and health of a living agent, and the active quest. */
+  /** Side, state, facing, health and class of a living agent, and the quest log. */
   agentObservation?: Readonly<{
     layout: EnhancementAgentLayout;
     accessors: Readonly<{
@@ -499,6 +499,9 @@ export interface KnownEnhancementBuild {
       displayedHealth: AgentFieldAccessor;
       bossGlow: AgentFieldAccessor;
       questMarker: AgentFieldAccessor;
+      targetFilter: AgentFieldAccessor;
+      classRecord: AgentFieldAccessor;
+      profession: AgentFieldAccessor;
     }>;
   }>;
   /**

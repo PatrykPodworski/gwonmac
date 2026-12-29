@@ -110,6 +110,10 @@ GWCA supplied the hypotheses. These functions in the current client support them
 | `0x15c`, bit `0x400` | Boss | `8341` sets `0xc00`, then gives the model a colored glow. |
 | `0x15c`, bit `0x2` | Quest giver | `8260` puts an icon above the agent, then sets the bit. `8261` clears both. |
 
+| Character number `+0xf4`, tag `0x20000000` | Class of a non-player | `9135` finds the 0x30-byte class record at world context `+0x7fc`, count at `+0x804`. |
+| Class `+0x10`, bit `0x10000` | Hidden | `8344`, the game's target filter, refuses such a character at once. |
+| `0x10e`, class `+0x14` | Profession | `8241` reads the agent's byte, else the class record. |
+
 Not confirmed live: each of these fields, the item type `0x400`, the gadget type
 `0x200`, and the creature numbers 2926, 2927, and 2937 of the area spirits.
 

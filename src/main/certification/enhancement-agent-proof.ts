@@ -1,8 +1,8 @@
 /**
  * Proves the fields the minimap reader copies: side, login number, state bits,
- * facing and health of a living agent, and the active quest.
+ * facing, health and class of a living agent, and the quest log.
  *
- * Eight official functions use these fields with known meaning. Each role below
+ * Eleven official functions use these fields with known meaning. Each role below
  * names its own. The field offsets stay inside each reviewed fingerprint, so
  * only calls and static addresses can move. A changed function withdraws the minimap agents only.
  */
@@ -84,14 +84,34 @@ const QUEST_MARKER_ROLE = semanticRole(254,
   "9809de2f0bb6349ce55809189bb5818d1ced715e84f7f95b51f95f7e3902d307",
   inOrder(spans("function-index", [27, 37, 77, 183, 214, 237], "quest-marker.call")), ["i32", "i32"], []);
 
+/** The game's own target filter. It refuses a character whose class has bit 0x10000. */
+const TARGET_FILTER_ROLE = semanticRole(710,
+  "60ed47d6d5cdb7dc70b9a98437a5b1a39d8881be77bb0c63134eb7504bce3127",
+  inOrder(spans("function-index", [16], "target-filter.class")), ["i32", "i32", "i32"], ["i32"]);
+
+/** Finds the 0x30-byte class record of a character number with tag 0x20000000. */
+const CLASS_RECORD_ROLE = semanticRole(191,
+  "d03610309b9ad841b0c0a9523ec0eb11372dfb1d99329b1c2cf014b046780c1f",
+  inOrder(
+    spans("function-index", [6, 86, 144, 184], "class-record.call"),
+    spans("immutable-data", [71, 77, 129, 135, 169, 175], "class-record.text"),
+  ), ["i32"], ["i32"]);
+
+/** Reads a profession from the agent, else from its class record at 0x14. */
+const PROFESSION_ROLE = semanticRole(57,
+  "edd387c1cc595ece24b1d17f4d903896074849d914d824ce08ebfd81f4f84384",
+  inOrder(spans("function-index", [28], "profession.class")), ["i32", "i32"], ["i32"]);
+
 const ROLES = Object.freeze({ side: SIDE_ROLE, nameColor: NAME_COLOR_ROLE, deadStatus: DEAD_STATUS_ROLE,
   setActiveQuest: SET_ACTIVE_QUEST_ROLE, runDirection: RUN_DIRECTION_ROLE,
-  displayedHealth: DISPLAYED_HEALTH_ROLE, bossGlow: BOSS_GLOW_ROLE, questMarker: QUEST_MARKER_ROLE });
+  displayedHealth: DISPLAYED_HEALTH_ROLE, bossGlow: BOSS_GLOW_ROLE, questMarker: QUEST_MARKER_ROLE,
+  targetFilter: TARGET_FILTER_ROLE, classRecord: CLASS_RECORD_ROLE, profession: PROFESSION_ROLE });
 /** The offsets inside the fingerprints. The kernel owns the state bits and the quest record. */
 const LAYOUT: Proof["layout"] = Object.freeze({
   agentStatus: 0x13c, agentLoginNumber: 0x184, agentAllegiance: 0x1b5,
   worldActiveQuest: 0x528, worldQuestLog: 0x52c,
   agentFacing: 0x50, agentHealth: 0x134, agentTraits: 0x15c,
+  agentProfession: 0x10e, worldNpcs: 0x7fc,
 });
 
 function agree(offsets: readonly number[], expected: number): number {
@@ -118,6 +138,11 @@ export function deriveAgentObservation(module: ModuleShape): Proof | null {
   const health = functionBody(module, located.displayedHealth.functionIndex);
   const boss = functionBody(module, located.bossGlow.functionIndex);
   const marker = functionBody(module, located.questMarker.functionIndex);
+  const filter = functionBody(module, located.targetFilter.functionIndex);
+  const classes = functionBody(module, located.classRecord.functionIndex);
+  const profession = functionBody(module, located.profession.functionIndex);
+  if (soleValue(valuesForRole(filter, TARGET_FILTER_ROLE), "target-filter.class") !== located.classRecord.functionIndex
+    || soleValue(valuesForRole(profession, PROFESSION_ROLE), "profession.class") !== located.classRecord.functionIndex) return null;
   const assertion = soleValue(valuesForRole(dead, DEAD_STATUS_ROLE), "dead-status.assertion");
   if (staticCStringHash(module, assertion) !== DEAD_ASSERTION_SHA256) return null;
   return Object.freeze({
@@ -139,6 +164,8 @@ export function deriveAgentObservation(module: ModuleShape): Proof | null {
       agentTraits: agree([
         unsignedOperand(boss, 26), unsignedOperand(boss, 34), unsignedOperand(marker, 225), unsignedOperand(marker, 232),
       ], LAYOUT.agentTraits),
+      agentProfession: agree([unsignedOperand(profession, 14)], LAYOUT.agentProfession),
+      worldNpcs: agree([unsignedOperand(classes, 96), unsignedOperand(classes, 65) - 8], LAYOUT.worldNpcs),
     }),
     accessors: located,
   });

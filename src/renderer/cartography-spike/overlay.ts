@@ -730,6 +730,7 @@ export function mountCartographyOverlay(options: Readonly<{
           ? questRoute.update({ corners: minimapCorners, links: instance.walkableTerrain.links, start: instance.walkableTerrain.start },
             agents.player, agents.objective, view.performance.now())
           : questRoute.update(null, agents.player, null, 0),
+        quests: settings.minimapAllQuests ? agents.quests : [],
         ranges: visibleCompassRanges(settings, (id) => previewRangeOpacity.get(id) ?? null),
         theme: settings.compassRangeTheme,
         corners: instance.status === "ready" && instance.epoch.mapId === agents.mapId ? minimapCorners : null,

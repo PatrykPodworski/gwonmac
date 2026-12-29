@@ -88,6 +88,8 @@ describe("Maps settings", () => {
     expect(save).toHaveBeenLastCalledWith({ minimapSkillRanges: false });
     await wrapper.get('[aria-label="Minimap compass letters"]').setValue(false);
     expect(save).toHaveBeenLastCalledWith({ minimapLetters: false });
+    await wrapper.get('[aria-label="Minimap all quests"]').setValue(true);
+    expect(save).toHaveBeenLastCalledWith({ minimapAllQuests: true });
     await wrapper.get('[aria-label="Minimap range value"]').setValue("7000");
     expect(save).toHaveBeenLastCalledWith({ minimapRange: 7000 });
     const buttons = wrapper.get('[aria-label="Minimap position"]').findAll("button");
