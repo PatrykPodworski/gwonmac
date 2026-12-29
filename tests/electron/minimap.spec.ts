@@ -20,7 +20,8 @@ async function showMinimap(page: Page) {
       settings = await window.gwNative.settings.set({ minimapPlacement: placement, minimapRange: range });
     });
     const content: Content = {
-      direction: { x: 0, y: 1 }, player: { x: 0, y: 0, facing: { x: 0, y: 1 }, dead: false }, ranges: [], targetId: 2, objective: { x: -40_000, y: 0 }, theme: "color",
+      direction: { x: 0, y: 1 }, player: { x: 0, y: 0, facing: { x: 0, y: 1 }, dead: false }, ranges: [], targetId: 2, objective: { x: -40_000, y: 0 },
+      route: [{ x: 0, y: 0 }, { x: 0, y: -2_500 }, { x: -40_000, y: -2_500 }], theme: "color",
       // Ground north of the player, with a slanted west side.
       corners: Float32Array.of(-4_000, 5_000, 5_000, -1_000, 5_000, 0),
       agents: [{ id: 2, x: 2_500, y: 0, facing: { x: 1, y: 0 }, kind: "enemy", dead: false, player: false,
@@ -72,6 +73,11 @@ test("the minimap moves, resizes, zooms, locks and stays in place", async () => 
     expect(await color(page, 0.6, 0.6)).not.toEqual([153, 153, 153]);
     // The far objective to the west is an arrow at the left edge.
     expect(await color(page, 0.02, 0.5)).toEqual([34, 239, 34]);
+
+    // The route goes 2,500 units south, then west.
+    expect(await color(page, 0.5, 0.65)).toEqual([34, 239, 34]);
+    expect(await color(page, 0.3, 0.75)).toEqual([34, 239, 34]);
+    expect(await color(page, 0.7, 0.75)).not.toEqual([34, 239, 34]);
 
     await page.evaluate(() => (window as unknown as { minimapUnlock(): Promise<void> }).minimapUnlock());
     const lock = root.getByRole("button", { name: "Lock minimap" });

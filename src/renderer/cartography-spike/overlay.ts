@@ -37,6 +37,7 @@ import type { NativeMapGraphicsLayer } from "./native-map-graphics-layer.js";
 import type { NativeCompassTerrainLayer } from "./native-compass-terrain-layer.js";
 import { readMinimapAgents } from "../minimap-agent-state.js";
 import { createMinimapOverlay } from "./minimap-overlay.js";
+import { createQuestRoute } from "./minimap-route.js";
 import { MINIMAP_NORTH, type MinimapDirection } from "./minimap-scene.js";
 import {
   projectMissionMapContentBox,
@@ -211,6 +212,7 @@ export function mountCartographyOverlay(options: Readonly<{
     let terrainKey = "";
     let terrain: WalkableTerrainSurface | null = null;
     let minimapCorners: Float32Array | null = null;
+    const questRoute = createQuestRoute();
     let pointerX = Number.NaN;
     let pointerY = Number.NaN;
     let shiftHeld = false;
@@ -703,6 +705,10 @@ export function mountCartographyOverlay(options: Readonly<{
         targetId: observed?.status === "ready" && observed.targetValid && observed.mapId === agents.mapId
           ? observed.targetId : null,
         objective: agents.objective,
+        route: settings.minimapQuestPath && instance.status === "ready" && instance.epoch.mapId === agents.mapId && minimapCorners !== null
+          ? questRoute.update({ corners: minimapCorners, links: instance.walkableTerrain.links, start: instance.walkableTerrain.start },
+            agents.player, agents.objective, view.performance.now())
+          : questRoute.update(null, agents.player, null, 0),
         ranges: visibleCompassRanges(settings, (id) => previewRangeOpacity.get(id) ?? null),
         theme: settings.compassRangeTheme,
         corners: instance.status === "ready" && instance.epoch.mapId === agents.mapId ? minimapCorners : null,

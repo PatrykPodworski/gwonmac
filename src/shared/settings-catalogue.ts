@@ -91,6 +91,7 @@ export const SETTINGS: readonly SettingEntry[] = [
   { id: "compassRangeIndicatorsEnabled", section: "maps", label: "Compass ranges", detail: "Range rings on the Compass.", keywords: "earshot shout cast casting spirit aggro rings" },
   { id: "cartographyOverlayEnabled", section: "maps", label: "Walkable terrain", detail: "Shade areas you cannot walk on.", keywords: `walkability ${KEYS}` },
   { id: "minimapEnabled", section: "maps", label: "Minimap", detail: "A larger map of nearby characters in PvE areas.", keywords: "compass radar enemies dots" },
+  { id: "minimapQuestPath", section: "maps", label: "Path to quest", detail: "Draw the way to your active quest on the minimap.", keywords: "minimap compass quest path route line objective" },
   { id: "minimapRotation", section: "maps", label: "Rotation", detail: "Turn the minimap with your camera, or keep north up.", keywords: "minimap compass north camera turn" },
   { id: "minimapRange", section: "maps", label: "Range", detail: "Distance the minimap shows.", keywords: "minimap compass zoom distance" },
   { id: "minimapPlacement", section: "maps", label: "Adjust position and size", detail: "Move, resize or reset the minimap.", keywords: "minimap position compass move resize size reset lock" },

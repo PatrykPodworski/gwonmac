@@ -315,6 +315,7 @@ export function parseSettings(raw: unknown): AppSettings {
     "compassRangeSpiritExtendedEnabled",
     "eliteSkillsEnabled",
     "minimapEnabled",
+    "minimapQuestPath",
     "buildLibrary",
     "tradeChat",
     "xunlaiStorage",

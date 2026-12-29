@@ -330,6 +330,7 @@ declare global {
       eliteSkillsEnabled: boolean;
       eliteMissionMapMarkers: AppSettings['eliteMissionMapMarkers'];
       minimapEnabled: boolean;
+      minimapQuestPath: boolean;
       minimapRotation: AppSettings['minimapRotation'];
       minimapRange: number;
       minimapPlacement: AppSettings['minimapPlacement'];

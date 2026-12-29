@@ -96,7 +96,7 @@ async function createKernel(layoutId: 1 | 2 | 3 | 4 | 5 = 1): Promise<Kernel> {
   }[layoutId];
   const bytes = await readFile("build/renderer/cartography-reachability-kernel.wasm");
   const module = new WebAssembly.Module(bytes);
-  const memory = new WebAssembly.Memory({ initial: 160 });
+  const memory = new WebAssembly.Memory({ initial: 192 });
   const view = new DataView(memory.buffer);
   const immutable = (value: number) => new WebAssembly.Global(
     { value: "i32", mutable: false }, value,
@@ -186,6 +186,15 @@ async function createKernel(layoutId: 1 | 2 | 3 | 4 | 5 = 1): Promise<Kernel> {
 function bit(words: Uint32Array, x: number, y: number): boolean {
   const index = y * WIDTH + x;
   return ((words[index >>> 5]! >>> (index & 31)) & 1) === 1;
+}
+
+function linksOf({ view }: Kernel) {
+  const at = A.region + 2_157_640;
+  return {
+    start: view.getUint32(at + 4, true),
+    links: Array.from({ length: view.getUint32(at, true) }, (_, index) =>
+      [view.getUint16(at + 8 + index * 4, true), view.getUint16(at + 10 + index * 4, true)]),
+  };
 }
 
 function addPairedPortal(kernel: Kernel, flags = 0, blocked = false): void {
@@ -289,6 +298,7 @@ describe("Cartography reachability kernel", () => {
     const corners = new Float32Array(kernel.memory.buffer.slice(A.region + 584_776, A.region + 584_776 + 3 * 24));
     assert.deepEqual([...corners.subarray(12)], [568_320, 571_392, -76_800, 568_320, 571_392, -79_872]);
     assert.deepEqual([...corners.subarray(0, 3)], [552_960, 556_032, -76_800]);
+    assert.deepEqual(linksOf(kernel), { start: 0, links: [[0, 1], [1, 0]] });
   });
 
   it("keeps normal reveal credit within one cell of the map boundary", async () => {
@@ -329,6 +339,7 @@ describe("Cartography reachability kernel", () => {
     addPairedPortal(open);
     assert.equal(open.classify(), 1);
     assert.equal(bit(open.words(), 184, 25), true);
+    assert.deepEqual(linksOf(open), { start: 0, links: [[0, 1], [0, 3], [1, 0]] });
 
     const closed = await createKernel();
     addPairedPortal(closed, 0x04);

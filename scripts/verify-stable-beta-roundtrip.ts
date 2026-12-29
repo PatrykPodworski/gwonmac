@@ -446,6 +446,7 @@ const candidateSettingsDomains = Array.from(
       eliteSkillsEnabled: cycle(booleanValues, index + 1),
       eliteMissionMapMarkers: cycle(ELITE_MISSION_MAP_MARKERS, index),
       minimapEnabled: cycle(booleanValues, index),
+      minimapQuestPath: cycle(booleanValues, index + 1),
       minimapRotation: cycle(MINIMAP_ROTATIONS, index),
       minimapRange: cycle([1_500, 5_000, 10_000] as const, index),
       minimapPlacement: { corner: "top-right", x: index * 10, y: 8, size: 320, locked: true },

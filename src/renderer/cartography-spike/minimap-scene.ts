@@ -45,6 +45,8 @@ export type MinimapScene = Readonly<{
   /** Areas of spirits, stronger toward the edge. */
   areas: readonly Readonly<{ x: number; y: number; radius: number; color: string }>[];
   dots: readonly MinimapDot[];
+  /** The way to the objective, from the player. */
+  route: readonly Readonly<{ x: number; y: number }>[];
   objective: MinimapObjective | null;
   /** Half the length of the cross in the middle while the view is away from the player. */
   cross: number | null;
@@ -110,6 +112,7 @@ export function projectMinimap(input: Readonly<{
   agents: readonly NearbyAgent[];
   targetId: number | null;
   objective: Readonly<{ x: number; y: number }> | null;
+  route: readonly Readonly<{ x: number; y: number }>[] | null;
   ranges: readonly CompassRangeSelection[];
   theme: CompassRangeTheme;
   ground: MinimapGroundPlace | null;
@@ -172,6 +175,11 @@ export function projectMinimap(input: Readonly<{
     });
   }
 
+  const route = (input.route ?? []).map((point) => {
+    const { right, down } = place(point);
+    return Object.freeze({ x: center + right, y: center + down });
+  });
+
   let objective: MinimapObjective | null = null;
   if (input.objective !== null) {
     const { right, down } = place(input.objective);
@@ -195,7 +203,8 @@ export function projectMinimap(input: Readonly<{
   if (fallen !== undefined) rings.push(ring(fallen.x, fallen.y, EARSHOT_UNITS, "#d6d6d6", 0.4));
 
   return Object.freeze({
-    center, radius, ground, rings: Object.freeze(rings), areas: Object.freeze(areas), dots: Object.freeze(dots), objective,
+    center, radius, ground, rings: Object.freeze(rings), areas: Object.freeze(areas), dots: Object.freeze(dots),
+    route: Object.freeze(route), objective,
     cross: input.pan.x === 0 && input.pan.y === 0 ? null : CROSS_UNITS * scale,
     north: Object.freeze({ x: center - sin * radius, y: center - cos * radius, angle: Math.atan2(-sin, cos) }),
   });

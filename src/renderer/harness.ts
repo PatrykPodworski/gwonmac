@@ -572,6 +572,7 @@ window.gwToolsSettings = () => Object.freeze({
   eliteSkillsEnabled: appSettings?.eliteSkillsEnabled ?? true,
   eliteMissionMapMarkers: appSettings?.eliteMissionMapMarkers ?? "saved",
   minimapEnabled: appSettings?.minimapEnabled ?? false,
+  minimapQuestPath: appSettings?.minimapQuestPath ?? true,
   minimapRotation: appSettings?.minimapRotation ?? "camera",
   minimapRange: appSettings?.minimapRange ?? 5_000,
   minimapPlacement: appSettings?.minimapPlacement ?? Object.freeze({ corner: "top-right", x: 8, y: 8, size: 320, locked: true }),

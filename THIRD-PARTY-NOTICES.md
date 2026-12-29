@@ -88,7 +88,8 @@ The source file is distributed by GWToolbox++ under its MIT License.
 The minimap in `src/renderer/cartography-spike/minimap-*.ts` is adapted from
 `GWToolboxdll/Widgets/Minimap/` at commit
 `1ce867e5557622408132495b92766ba3e59c1b76`: its ground drawing, colors,
-sizes, shapes, markers, and panning. GWToolbox++ distributes those files under
+sizes, shapes, markers, and panning. The upkeep of the quest path is adapted
+from `GWToolboxdll/Modules/QuestModule.cpp` at the same commit. GWToolbox++ distributes those files under
 its MIT License.
 
 Both grants are included as `COPYING-GWTOOLBOX` and

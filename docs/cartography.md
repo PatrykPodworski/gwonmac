@@ -239,6 +239,15 @@ The current target has a yellow border. The active quest has a star, or an arrow
 the edge when it is outside the range. The minimap hides while the World Map is
 open.
 
+**Path to quest** draws the way from you to the objective. It is on by default. The
+reachability kernel copies each way between two reachable trapezoids, so the path
+obeys closed gates and bridges, and stops at travel doorways. The path search
+runs in the minimap: A* over the trapezoids, then a line pulled tight around the corners.
+It searches again when the player has moved 166 units, at most four times a second. A
+search took 11 ms on a synthetic map of 60,000 trapezoids. There is no line when the
+nearest reachable ground is more than 1,500 units from the objective, for example because
+it is on another map. After a failed search it waits ten seconds.
+
 Scroll over the circle to zoom. The game does not receive that scroll. Hold
 Shift and drag to look at other ground. The view returns when the player moves. A
 locked minimap passes every other click to the game. **Adjust position and size** unlocks it:
@@ -277,6 +286,7 @@ reachability kernel copies. Slanted walls therefore have no steps.
 
 `cartography-spike/minimap-scene.ts` owns the geometry,
 `cartography-spike/minimap-ground.ts` owns the ground image,
+`cartography-spike/minimap-route.ts` finds the path to the quest,
 `cartography-spike/minimap-paint.ts` paints the scene, and
 `cartography-spike/minimap-overlay.ts` owns the window.
 

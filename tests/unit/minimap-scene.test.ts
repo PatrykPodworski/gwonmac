@@ -12,7 +12,7 @@ type Input = Parameters<typeof projectMinimap>[0];
 /** 200 px wide with a 1,000 unit radius: 10 world units per pixel. */
 const scene = (value: Partial<Input>) => projectMinimap({
   size: 200, range: 1_000, direction: { x: 0, y: 1 }, player,
-  pan: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, ranges: [], theme: "color", ground: null, ...value,
+  pan: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, route: null, ranges: [], theme: "color", ground: null, ...value,
 })!;
 /** The last dot is always the player. */
 const dotsOf = (value: Partial<Input>) => scene(value).dots.slice(0, -1);
@@ -110,6 +110,13 @@ test("only the current target is marked", () => {
   assert.deepEqual(dotsOf({ agents }).map(({ target }) => target), [false, false]);
 });
 
+test("the route turns and scales with the map", () => {
+  const route = [{ x: 0, y: 0 }, { x: 0, y: 500 }, { x: 500, y: 500 }];
+  assert.deepEqual(scene({ route, player: { ...player, x: 0, y: 0 } }).route.map(({ x, y }) => [x, y]), [[100, 100], [100, 50], [150, 50]]);
+  assert.deepEqual(scene({ route, player: { ...player, x: 0, y: 0 }, direction: { x: 1, y: 0 } }).route.map(({ x, y }) => [Math.round(x), Math.round(y)]), [[100, 100], [50, 100], [50, 50]]);
+  assert.deepEqual(scene({}).route, []);
+});
+
 test("a near objective has its place and a far one points from the edge", () => {
   assert.deepEqual(scene({ objective: { x: 5_500, y: -3_000 } }).objective, { x: 150, y: 100, angle: null });
   const far = scene({ objective: { x: 5_000, y: -30_000 } }).objective!;
@@ -121,7 +128,7 @@ test("the edge arrow matches a live Compass reading", () => {
   // 2026-12-29: the native arrow stood at (0.76, -0.65) from the Compass center.
   const { x, y } = projectMinimap({
     size: 200, range: 5_000, direction: { x: -0.75199, y: -0.65561 }, player: { ...player, x: 9_248, y: 12_379 },
-    pan: { x: 0, y: 0 }, objective: { x: -23_172, y: 17_315 }, targetId: null, agents: [], ranges: [], theme: "color", ground: null,
+    pan: { x: 0, y: 0 }, objective: { x: -23_172, y: 17_315 }, targetId: null, route: null, agents: [], ranges: [], theme: "color", ground: null,
   })!.objective!;
   assert.deepEqual([Math.round((x - 100) / 0.95), Math.round((y - 100) / 0.95)], [76, -65]);
 });
@@ -136,7 +143,7 @@ test("range rings scale with the minimap and leave when they no longer fit", () 
 });
 
 test("invalid geometry draws nothing", () => {
-  assert.equal(projectMinimap({ size: 200, range: 1_000, direction: { x: 0, y: 0 }, player, pan: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, ranges: [], theme: "color", ground: null }), null);
+  assert.equal(projectMinimap({ size: 200, range: 1_000, direction: { x: 0, y: 0 }, player, pan: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, route: null, ranges: [], theme: "color", ground: null }), null);
   assert.deepEqual(dotsOf({}), []);
 });
 

@@ -7,6 +7,7 @@ import {
   CARTOGRAPHY_REACHABILITY_EXPORTS,
   CARTOGRAPHY_REACHABILITY_IMPORTS,
   CARTOGRAPHY_REACHABILITY_MAX_CELLS,
+  CARTOGRAPHY_REACHABILITY_MAX_LINKS,
   CARTOGRAPHY_REACHABILITY_MAX_TRAPEZOIDS,
   CARTOGRAPHY_REACHABILITY_REGION_BYTES,
   CARTOGRAPHY_REACHABILITY_RUNTIME_ALIGN,
@@ -20,6 +21,8 @@ const HEADER_BYTES = 72;
 const WALKABLE_TERRAIN_BITS_OFFSET = 552_008;
 const TERRAIN_CORNERS_OFFSET = 584_776;
 const CORNERS_PER_TRAPEZOID = 6;
+const LINKS_OFFSET = 2_157_640;
+const NONE = 0xffff_ffff;
 const MAX_TERRAIN_RASTER_CELLS = 262_144;
 const READY = 1;
 
@@ -45,6 +48,8 @@ export type CartographyReachabilitySnapshot = Readonly<{
     height: number;
     words: Uint32Array;
     corners: Float32Array;
+    links: Uint16Array;
+    start: number | null;
   }>;
 }>;
 
@@ -175,6 +180,13 @@ function decode(
   if (totalTrapezoids > CARTOGRAPHY_REACHABILITY_MAX_TRAPEZOIDS) return null;
   const corners = new Float32Array(totalTrapezoids * CORNERS_PER_TRAPEZOID);
   corners.set(new Float32Array(memory.buffer, region + TERRAIN_CORNERS_OFFSET, corners.length));
+  const linkHeader = new DataView(memory.buffer, region + LINKS_OFFSET, 8);
+  const linkCount = linkHeader.getUint32(0, true);
+  if (linkCount !== NONE && linkCount > CARTOGRAPHY_REACHABILITY_MAX_LINKS) return null;
+  const links = new Uint16Array(linkCount === NONE ? 0 : linkCount * 2);
+  links.set(new Uint16Array(memory.buffer, region + LINKS_OFFSET + 8, links.length));
+  const start = linkHeader.getUint32(4, true);
+  if (start !== NONE && start >= totalTrapezoids) return null;
   const second = new DataView(memory.buffer, region, HEADER_BYTES).getUint32(12, true);
   if (first !== second || (second & 1) !== 0) return null;
   const tailBits = cells % 32;
@@ -206,6 +218,8 @@ function decode(
       height: terrainHeight,
       words: terrainWords,
       corners,
+      links,
+      start: start === NONE ? null : start,
     }),
   });
 }

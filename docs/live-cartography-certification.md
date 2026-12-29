@@ -52,6 +52,8 @@ Enable **Minimap** in Settings → Maps. Compare it with the native Compass.
 | Scroll over a locked minimap | The minimap zooms. The game camera does not. |
 | Select a target | A yellow border marks the same agent. |
 | Follow an active quest | The arrow agrees with the Compass. It becomes a star near the objective. |
+| Walk toward the objective | A green line follows walkable ground, starts at you, and gets shorter. |
+| Pick a quest on another map | There is an arrow or no mark, and no line. |
 | Open the World Map | The minimap hides, and returns when the World Map closes. |
 
 ### Compass ranges

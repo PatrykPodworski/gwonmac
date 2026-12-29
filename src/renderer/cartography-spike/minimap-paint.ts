@@ -100,6 +100,15 @@ export function paintMinimap(
     context.fill();
   }
 
+  if (scene.route.length > 1) {
+    context.beginPath();
+    for (const { x, y } of scene.route) context.lineTo(x, y);
+    context.strokeStyle = QUEST;
+    context.lineWidth = 2;
+    context.lineJoin = "round";
+    context.stroke();
+  }
+
   // A gradient follows the transform, so one unit gradient serves every dot of a color.
   const fills = new Map<string, CanvasGradient>();
   const fillOf = (color: string) => {

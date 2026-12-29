@@ -32,6 +32,8 @@ export type MinimapContent = Readonly<{
   agents: readonly NearbyAgent[];
   targetId: number | null;
   objective: Readonly<{ x: number; y: number }> | null;
+  /** World points from the player to the objective. */
+  route: readonly Readonly<{ x: number; y: number }>[] | null;
   ranges: readonly CompassRangeSelection[];
   theme: CompassRangeTheme;
   /** Pathing trapezoids of this map; the same array while the map does not change. */
@@ -300,7 +302,7 @@ export function createMinimapOverlay(
       if (panning === null) pan = returnPan(pan, now - lastPan, playerMoves);
       const scene = projectMinimap({
         size, range: current()!.range, direction: content.direction, player: content.player, pan,
-        agents: content.agents, targetId: content.targetId, objective: content.objective, ranges: content.ranges, theme: content.theme,
+        agents: content.agents, targetId: content.targetId, objective: content.objective, route: content.route, ranges: content.ranges, theme: content.theme,
         ground,
       });
       if (scene === null) { hide(); return; }

@@ -98,6 +98,7 @@ export const fixtureSnapshot: LauncherSnapshot = {
     eliteSkillsEnabled: true,
     eliteMissionMapMarkers: "saved",
     minimapEnabled: false,
+    minimapQuestPath: true,
     minimapRotation: "camera",
     minimapRange: 5_000,
     minimapPlacement: { corner: "top-right", x: 8, y: 8, size: 320, locked: true },

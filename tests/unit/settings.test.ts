@@ -72,6 +72,7 @@ describe("settings", () => {
       eliteSkillsEnabled: true,
       eliteMissionMapMarkers: "saved",
       minimapEnabled: false,
+      minimapQuestPath: true,
       minimapRotation: "camera",
       minimapRange: 5000,
       minimapPlacement: { corner: "top-right", x: 8, y: 8, size: 320, locked: true },
@@ -131,16 +132,17 @@ describe("settings", () => {
   it("defaults the minimap off for existing settings and validates its choices", () => {
     const defaults = parseSettings({ cartographyEnabled: true });
     assert.deepEqual(
-      [defaults.minimapEnabled, defaults.minimapRotation, defaults.minimapRange, defaults.minimapPlacement],
-      [false, "camera", 5000, { corner: "top-right", x: 8, y: 8, size: 320, locked: true }],
+      [defaults.minimapEnabled, defaults.minimapQuestPath, defaults.minimapRotation, defaults.minimapRange, defaults.minimapPlacement],
+      [false, true, "camera", 5000, { corner: "top-right", x: 8, y: 8, size: 320, locked: true }],
     );
     const patch = {
-      minimapEnabled: true, minimapRotation: "north", minimapRange: 25_000,
+      minimapEnabled: true, minimapQuestPath: false, minimapRotation: "north", minimapRange: 25_000,
       minimapPlacement: { corner: "bottom-left", x: 0, y: 12.5, size: 800, locked: false },
     };
     assert.deepEqual(parseSettingsPatch(patch), patch);
     for (const bad of [
       { minimapEnabled: "true" },
+      { minimapQuestPath: 1 },
       { minimapRotation: "south" },
       { minimapRange: 1_499 },
       { minimapRange: 25_001 },
@@ -247,6 +249,7 @@ describe("settings", () => {
       eliteSkillsEnabled: true,
       eliteMissionMapMarkers: "saved",
       minimapEnabled: false,
+      minimapQuestPath: true,
       minimapRotation: "camera",
       minimapRange: 5000,
       minimapPlacement: { corner: "top-right", x: 8, y: 8, size: 320, locked: true },
@@ -731,6 +734,7 @@ describe("settings", () => {
       "memoryWarningPosition",
       "minimapEnabled",
       "minimapPlacement",
+      "minimapQuestPath",
       "minimapRange",
       "minimapRotation",
       "quickItemMove",
@@ -863,6 +867,7 @@ describe("settings", () => {
       eliteSkillsEnabled: true,
       eliteMissionMapMarkers: "saved",
       minimapEnabled: false,
+      minimapQuestPath: true,
       minimapRotation: "camera",
       minimapRange: 5000,
       minimapPlacement: { corner: "top-right", x: 8, y: 8, size: 320, locked: true },

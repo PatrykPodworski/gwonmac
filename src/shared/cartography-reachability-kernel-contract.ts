@@ -2,10 +2,11 @@
  * Defines the exact executable boundary for the private Cartography reachability module.
  * Changes to memory, imports, exports, or function types must update this one contract.
  */
-export const CARTOGRAPHY_REACHABILITY_ABI = 4;
+export const CARTOGRAPHY_REACHABILITY_ABI = 5;
 export const CARTOGRAPHY_REACHABILITY_MAX_CELLS = 131_072;
 export const CARTOGRAPHY_REACHABILITY_MAX_TRAPEZOIDS = 65_536;
-export const CARTOGRAPHY_REACHABILITY_REGION_BYTES = 2_157_640;
+export const CARTOGRAPHY_REACHABILITY_MAX_LINKS = 262_144;
+export const CARTOGRAPHY_REACHABILITY_REGION_BYTES = 3_206_224;
 export const CARTOGRAPHY_REACHABILITY_RUNTIME_BYTES = 65_536;
 export const CARTOGRAPHY_REACHABILITY_RUNTIME_ALIGN = 16;
 

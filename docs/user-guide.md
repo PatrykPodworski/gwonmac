@@ -185,7 +185,8 @@ and players are green, neutral creatures are blue, and dead enemies are black. T
 point of a mark shows where the character looks. Bosses are larger, and quest
 givers are stars. Choose whether it turns with your camera or keeps north up.
 Scroll over it to zoom, or hold Shift and drag to look around. A yellow border marks your target, and a green star or edge
-arrow marks your active quest. It hides while the World Map is open.
+arrow marks your active quest. **Path to quest** draws the way to it when it is on
+this map. It hides while the World Map is open.
 Select **Adjust position and size** to drag it or pull its corner.
 Select its lock when you are done. It does not hide the game's Compass; you can
 hide the Compass in the game's interface settings.
