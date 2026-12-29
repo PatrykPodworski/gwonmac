@@ -1,10 +1,11 @@
 /**
- * Proves the living-agent fields the minimap reader copies: side, login number
- * and dead bit.
+ * Proves the fields the minimap reader copies: side, login number and dead bit
+ * of a living agent, and the active quest.
  *
- * Three official functions read these fields with known meaning. One returns
+ * Four official functions use these fields with known meaning. One returns
  * the side. One selects a name color from the side and the login number. One
- * applies a new status and asserts on the name of its dead bit. The field
+ * applies a new status and asserts on the name of its dead bit. One selects the
+ * active quest. The field
  * offsets stay inside each reviewed fingerprint, so only calls and static
  * addresses can move. A changed function withdraws the minimap agents only.
  */
@@ -48,10 +49,24 @@ const DEAD_STATUS_ROLE = semanticRole(936,
 /** `(status & CHAR_STATUS_DEAD) != m_dataVisible.TestStatus(CHAR_STATUS_DEAD)` */
 const DEAD_ASSERTION_SHA256 = "69f0a4c880b59704f7b6c0314530f58f40320fe7adebd2f8c3adbc975203257a";
 
-const ROLES = Object.freeze({ side: SIDE_ROLE, nameColor: NAME_COLOR_ROLE, deadStatus: DEAD_STATUS_ROLE });
-/** The offsets inside the three fingerprints. The kernel owns bit `0x10`. */
+/**
+ * Stores the active quest, finds it in the quest log by a 0x34-byte stride and
+ * announces its marker unless both coordinates are infinite.
+ */
+const SET_ACTIVE_QUEST_ROLE = semanticRole(307,
+  "0bbfbbf18647a4febb8d833d94a310f3988aa1418b12a464c273208e87edd203",
+  inOrder(
+    spans("function-index", [23, 255, 266], "active-quest.call"),
+    spans("immutable-data", [285, 291], "active-quest.text"),
+    spans("function-index", [300], "active-quest.assert"),
+  ), ["i32"], []);
+
+const ROLES = Object.freeze({ side: SIDE_ROLE, nameColor: NAME_COLOR_ROLE, deadStatus: DEAD_STATUS_ROLE,
+  setActiveQuest: SET_ACTIVE_QUEST_ROLE });
+/** The offsets inside the fingerprints. The kernel owns bit `0x10` and the quest record. */
 const LAYOUT: Proof["layout"] = Object.freeze({
   agentStatus: 0x13c, agentLoginNumber: 0x184, agentAllegiance: 0x1b5,
+  worldActiveQuest: 0x528, worldQuestLog: 0x52c,
 });
 
 function agree(offsets: readonly number[], expected: number): number {
@@ -73,6 +88,7 @@ export function deriveAgentObservation(module: ModuleShape): Proof | null {
   const side = functionBody(module, located.side.functionIndex);
   const color = functionBody(module, located.nameColor.functionIndex);
   const dead = functionBody(module, located.deadStatus.functionIndex);
+  const quest = functionBody(module, located.setActiveQuest.functionIndex);
   const assertion = soleValue(valuesForRole(dead, DEAD_STATUS_ROLE), "dead-status.assertion");
   if (staticCStringHash(module, assertion) !== DEAD_ASSERTION_SHA256) return null;
   return Object.freeze({
@@ -83,6 +99,10 @@ export function deriveAgentObservation(module: ModuleShape): Proof | null {
         unsignedOperand(side, 23), unsignedOperand(color, 58), unsignedOperand(color, 361),
         unsignedOperand(dead, 137),
       ], LAYOUT.agentAllegiance),
+      worldActiveQuest: agree([unsignedOperand(quest, 34)], LAYOUT.worldActiveQuest),
+      worldQuestLog: agree([
+        unsignedOperand(quest, 40), unsignedOperand(quest, 48) - 8,
+      ], LAYOUT.worldQuestLog),
     }),
     accessors: located,
   });
@@ -101,7 +121,9 @@ export function isAgentObservationProof(value: unknown): value is Proof {
     || !hasExactKeys(accessors, Object.keys(ROLES))
     || layout.agentStatus !== LAYOUT.agentStatus
     || layout.agentLoginNumber !== LAYOUT.agentLoginNumber
-    || layout.agentAllegiance !== LAYOUT.agentAllegiance) return false;
+    || layout.agentAllegiance !== LAYOUT.agentAllegiance
+    || layout.worldActiveQuest !== LAYOUT.worldActiveQuest
+    || layout.worldQuestLog !== LAYOUT.worldQuestLog) return false;
   return (Object.keys(ROLES) as (keyof Accessors)[]).every((name) => {
     const accessor = accessors[name];
     return accessor !== null && typeof accessor === "object"

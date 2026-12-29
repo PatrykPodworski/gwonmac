@@ -684,17 +684,22 @@ export function mountCartographyOverlay(options: Readonly<{
     /** Agents exist only in PvE with a known player, so they decide whether it shows. */
     const renderMinimap = (): void => {
       const settings = options.settings();
-      const agents = settings.minimapEnabled ? readMinimapAgents() : null;
+      const worldMapOpen = options.modelSources.worldMap.snapshot() !== null;
+      const agents = settings.minimapEnabled && !worldMapOpen ? readMinimapAgents() : null;
       const compass = presentation.compass;
       // The camera direction stays current while the player hides the Compass.
       if (compass !== null && Math.hypot(compass.compassDirectionX, compass.compassDirectionY) > 0.99) {
         minimapDirection = { x: compass.compassDirectionX, y: compass.compassDirectionY };
       }
       const instance = state.currentInstance;
+      const observed = options.modelSources.companion();
       minimap.update(agents === null ? null : {
         direction: settings.minimapRotation === "north" ? MINIMAP_NORTH : minimapDirection,
         player: agents.player,
         agents: agents.agents,
+        targetId: observed?.status === "ready" && observed.targetValid && observed.mapId === agents.mapId
+          ? observed.targetId : null,
+        objective: agents.objective,
         ranges: visibleCompassRanges(settings, (id) => previewRangeOpacity.get(id) ?? null),
         theme: settings.compassRangeTheme,
         terrain: terrain !== null && instance.status === "ready" && instance.epoch.mapId === agents.mapId

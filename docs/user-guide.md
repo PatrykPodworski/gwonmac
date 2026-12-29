@@ -183,7 +183,9 @@ provides the same saved controls. The ranges work without opening the Mission Ma
 areas. Turn it on in **Settings → Maps**. Enemies are red, neutral creatures are
 yellow, other players are blue, allies are green, spirits are purple, and the dead
 are grey outlines. Choose whether it turns with your camera or keeps north up.
-Select **Adjust position and size** to drag it, pull its corner, or scroll to zoom.
+Scroll over it to zoom. A yellow ring marks your target, and a green star or edge
+arrow marks your active quest. It hides while the World Map is open.
+Select **Adjust position and size** to drag it or pull its corner.
 Select its lock when you are done. It does not hide the game's Compass; you can
 hide the Compass in the game's interface settings.
 

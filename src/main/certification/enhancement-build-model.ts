@@ -487,13 +487,14 @@ export interface KnownEnhancementBuild {
       areaInfo: ProgressIndexedAccessor;
     }>;
   }>;
-  /** Side, dead bit and login number of one living agent record. */
+  /** Side, dead bit and login number of a living agent, and the active quest. */
   agentObservation?: Readonly<{
     layout: EnhancementAgentLayout;
     accessors: Readonly<{
       side: AgentFieldAccessor;
       nameColor: AgentFieldAccessor;
       deadStatus: AgentFieldAccessor;
+      setActiveQuest: AgentFieldAccessor;
     }>;
   }>;
   /**

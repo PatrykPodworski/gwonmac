@@ -46,6 +46,10 @@ Enable **Minimap** in Settings → Maps. Compare it with the native Compass.
 | Change map, enter PvP | The minimap disappears at once and shows no old dots. |
 | Hide the native Compass | The minimap still turns with the camera. |
 | Click through a locked minimap | The game receives the click. |
+| Scroll over a locked minimap | The minimap zooms. The game camera does not. |
+| Select a target | A yellow ring marks the same agent. |
+| Follow an active quest | The arrow agrees with the Compass. It becomes a star near the objective. |
+| Open the World Map | The minimap hides, and returns when the World Map closes. |
 
 ### Compass ranges
 

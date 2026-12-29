@@ -103,6 +103,7 @@ pub(crate) const AGENT_ABI_AND_SIZE: u32 = (AGENT_BYTES << 16) | 1;
 pub(crate) const FLAG_AGENTS_READY: u32 = 1 << 0;
 pub(crate) const FLAG_AGENTS_LOADING: u32 = 1 << 1;
 pub(crate) const FLAG_AGENTS_TRUNCATED: u32 = 1 << 2;
+pub(crate) const FLAG_AGENTS_OBJECTIVE: u32 = 1 << 3;
 pub(crate) const AGENT_RECORDS: usize = 256;
 pub(crate) const AGENT_DEAD: u32 = 1 << 8;
 pub(crate) const AGENT_PLAYER: u32 = 1 << 9;
@@ -392,6 +393,8 @@ pub(crate) struct Layout {
     pub(crate) agent_status: u32,
     pub(crate) agent_login_number: u32,
     pub(crate) agent_allegiance: u32,
+    pub(crate) world_active_quest: u32,
+    pub(crate) world_quest_log: u32,
 }
 
 impl Layout {
@@ -534,6 +537,8 @@ impl Layout {
         agent_status: 0,
         agent_login_number: 0,
         agent_allegiance: 0,
+        world_active_quest: 0,
+        world_quest_log: 0,
     };
 }
 
@@ -639,6 +644,8 @@ pub(crate) struct AgentSnapshot {
     pub(crate) count: u32,
     pub(crate) player_x: f32,
     pub(crate) player_y: f32,
+    pub(crate) objective_x: f32,
+    pub(crate) objective_y: f32,
     pub(crate) agents: [AgentRecord; AGENT_RECORDS],
 }
 
@@ -820,8 +827,8 @@ pub(crate) struct PartySnapshot {
     pub(crate) character_skills: [u32; SKILL_UNLOCK_WORDS],
 }
 
-const _: [(); 600] = [(); size_of::<Layout>()];
-const _: [(); 4128] = [(); size_of::<AgentSnapshot>()];
+const _: [(); 608] = [(); size_of::<Layout>()];
+const _: [(); 4136] = [(); size_of::<AgentSnapshot>()];
 const _: [(); 18616] = [(); size_of::<ProgressSnapshot>()];
 const _: [(); 72] = [(); size_of::<CharacterRecord>()];
 const _: [(); 4632] = [(); size_of::<CharacterListSnapshot>()];

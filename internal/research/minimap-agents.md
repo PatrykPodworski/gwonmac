@@ -99,6 +99,21 @@ The session used a scratch reader. `pnpm recon:agents` did not start capturing.
 It waits for `window.gwCompanionState`, but the `cartography-probe` scenario
 uses the `none` program, which does not publish that state.
 
+## Active quest
+
+Function `9157` stores the active quest identifier, finds its record in the quest
+log, and tests both marker coordinates for infinity. It proves these fields:
+
+| Place | Meaning |
+| --- | --- |
+| World context `+0x528` | Active quest identifier |
+| World context `+0x52c` | Quest log: buffer, capacity, size |
+| Quest record, 0x34 bytes, `+0x18` and `+0x1c` | Marker X and Y. Infinity means no marker. |
+
+One live read had the marker at (-23172, 17315) and the player at (9248, 12379).
+The projected edge direction was (0.76, -0.65). The native Compass arrow was
+measured at the same direction.
+
 ## Hiding the native Compass
 
 GWToolbox++ hides the Compass frame with a native frame-visibility call. gwonmac

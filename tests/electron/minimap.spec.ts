@@ -5,7 +5,7 @@ import { closeOffline, launchOffline } from "./fixtures.mjs";
 
 type OverlayModule = typeof import("../../src/renderer/cartography-spike/minimap-overlay.js");
 type Content = Parameters<ReturnType<OverlayModule["createMinimapOverlay"]>["update"]>[0];
-declare global { interface Window { minimapShown: boolean } }
+declare global { interface Window { minimapShown: boolean; gameWheels: number } }
 
 async function showMinimap(page: Page) {
   await expect(page.locator("#loading-label")).toHaveText("Game data could not be prepared.");
@@ -20,7 +20,7 @@ async function showMinimap(page: Page) {
       settings = await window.gwNative.settings.set({ minimapPlacement: placement, minimapRange: range });
     });
     const content: Content = {
-      direction: { x: 0, y: 1 }, player: { x: 0, y: 0 }, ranges: [], theme: "color", terrain: null,
+      direction: { x: 0, y: 1 }, player: { x: 0, y: 0 }, ranges: [], targetId: 2, objective: { x: -40_000, y: 0 }, theme: "color", terrain: null,
       agents: [{ id: 2, x: 2_500, y: 0, side: "enemy", dead: false, player: false }],
     };
     window.minimapShown = true;
@@ -60,6 +60,8 @@ test("the minimap moves, resizes, zooms, locks and stays in place", async () => 
     expect(await hit()).toBe(false);
     // 2,500 units east with a 5,000 range is half the radius to the right.
     expect(await color(page, 0.75, 0.5)).toEqual([255, 79, 69]);
+    // The far objective to the west is an arrow at the left edge.
+    expect(await color(page, 0.04, 0.5)).toEqual([46, 230, 74]);
 
     await page.evaluate(() => (window as unknown as { minimapUnlock(): Promise<void> }).minimapUnlock());
     const lock = root.getByRole("button", { name: "Lock minimap" });
@@ -93,7 +95,7 @@ test("the minimap moves, resizes, zooms, locks and stays in place", async () => 
 
     await page.mouse.move(resized.x + 185, resized.y + 100);
     await page.mouse.wheel(0, 100);
-    await expect.poll(() => page.evaluate(async () => (await window.gwNative.settings.get()).minimapRange)).toBe(5_500);
+    await expect.poll(() => page.evaluate(async () => (await window.gwNative.settings.get()).minimapRange)).toBe(5_800);
     await page.screenshot({ path: test.info().outputPath("minimap-unlocked.png") });
 
     await lock.click();
@@ -101,6 +103,22 @@ test("the minimap moves, resizes, zooms, locks and stays in place", async () => 
     await expect(lock).toBeHidden();
     expect(await hit()).toBe(false);
     expect(await root.boundingBox()).toEqual(resized);
+
+    // A locked minimap still zooms, and the game does not get that scroll.
+    const range = () => page.evaluate(async () => (await window.gwNative.settings.get()).minimapRange);
+    await page.evaluate(() => {
+      window.gameWheels = 0;
+      document.getElementById("canvas")!.addEventListener("wheel", () => { window.gameWheels += 1; });
+    });
+    await page.mouse.move(resized.x + 185, resized.y + 100);
+    await page.mouse.wheel(0, 100);
+    await expect.poll(range).toBe(6_700);
+    expect(await page.evaluate(() => window.gameWheels)).toBe(0);
+    // The corner of the box is outside the circle, so the game gets the scroll.
+    await page.mouse.move(resized.x + 5, resized.y + 5);
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => page.evaluate(() => window.gameWheels)).toBe(1);
+    expect(await range()).toBe(6_700);
 
     await page.evaluate(() => { window.minimapShown = false; });
     await expect(root).toBeHidden();

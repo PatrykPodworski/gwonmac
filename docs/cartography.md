@@ -232,18 +232,22 @@ spacing, idle visibility, and outward-facing placement.
 The minimap is a separate, optional PvE window on top of the game. It is off by
 default. It shows living and dead agents around the player, walkable terrain, and
 the selected Compass ranges. **Rotation** follows the camera or keeps north up.
-**Range** is the distance from the player to the edge, from 1,500 to 10,000 units.
+**Range** is the distance from the player to the edge, from 1,500 to 25,000 units.
 
-A locked minimap passes every click to the game. **Adjust position and size**
-unlocks it: drag to move, pull the corner to resize, scroll to zoom, then select
-the lock. The box keeps its distance from the nearest corner of the game window.
+The current target has a yellow ring. The active quest has a star, or an arrow at
+the edge when it is outside the range. The minimap hides while the World Map is
+open.
+
+Scroll over the circle to zoom. The game does not receive that scroll. A locked
+minimap passes every click to the game. **Adjust position and size** unlocks it:
+drag to move, pull the corner to resize, then select the lock. The box keeps its distance from the nearest corner of the game window.
 
 The companion kernel publishes at most 256 living-type agents with a position, a
 side, a dead bit, and a player flag. It never publishes a name, a health value, or
 a pointer. It publishes only in PvE with a known player. A map load, a PvP map, a
 torn publication, or 500 ms without an update hides the minimap. Side, login
-number, and dead bit are proved from three official functions; a changed function
-withdraws only `agentObservation`.
+number, dead bit, active quest, and quest log are proved from four official
+functions; a changed function withdraws only `agentObservation`.
 
 Dead agents are outlines. Enemies draw above all other dots. The side of a dead
 agent is not shown, because live play has not confirmed that it stays correct.

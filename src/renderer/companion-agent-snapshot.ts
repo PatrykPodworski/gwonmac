@@ -10,9 +10,9 @@ import { CONTINUOUS_COMPANION_FRESHNESS } from "./companion-sequence-feed.js";
 
 const ABI = COMPANION_ABI.agents;
 const MAGIC = 0x4147_5747;
-const FLAGS = Object.freeze({ ready: 1, loading: 2, truncated: 4 });
-const KNOWN_FLAGS = FLAGS.ready | FLAGS.loading | FLAGS.truncated;
-const RECORDS_AT = 32;
+const FLAGS = Object.freeze({ ready: 1, loading: 2, truncated: 4, objective: 8 });
+const KNOWN_FLAGS = FLAGS.ready | FLAGS.loading | FLAGS.truncated | FLAGS.objective;
+const RECORDS_AT = 40;
 const RECORD_BYTES = 16;
 const DEAD = 1 << 8;
 const PLAYER = 1 << 9;
@@ -34,6 +34,8 @@ export type NearbyAgentState =
       sequence: number;
       mapId: number;
       player: Readonly<{ x: number; y: number }>;
+      /** Where the active quest leads on this map, however far away it is. */
+      objective: Readonly<{ x: number; y: number }> | null;
       /** The map holds more agents than one publication can carry. */
       truncated: boolean;
       agents: readonly NearbyAgent[];
@@ -61,6 +63,9 @@ export function readCompanionAgents(buffer: ArrayBuffer, pointer: number): Nearb
   }
   const player = Object.freeze({ x: view.getFloat32(24, true), y: view.getFloat32(28, true) });
   if (mapId === 0 || !validPosition(player.x) || !validPosition(player.y)) return waiting("snapshot");
+  const objective = (flags & FLAGS.objective) === 0
+    ? null : Object.freeze({ x: view.getFloat32(32, true), y: view.getFloat32(36, true) });
+  if (objective !== null && (!validPosition(objective.x) || !validPosition(objective.y))) return waiting("snapshot");
   const agents: NearbyAgent[] = [];
   for (let index = 0; index < count; index += 1) {
     const at = RECORDS_AT + index * RECORD_BYTES;
@@ -75,7 +80,7 @@ export function readCompanionAgents(buffer: ArrayBuffer, pointer: number): Nearb
   }
   if (view.getUint32(8, true) !== sequence) return waiting("snapshot");
   return Object.freeze({
-    status: "ready", sequence, mapId, player,
+    status: "ready", sequence, mapId, player, objective,
     truncated: (flags & FLAGS.truncated) !== 0, agents: Object.freeze(agents),
   });
 }

@@ -2364,18 +2364,18 @@ const REVIEWED_BUILDS: readonly KnownEnhancementBuild[] =
     Object.freeze({
       sha256: "9e50eae9204aad6a8c5137cb18af23efe09296a94d92a994fa974716be9804d5",
       outputSha256: Object.freeze({
-        "features-7fffff": "e27b1378107c9a88cf4ce1fdb80b2d94fef6e7ab9de500393cdedb84f17a1392",
-        "features-01": "2dab2c641404c4a2a95119887735570e715911c47265c891ff1f5a48bf5e1b5e",
-        "features-e01": "467593ecfb95ebb39855c4d753af8ae56cc760141dd02b6a62b39dd0e38b4a83",
-        "features-601": "3c68429d9ea5c73e18c151bf6348ba3f968cbe42e774314a3f211a9d16be7d1a",
-        "features-200": "e6a22fa83729ca6309a9c35e842d21fc0c2bfafd05732fcef01aea083555d14a",
-        "features-202": "25485989973b0594cbc81a290ab58496f9c2db7afa2b1459531049870ff68b6a",
-        "features-284": "b056d2dda57e97df9eef8efa0f826ea12cc6e4d3eea3a772acec1b67aed833bf",
-        "features-285": "e0fc1b3f74a9721ebb24b921e756d9c289c76109ba78d6f9116a7094afdd42d0",
-        "features-270": "a4fbc76088e492cbdd44489503bcb6e88aaa68762979adb65d56d7787a2229db",
-        "features-2fc": "aeae3d5f5c44e8de1717e394ccc3ce12950dabed5b3c8801ae23fd1167358894",
-        "features-c200": "81adf1362c8bd51a55d7a793ade439dbe31707ae6f21e489947511c772a60160",
-        "features-c204": "1d9327079cf8082e4675c84f72e3e6810857302f880943c80ef82aec8c5d0420",
+        "features-7fffff": "929b5fecfd0c9a5e2c2764948b1f2cc836bf2bc1d682c10f2d9469309bac95ea",
+        "features-01": "83aaea15e3801c90fe7e5dfdb502f24d15b16e496c37a5df4c411b819aeaf138",
+        "features-e01": "3edf06d4a2e9248efdde18f57ab7f778683761b3e28ae521b164e8c754973274",
+        "features-601": "74989e7ad3bb402a2f762b6a8ecb34adcad6f535a95e443dcd924c66ba96c732",
+        "features-200": "2558eee0457a74c41e96b231df1b72be52f73b9defa09d6d475ea212a1773ea2",
+        "features-202": "731a5e66d80d3480cedc1e0861e66e5f6e6a65d5f052964367553d55d73cb124",
+        "features-284": "9dc74b659f2c43243b526175dc5fe9b717d9430141158c6b9c356f512fdd4094",
+        "features-285": "53b7f4e83f29577b01d671ba6e823de1ff5ccde6a0b0b4e613e0be92dee0e649",
+        "features-270": "18b8404c222a2dd26e8469bad992f0beea46aee202e8c9cd0ca5fb2f54992e7a",
+        "features-2fc": "9dee65bd78952066060dcadee610808085a8cef0ad46f9b2fe1de3eefe861efd",
+        "features-c200": "5c1fb559d1664be34d73cc06caf9b404cce81722951dc6d3e1dd43595278b46e",
+        "features-c204": "9b384cbf5ebbb744f4b94c35a7830469f80283658c57194c51bf70dcabec1a4d",
       }),
       programId: 1,
       buildId: 0xb19f16fd,
@@ -2692,13 +2692,15 @@ const REVIEWED_BUILDS: readonly KnownEnhancementBuild[] =
           }),
         }),
       }),
-      // The side, name-color and status functions read these fields with known
-      // meaning; see enhancement-agent-proof.ts.
+      // These four functions use the fields beside them with known meaning; see
+      // enhancement-agent-proof.ts.
       agentObservation: Object.freeze({
         layout: Object.freeze({
           agentStatus: 0x13c,
           agentLoginNumber: 0x184,
           agentAllegiance: 0x1b5,
+          worldActiveQuest: 0x528,
+          worldQuestLog: 0x52c,
         }),
         accessors: Object.freeze({
           side: Object.freeze({
@@ -2718,6 +2720,12 @@ const REVIEWED_BUILDS: readonly KnownEnhancementBuild[] =
             params: Object.freeze(["i32", "i32"] as const),
             results: Object.freeze([] as const),
             bodySha256: "1b6227797384bf13425fb5e5d46642e96c6e33b94814f92f129bb6cd075afe20",
+          }),
+          setActiveQuest: Object.freeze({
+            functionIndex: 9157,
+            params: Object.freeze(["i32"] as const),
+            results: Object.freeze([] as const),
+            bodySha256: "46bfd514a19de1bbe537fe64e25b1a533868345b6bdac0871a7e9c05893f41c8",
           }),
         }),
       }),

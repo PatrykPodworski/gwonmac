@@ -84,6 +84,34 @@ test("an item, an unknown side, a moved record and a bad position are skipped", 
   assert.deepEqual(ready.status === "ready" && ready.agents.map((agent) => agent.id), [8]);
 });
 
+test("the active quest's marker is the objective, wherever it is in the log", async () => {
+  const { kernel, state } = await fixture([SELF]);
+  const log = 0x29_0000;
+  const world = kernel.view.getUint32(ADDRESSES.game + 0x2c, true);
+  const quest = (index: number, id: number, x: number, y: number) => {
+    kernel.view.setUint32(log + index * 0x34, id, true);
+    kernel.view.setFloat32(log + index * 0x34 + 0x18, x, true);
+    kernel.view.setFloat32(log + index * 0x34 + 0x1c, y, true);
+  };
+  quest(0, 534, 1, 2);
+  quest(1, 550, -23_172, 17_315);
+  quest(2, 564, Infinity, Infinity);
+  kernel.view.setUint32(world + 0x52c, log, true);
+  kernel.view.setUint32(world + 0x534, 3, true);
+  const objective = (active: number) => {
+    kernel.view.setUint32(world + 0x528, active, true);
+    kernel.tick();
+    const ready = state();
+    return ready.status === "ready" ? ready.objective : ready;
+  };
+  assert.deepEqual(objective(550), { x: -23_172, y: 17_315 });
+  assert.equal(objective(564), null);
+  assert.equal(objective(999), null);
+  assert.equal(objective(0), null);
+  kernel.view.setUint32(world + 0x534, 5_000, true);
+  assert.equal(objective(550), null);
+});
+
 test("a map load, a PvP map and a missing player withdraw every agent", async () => {
   const { kernel, state } = await fixture([SELF, { id: 4, x: 1, y: 1, allegiance: 3 }]);
   kernel.tick();

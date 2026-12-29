@@ -71,7 +71,7 @@ describe("launcher presentation state", () => {
     assert.deepEqual(parseLauncherSettingsPatch(patch), patch);
     assert.throws(() => parseLauncherSettingsPatch({ minimapEnabled: 1 }));
     assert.throws(() => parseLauncherSettingsPatch({ minimapRotation: "east" }));
-    assert.throws(() => parseLauncherSettingsPatch({ minimapRange: 20_000 }));
+    assert.throws(() => parseLauncherSettingsPatch({ minimapRange: 25_001 }));
     assert.throws(() => parseLauncherSettingsPatch({ minimapPlacement: { ...patch.minimapPlacement, size: 10 } }));
   });
   it("validates Compass range visibility and opacity settings", () => {

@@ -9,8 +9,7 @@ export type MinimapRotation = (typeof MINIMAP_ROTATIONS)[number];
 
 /** Radius of the visible area in world units. The native Compass shows 5,000. */
 export const MINIMAP_RANGE_MIN = 1_500;
-export const MINIMAP_RANGE_MAX = 10_000;
-export const MINIMAP_RANGE_STEP = 500;
+export const MINIMAP_RANGE_MAX = 25_000;
 export const DEFAULT_MINIMAP_RANGE = 5_000;
 
 export const MINIMAP_SIZE_MIN = 160;

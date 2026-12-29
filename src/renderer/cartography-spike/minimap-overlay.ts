@@ -1,13 +1,13 @@
 /**
  * Owns the minimap window: its drawing, saved box, and positioning mode.
- * A locked minimap passes every click to the game. Geometry lives in the scene.
+ * A locked minimap passes every click to the game and keeps only the scroll
+ * wheel, for zoom. Geometry lives in the scene.
  */
 import { captureCornerPosition, restoreCornerPosition } from "../../shared/corner-position.js";
 import type { CompassRangeTheme } from "../../shared/compass-ranges.js";
 import {
   MINIMAP_RANGE_MAX,
   MINIMAP_RANGE_MIN,
-  MINIMAP_RANGE_STEP,
   MINIMAP_SIZE_MAX,
   MINIMAP_SIZE_MIN,
   type MinimapPlacement,
@@ -15,18 +15,22 @@ import {
 import type { NearbyAgent } from "../companion-agent-snapshot.js";
 import { createNonActivatingSurface } from "../non-activating-surface.js";
 import type { CompassRangeSelection } from "./compass-range-layer.js";
-import { projectMinimap, type MinimapDirection, type MinimapScene } from "./minimap-scene.js";
+import { projectMinimap, type MinimapDirection, type MinimapObjective, type MinimapScene } from "./minimap-scene.js";
 import type { WalkableTerrainSurface } from "./walkable-terrain-surface.js";
 
 const GROUND = "#6f7d70";
 const BACKDROP = "rgb(11 15 14 / 78%)";
 const WHEEL_SAVE_MS = 300;
+/** Range change of one mouse-wheel step, which is 100 pixels of scroll. */
+const WHEEL_ZOOM = 1.15;
 
 export type MinimapChoices = Readonly<{ placement: MinimapPlacement; range: number }>;
 export type MinimapContent = Readonly<{
   direction: MinimapDirection;
   player: Readonly<{ x: number; y: number }>;
   agents: readonly NearbyAgent[];
+  targetId: number | null;
+  objective: Readonly<{ x: number; y: number }> | null;
   ranges: readonly CompassRangeSelection[];
   theme: CompassRangeTheme;
   terrain: Readonly<{ surface: WalkableTerrainSurface; anchorX: number; anchorY: number }> | null;
@@ -99,17 +103,53 @@ function paint(context: CanvasRenderingContext2D, scene: MinimapScene, ground: H
       context.stroke();
     }
   }
+  for (const dot of scene.dots) {
+    if (!dot.target) continue;
+    circle(dot.x, dot.y, dot.radius + 3);
+    context.strokeStyle = "#000000";
+    context.lineWidth = 4;
+    context.stroke();
+    context.strokeStyle = "#ffe14d";
+    context.lineWidth = 2;
+    context.stroke();
+  }
   circle(center, center, Math.min(6, Math.max(3.5, center / 32)));
   context.fillStyle = "#ffffff";
   context.strokeStyle = "#000000";
   context.lineWidth = 2;
   context.fill();
   context.stroke();
+  if (scene.objective !== null) paintObjective(context, scene.objective, Math.min(11, Math.max(7, center / 18)));
   context.restore();
   circle(center, center, radius - 1);
   context.strokeStyle = "#a08d5c";
   context.lineWidth = 2;
   context.stroke();
+}
+
+function paintObjective(context: CanvasRenderingContext2D, objective: MinimapObjective, size: number): void {
+  context.save();
+  context.translate(objective.x, objective.y);
+  context.beginPath();
+  if (objective.angle === null) {
+    for (let point = 0; point < 16; point += 1) {
+      const reach = point % 2 === 0 ? size : size * 0.45;
+      context.lineTo(Math.sin(point * Math.PI / 8) * reach, -Math.cos(point * Math.PI / 8) * reach);
+    }
+  } else {
+    context.rotate(objective.angle);
+    context.moveTo(0, -size);
+    context.lineTo(size * 0.8, size * 0.8);
+    context.lineTo(0, size * 0.35);
+    context.lineTo(-size * 0.8, size * 0.8);
+  }
+  context.closePath();
+  context.fillStyle = "#2ee64a";
+  context.strokeStyle = "#000000";
+  context.lineWidth = 1.5;
+  context.fill();
+  context.stroke();
+  context.restore();
 }
 
 function iconButton(document: Document, className: string, label: string, path: string): HTMLButtonElement {
@@ -252,15 +292,25 @@ export function createMinimapOverlay(
     target.addEventListener("pointercancel", () => endDrag(false));
     target.addEventListener("lostpointercapture", () => endDrag(false));
   }
-  root.addEventListener("wheel", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
+  const zoomTo = (range: number) => change({ range: clamp(Math.round(range), MINIMAP_RANGE_MIN, MINIMAP_RANGE_MAX) });
+  /** A locked minimap takes no pointer events, so the window finds the scrolls above it. */
+  const zoom = (event: WheelEvent) => {
     const choices = current();
-    if (choices === null || event.deltaY === 0) return;
-    change({ range: clamp(choices.range + Math.sign(event.deltaY) * MINIMAP_RANGE_STEP, MINIMAP_RANGE_MIN, MINIMAP_RANGE_MAX) });
+    if (root.hidden || choices === null || document.pointerLockElement !== null
+      || !(event.target === gameCanvas || root.contains(event.target as Node))) return;
+    const box = root.getBoundingClientRect();
+    const radius = box.width / 2;
+    if (Math.hypot(event.clientX - box.left - radius, event.clientY - box.top - radius) > radius) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.deltaY === 0) return;
+    zoomTo(choices.range * WHEEL_ZOOM ** clamp(event.deltaY / 100, -3, 3));
     view.clearTimeout(wheelTimer);
-    wheelTimer = view.setTimeout(commit, WHEEL_SAVE_MS);
-  }, { passive: false });
+    wheelTimer = view.setTimeout(() => {
+      zoomTo(Math.round((current()?.range ?? MINIMAP_RANGE_MIN) / 100) * 100);
+      commit();
+    }, WHEEL_SAVE_MS);
+  };
   move.addEventListener("keydown", (event) => {
     if (event.key === "Enter") { event.preventDefault(); lockPosition(); return; }
     const amount = event.shiftKey ? 10 : 1;
@@ -287,6 +337,7 @@ export function createMinimapOverlay(
   const cancelDrag = () => endDrag(false);
   view.addEventListener("keydown", cancelOnEscape, true);
   view.addEventListener("blur", cancelDrag);
+  view.addEventListener("wheel", zoom, { capture: true, passive: false });
 
   const hide = () => {
     endDrag(false);
@@ -305,7 +356,7 @@ export function createMinimapOverlay(
       if (content === null || size === null || size <= 0 || context === null) { hide(); return; }
       const scene = projectMinimap({
         size, range: current()!.range, direction: content.direction, player: content.player,
-        agents: content.agents, ranges: content.ranges, theme: content.theme,
+        agents: content.agents, targetId: content.targetId, objective: content.objective, ranges: content.ranges, theme: content.theme,
         terrain: content.terrain === null ? null : {
           ...content.terrain.surface, anchorX: content.terrain.anchorX, anchorY: content.terrain.anchorY,
         },
@@ -329,6 +380,7 @@ export function createMinimapOverlay(
       view.clearTimeout(wheelTimer);
       view.removeEventListener("keydown", cancelOnEscape, true);
       view.removeEventListener("blur", cancelDrag);
+      view.removeEventListener("wheel", zoom, true);
       surface.dispose();
       root.remove();
     },

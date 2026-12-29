@@ -135,7 +135,7 @@ describe("settings", () => {
       [false, "camera", 5000, { corner: "top-right", x: 8, y: 8, size: 320, locked: true }],
     );
     const patch = {
-      minimapEnabled: true, minimapRotation: "north", minimapRange: 10_000,
+      minimapEnabled: true, minimapRotation: "north", minimapRange: 25_000,
       minimapPlacement: { corner: "bottom-left", x: 0, y: 12.5, size: 800, locked: false },
     };
     assert.deepEqual(parseSettingsPatch(patch), patch);
@@ -143,7 +143,7 @@ describe("settings", () => {
       { minimapEnabled: "true" },
       { minimapRotation: "south" },
       { minimapRange: 1_499 },
-      { minimapRange: 10_001 },
+      { minimapRange: 25_001 },
       { minimapPlacement: { ...patch.minimapPlacement, size: 159 } },
       { minimapPlacement: { ...patch.minimapPlacement, size: 801 } },
       { minimapPlacement: { ...patch.minimapPlacement, corner: "middle" } },

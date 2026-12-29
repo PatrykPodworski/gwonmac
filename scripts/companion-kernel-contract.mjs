@@ -118,9 +118,9 @@ export const COMPANION_KERNEL_DYLINK0 = Object.freeze([
   // 4024 -> 4724: progress publication keeps its zero Progress record (150 words,
   //               600 bytes, not the published snapshot) as read-only
   //               data and adds its pointer, sequence and copy flag.
-  // 4724 -> 4744: nearby agents add three certified layout words, a pointer and
-  //               a sequence; the 4128-byte snapshot remains host-owned.
-  0x01, 0x05, 0x88, 0x25, 0x03, 0x00, 0x00,
+  // 4724 -> 4752: nearby agents add five certified layout words, a pointer and
+  //               a sequence; the 4136-byte snapshot remains host-owned.
+  0x01, 0x05, 0x90, 0x25, 0x03, 0x00, 0x00,
 ]);
 
 const WASM_PAGE_BYTES = 65_536;

@@ -21,6 +21,14 @@ export type MinimapDot = Readonly<{
   color: string;
   /** A dead agent is an outline, so its state does not depend on color. */
   hollow: boolean;
+  /** The player's current target. */
+  target: boolean;
+}>;
+export type MinimapObjective = Readonly<{
+  x: number;
+  y: number;
+  /** Clockwise from up when the objective is outside the range, otherwise null. */
+  angle: number | null;
 }>;
 export type MinimapScene = Readonly<{
   center: number;
@@ -29,6 +37,7 @@ export type MinimapScene = Readonly<{
   terrain: MaskTransform | null;
   rings: readonly Readonly<{ radius: number; color: string; opacity: number }>[];
   dots: readonly MinimapDot[];
+  objective: MinimapObjective | null;
 }>;
 
 const COLORS = Object.freeze({
@@ -57,6 +66,8 @@ export function projectMinimap(input: Readonly<{
   direction: MinimapDirection;
   player: Readonly<{ x: number; y: number }>;
   agents: readonly NearbyAgent[];
+  targetId: number | null;
+  objective: Readonly<{ x: number; y: number }> | null;
   ranges: readonly CompassRangeSelection[];
   theme: CompassRangeTheme;
   terrain: Readonly<{
@@ -78,17 +89,24 @@ export function projectMinimap(input: Readonly<{
   const cos = input.direction.y / length;
   const dotRadius = Math.min(6, Math.max(2.5, input.size / 90));
 
+  /** Pixels from the center; `down` grows toward the bottom of the screen. */
+  const place = (point: Readonly<{ x: number; y: number }>) => {
+    const east = (point.x - input.player.x) * scale;
+    const north = (point.y - input.player.y) * scale;
+    return { right: cos * east - sin * north, down: -sin * east - cos * north };
+  };
+
   const dots = input.agents.flatMap((agent) => {
-    const east = (agent.x - input.player.x) * scale;
-    const north = (agent.y - input.player.y) * scale;
-    if (Math.hypot(east, north) > radius) return [];
+    const { right, down } = place(agent);
+    if (Math.hypot(right, down) > radius) return [];
     const layer = layerOf(agent);
     return [{ layer: LAYERS.indexOf(layer), dot: Object.freeze({
-      x: center + cos * east - sin * north,
-      y: center - sin * east - cos * north,
+      x: center + right,
+      y: center + down,
       radius: layer === "enemy" ? dotRadius * 1.25 : dotRadius,
       color: COLORS[layer],
       hollow: agent.dead,
+      target: agent.id === input.targetId,
     }) }];
   }).sort((left, right) => left.layer - right.layer).map(({ dot }) => dot);
 
@@ -109,10 +127,20 @@ export function projectMinimap(input: Readonly<{
     });
   }
 
+  let objective: MinimapObjective | null = null;
+  if (input.objective !== null) {
+    const { right, down } = place(input.objective);
+    const distance = Math.hypot(right, down);
+    const edge = radius * 0.92;
+    objective = Object.freeze(distance <= edge
+      ? { x: center + right, y: center + down, angle: null }
+      : { x: center + right / distance * edge, y: center + down / distance * edge, angle: Math.atan2(right, -down) });
+  }
+
   const rings = input.ranges.flatMap(({ id, opacity }) => {
     const range = COMPASS_RANGE_INDICATORS.find((candidate) => candidate.id === id);
     if (range === undefined || range.units > input.range) return [];
     return [Object.freeze({ radius: range.units * scale, color: compassRangeColor(range, input.theme), opacity: opacity / 100 })];
   });
-  return Object.freeze({ center, radius, terrain, rings: Object.freeze(rings), dots: Object.freeze(dots) });
+  return Object.freeze({ center, radius, terrain, rings: Object.freeze(rings), dots: Object.freeze(dots), objective });
 }
