@@ -329,6 +329,10 @@ declare global {
       compassRangeIndicatorsEnabled: boolean;
       eliteSkillsEnabled: boolean;
       eliteMissionMapMarkers: AppSettings['eliteMissionMapMarkers'];
+      minimapEnabled: boolean;
+      minimapRotation: AppSettings['minimapRotation'];
+      minimapRange: number;
+      minimapPlacement: AppSettings['minimapPlacement'];
       skillKeyBindings: AppSettings['skillKeyBindings'];
       skillKeyLabelsEnabled: boolean;
       skillCooldownOverlayEnabled: boolean;

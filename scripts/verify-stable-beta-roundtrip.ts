@@ -51,6 +51,7 @@ import { DISTRIBUTION_CHANNEL_CONFIG } from "../src/shared/distribution-channel.
 import { DEFAULT_CUSTOM_UI_THEME } from "../src/shared/ui-theme.ts";
 import { CARTOGRAPHY_BUILTIN_PRESETS } from "../src/shared/cartography-overlay.ts";
 import { ELITE_MISSION_MAP_MARKERS } from "../src/shared/elite-map-settings.ts";
+import { MINIMAP_ROTATIONS } from "../src/shared/minimap-settings.ts";
 import {
   compareReleaseVersions,
   parseReleaseVersion,
@@ -444,6 +445,10 @@ const candidateSettingsDomains = Array.from(
       cartographyControlIdleOpacity: cycle([15, 35, 100] as const, index),
       eliteSkillsEnabled: cycle(booleanValues, index + 1),
       eliteMissionMapMarkers: cycle(ELITE_MISSION_MAP_MARKERS, index),
+      minimapEnabled: cycle(booleanValues, index),
+      minimapRotation: cycle(MINIMAP_ROTATIONS, index),
+      minimapRange: cycle([1_500, 5_000, 10_000] as const, index),
+      minimapPlacement: { corner: "top-right", x: index * 10, y: 8, size: 320, locked: true },
       gwonmacTools: cycle(booleanValues, index),
       buildLibrary: cycle(booleanValues, index + 1),
       tradeChat: cycle(booleanValues, index),

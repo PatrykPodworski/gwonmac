@@ -323,6 +323,7 @@ export async function installCoreCertifiedCompanion(
         effectIcons: extension?.kernelRegions.effectIcons ?? { pointer: 0, bytes: 0 },
         alcohol: extension?.kernelRegions.alcohol ?? { pointer: 0, bytes: 0 },
         progress: extension?.kernelRegions.progress ?? { pointer: 0, bytes: 0 },
+        agents: extension?.kernelRegions.agents ?? { pointer: 0, bytes: 0 },
         whispers: extension?.kernelRegions.whispers ?? { pointer: 0, bytes: 0 },
         friends: extension?.kernelRegions.friends ?? { pointer: 0, bytes: 0 },
         playRegion: { pointer: playRegions.pointer, bytes: playRegions.bytes },

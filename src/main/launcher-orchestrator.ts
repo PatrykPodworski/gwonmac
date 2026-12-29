@@ -133,6 +133,10 @@ export class LauncherOrchestrator {
         cartographyControlIdleOpacity: settings.cartographyControlIdleOpacity,
         eliteSkillsEnabled: settings.eliteSkillsEnabled,
         eliteMissionMapMarkers: settings.eliteMissionMapMarkers,
+        minimapEnabled: settings.minimapEnabled,
+        minimapRotation: settings.minimapRotation,
+        minimapRange: settings.minimapRange,
+        minimapPlacement: settings.minimapPlacement,
       },
       shortcuts: resolveShortcuts(settings.shortcutOverrides),
       texturePacks: this.options.getTexturePacks?.() ?? {

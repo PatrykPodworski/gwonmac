@@ -33,6 +33,7 @@ const ALL_CAPABILITIES = Object.freeze({
     whisperChat: false,
     chatPrint: false,
     progressObservation: false,
+    agentObservation: false,
   playRegionObservation: true,
     preGameControls: false,
     characterSwitchAction: false,

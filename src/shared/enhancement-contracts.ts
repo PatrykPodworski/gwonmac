@@ -207,6 +207,15 @@ const CAPABILITY_DEFINITIONS = Object.freeze([
     configOwners: ["observation", "progress"],
     hooks: [],
   },
+  {
+    // Display-only: position, side, dead bit and player flag of nearby living
+    // agents for the minimap. It never gains a command export.
+    id: "agentObservation",
+    requiresAll: ["playRegionObservation"],
+    requiresAny: [],
+    configOwners: ["observation", "agents"],
+    hooks: [],
+  },
 ] as const);
 for (const contract of CAPABILITY_DEFINITIONS) {
   Object.freeze(contract.requiresAll);
@@ -306,6 +315,7 @@ export const NO_ENHANCEMENT_CAPABILITIES: EnhancementCapabilities = Object.freez
   nativeHudRendering: false,
   chatPrint: false,
   progressObservation: false,
+  agentObservation: false,
 });
 
 function isExactBooleanRecord<Key extends string>(
@@ -352,6 +362,7 @@ export function parseEnhancementCapabilities(
     nativeHudRendering: value.nativeHudRendering,
     chatPrint: value.chatPrint,
     progressObservation: value.progressObservation,
+    agentObservation: value.agentObservation,
   });
 }
 
@@ -388,7 +399,7 @@ export const ENHANCEMENT_CAPABILITY_PRESETS = Object.freeze({
   // Developer-only session: exact player effects plus the already-certified
   // roster projection needed to correlate later party-effect evidence.
   effectObserver: capabilitiesFromMask(0xc204),
-  all: capabilitiesFromMask(0x3fffff),
+  all: capabilitiesFromMask(0x7fffff),
 });
 
 /** The two capability sets shipped by Core and Tools release launches. */
@@ -403,7 +414,7 @@ export {
   ENHANCEMENT_LAYOUT_WORD_COUNT,
   ENHANCEMENT_PARTY_DIRTY_MESSAGE_COUNT,
 } from "./enhancement-config.js";
-export const ENHANCEMENT_TRANSFORM_ABI = 74;
+export const ENHANCEMENT_TRANSFORM_ABI = 75;
 
 export const ENHANCEMENT_CHAT_FILTER_MASKS = Object.freeze({
   allyDrops: 1,

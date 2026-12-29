@@ -94,6 +94,7 @@ export type PreparedCompanionExtension = Readonly<{
     whispers?: KernelRegion;
     alcohol?: KernelRegion;
     progress?: KernelRegion;
+    agents?: KernelRegion;
     friendRoot: number;
   }>;
   activate(context: CompanionExtensionActivation): CompanionExtensionSession;

@@ -28,6 +28,7 @@ import {
   type EnhancementCharacterListLayout,
   type EnhancementObservationBaseLayout,
   type EnhancementPartySkillbarLayout,
+  type EnhancementAgentLayout,
   type EnhancementPlayRegionLayout,
   type EnhancementPlayerEffectLayout,
   type EnhancementProgressLayout,
@@ -168,6 +169,9 @@ export function enhancementConfigWords(
         case "progress":
           value = build.progressObservation?.layout[field.key];
           break;
+        case "agents":
+          value = build.agentObservation?.layout[field.key];
+          break;
         default: {
           const unreachable: never = field;
           return unreachable;
@@ -215,6 +219,13 @@ type ProgressIndexedAccessor = Readonly<{
   functionIndex: number;
   params: readonly ["i32"];
   results: readonly ["i32"];
+  bodySha256: string;
+}>;
+
+type AgentFieldAccessor = Readonly<{
+  functionIndex: number;
+  params: readonly string[];
+  results: readonly string[];
   bodySha256: string;
 }>;
 
@@ -476,6 +487,15 @@ export interface KnownEnhancementBuild {
       areaInfo: ProgressIndexedAccessor;
     }>;
   }>;
+  /** Side, dead bit and login number of one living agent record. */
+  agentObservation?: Readonly<{
+    layout: EnhancementAgentLayout;
+    accessors: Readonly<{
+      side: AgentFieldAccessor;
+      nameColor: AgentFieldAccessor;
+      deadStatus: AgentFieldAccessor;
+    }>;
+  }>;
   /**
    * The game's encoded-text validator that the certified chat-log producer
    * asserts on. Local chat lines call it first, then that producer.
@@ -713,6 +733,8 @@ export function supportedEnhancementCapabilities(
       && build.chatFiltering !== undefined && build.chatPrint !== undefined,
     progressObservation: playRegionObservation && observationBase
       && build.progressObservation !== undefined,
+    agentObservation: playRegionObservation && observationBase
+      && build.agentObservation !== undefined,
   });
   // Evidence locators decide only what they proved. The shared registry owns
   // every dependency and closes the available set in one canonical place.

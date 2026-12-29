@@ -227,6 +227,35 @@ The Cartography and Compass-range controls form one centred stack. A lone
 available control remains centred by itself. Both menus use the same size,
 spacing, idle visibility, and outward-facing placement.
 
+## Minimap
+
+The minimap is a separate, optional PvE window on top of the game. It is off by
+default. It shows living and dead agents around the player, walkable terrain, and
+the selected Compass ranges. **Rotation** follows the camera or keeps north up.
+**Range** is the distance from the player to the edge, from 1,500 to 10,000 units.
+
+A locked minimap passes every click to the game. **Adjust position and size**
+unlocks it: drag to move, pull the corner to resize, scroll to zoom, then select
+the lock. The box keeps its distance from the nearest corner of the game window.
+
+The companion kernel publishes at most 256 living-type agents with a position, a
+side, a dead bit, and a player flag. It never publishes a name, a health value, or
+a pointer. It publishes only in PvE with a known player. A map load, a PvP map, a
+torn publication, or 500 ms without an update hides the minimap. Side, login
+number, and dead bit are proved from three official functions; a changed function
+withdraws only `agentObservation`.
+
+Dead agents are outlines. Enemies draw above all other dots. The side of a dead
+agent is not shown, because live play has not confirmed that it stays correct.
+
+The minimap does not hide the native Compass. Hide the Compass in the game's
+interface settings. The camera direction still updates while it is hidden. The
+Compass ranges then stay available on the minimap, but the round controls beside
+the Compass disappear. Use Settings → Maps instead.
+
+`cartography-spike/minimap-scene.ts` owns the geometry and
+`cartography-spike/minimap-overlay.ts` owns the window.
+
 ## Safety and lifecycle
 
 Raw WASM addresses never reach the renderer. A generation mismatch, loading,

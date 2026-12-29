@@ -33,6 +33,20 @@ diagnostics. It must not store texture pixels or WASM pointers.
 | Move or resize Compass | `capture compass-relocated` | Overlay follows the frame and remains pointer-transparent. |
 | Toggle reveal range | `capture compass-reveal-ranges` | Off hides persistent bounds; Normal and Bird's Eye use the intended 3×3 and 7×7 footprints. |
 
+### Minimap
+
+Enable **Minimap** in Settings → Maps. Compare it with the native Compass.
+
+| Action | Pass condition |
+| --- | --- |
+| Stand in an outpost | Dots match the Compass. Terrain matches the ground around you. |
+| Turn the camera | The map turns with the Compass. **North up** keeps it still. |
+| Walk along a wall | Your dot stays on walkable terrain at the wall. |
+| Meet and kill enemies | Red dots become grey outlines. |
+| Change map, enter PvP | The minimap disappears at once and shows no old dots. |
+| Hide the native Compass | The minimap still turns with the camera. |
+| Click through a locked minimap | The game receives the click. |
+
 ### Compass ranges
 
 Enable **Compass ranges** and run `pnpm recon:compass-ranges`. The rings must

@@ -487,6 +487,10 @@ export class ClientRuntime {
           requested.progressObservation, effective.progressObservation,
           supported.progressObservation, preparationFailed,
         ),
+        agentObservation: optionalFeatureStatus(
+          requested.agentObservation, effective.agentObservation,
+          supported.agentObservation, preparationFailed,
+        ),
         alcoholObservation: optionalFeatureStatus(requested.alcoholObservation, effective.alcoholObservation, supported.alcoholObservation, preparationFailed),
         nativeHudRendering: optionalFeatureStatus(
           requested.nativeHudRendering, effective.nativeHudRendering,

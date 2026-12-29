@@ -179,6 +179,14 @@ their opacity. The center icon stays white; the outer border shows whether
 ranges are on. Hover a visible ring to see its short name. Settings → Maps
 provides the same saved controls. The ranges work without opening the Mission Map.
 
+**Minimap** shows a larger map of nearby characters and walkable terrain in PvE
+areas. Turn it on in **Settings → Maps**. Enemies are red, neutral creatures are
+yellow, other players are blue, allies are green, spirits are purple, and the dead
+are grey outlines. Choose whether it turns with your camera or keeps north up.
+Select **Adjust position and size** to drag it, pull its corner, or scroll to zoom.
+Select its lock when you are done. It does not hide the game's Compass; you can
+hide the Compass in the game's interface settings.
+
 Choose Cartographer, Synthwave, or Monochrome. Custom styles can change colors,
 line widths, patterns, unseen-cell markers, and inspection ranges. A normal
 unseen marker means the loaded map has ground within reveal range. Grey hatching

@@ -22,6 +22,7 @@ import { deriveWhisperChat } from "./enhancement-whisper-proof.js";
 import { deriveResignAction } from "./enhancement-resign-proof.js";
 import { deriveChatPrint } from "./enhancement-chat-filter-proof.js";
 import { deriveProgressObservation } from "./enhancement-progress-proof.js";
+import { deriveAgentObservation } from "./enhancement-agent-proof.js";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import {
@@ -734,9 +735,13 @@ function deriveEnhancementBuild(
   const progressObservation = requestedCapabilities.progressObservation
     ? deriveProgressObservation(context.moduleView(), ENHANCEMENT_BUILDS) : null;
   // WorldContext comes from the observation layout another feature located.
-  const includeProgress = progressObservation !== null && includePlayRegion
-    && (includeTarget || includeParty || includeTravel || includeXunlai || includeChatFiltering
-      || includePlayerEffects || skillbar.includeCooldown);
+  const observationLocated = includeTarget || includeParty || includeTravel || includeXunlai
+    || includeChatFiltering || includePlayerEffects || skillbar.includeCooldown;
+  const includeProgress = progressObservation !== null && includePlayRegion && observationLocated;
+  // Display-only: a changed reader withdraws only agentObservation.
+  const agentObservation = requestedCapabilities.agentObservation
+    ? isolatedProof(() => deriveAgentObservation(context.moduleView())) : null;
+  const includeAgents = agentObservation !== null && includePlayRegion && observationLocated;
   const resignAction = requestedCapabilities.resignAction
     ? deriveResignAction(context.moduleView()) : null;
   const includeResign = resignAction !== null && includePlayRegion
@@ -779,6 +784,8 @@ function deriveEnhancementBuild(
       ? { resignAction: changedFeature("resignAction", "resign.native-chat-path") } : {}),
     ...(requestedCapabilities.progressObservation && !includeProgress
       ? { progressObservation: changedFeature("progressObservation", "progress.field-accessors") } : {}),
+    ...(requestedCapabilities.agentObservation && !includeAgents
+      ? { agentObservation: changedFeature("agentObservation", "agents.field-readers") } : {}),
     ...(requestedCapabilities.chatPrint && !includeChatPrint
       ? { chatPrint: changedFeature("chatPrint", "chat.print-validator") } : {}),
     ...(requestedCapabilities.preGameControls && !includePreGame
@@ -958,6 +965,7 @@ function deriveEnhancementBuild(
     ...(includeResign ? { resignAction: resignAction! } : {}),
     ...(includeChatPrint ? { chatPrint: chatPrint! } : {}),
     ...(includeProgress ? { progressObservation: progressObservation! } : {}),
+    ...(includeAgents ? { agentObservation: agentObservation! } : {}),
     ...(includeWhispers || includeResign || includeChatPrint || includeTeam || includeTravel || includeXunlai || includeCharacterSwitch
       ? { gameThread: locatedLocal!.gameThread! }
       : {}),
@@ -1003,6 +1011,7 @@ function deriveEnhancementBuild(
     whisperChat: includeWhispers,
     chatPrint: includeChatPrint,
     progressObservation: includeProgress,
+    agentObservation: includeAgents,
   });
   const effective = intersectEnhancementCapabilities(requestedCapabilities, maximum);
   const profile = enhancementCapabilityProfile(effective);

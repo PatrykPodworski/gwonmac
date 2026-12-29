@@ -1,0 +1,89 @@
+/**
+ * Strict decoder for the companion's bounded nearby-agent publication.
+ *
+ * A torn, malformed, loading or non-PvE publication withdraws every agent, so
+ * the minimap never shows a dot from an earlier map.
+ */
+import { COMPANION_ABI } from "../shared/companion-abi.js";
+import { createCompanionRegionInstallation } from "./companion-region-installation.js";
+import { CONTINUOUS_COMPANION_FRESHNESS } from "./companion-sequence-feed.js";
+
+const ABI = COMPANION_ABI.agents;
+const MAGIC = 0x4147_5747;
+const FLAGS = Object.freeze({ ready: 1, loading: 2, truncated: 4 });
+const KNOWN_FLAGS = FLAGS.ready | FLAGS.loading | FLAGS.truncated;
+const RECORDS_AT = 32;
+const RECORD_BYTES = 16;
+const DEAD = 1 << 8;
+const PLAYER = 1 << 9;
+const SIDES = Object.freeze(["ally", "neutral", "enemy", "spirit", "minion", "npc"] as const);
+const POSITION_LIMIT = 1_000_000;
+
+export type NearbyAgent = Readonly<{
+  id: number;
+  x: number;
+  y: number;
+  side: (typeof SIDES)[number];
+  dead: boolean;
+  player: boolean;
+}>;
+export type NearbyAgentState =
+  | Readonly<{ status: "waiting"; reason: "loading" | "unavailable" | "snapshot" }>
+  | Readonly<{
+      status: "ready";
+      sequence: number;
+      mapId: number;
+      player: Readonly<{ x: number; y: number }>;
+      /** The map holds more agents than one publication can carry. */
+      truncated: boolean;
+      agents: readonly NearbyAgent[];
+    }>;
+
+const waiting = (reason: Extract<NearbyAgentState, { status: "waiting" }>["reason"]): NearbyAgentState =>
+  Object.freeze({ status: "waiting", reason });
+const validPosition = (value: number) => Number.isFinite(value) && Math.abs(value) <= POSITION_LIMIT;
+
+export function readCompanionAgents(buffer: ArrayBuffer, pointer: number): NearbyAgentState {
+  if (!Number.isInteger(pointer) || pointer <= 0 || pointer % 4 !== 0
+    || pointer + ABI.bytes > buffer.byteLength) return waiting("unavailable");
+  const view = new DataView(buffer, pointer, ABI.bytes);
+  const sequence = view.getUint32(8, true);
+  if ((sequence & 1) !== 0 || view.getUint32(0, true) !== MAGIC
+    || view.getUint16(4, true) !== ABI.abi || view.getUint16(6, true) !== ABI.bytes) {
+    return waiting("snapshot");
+  }
+  const flags = view.getUint32(12, true);
+  const mapId = view.getUint32(16, true);
+  const count = view.getUint32(20, true);
+  if ((flags & ~KNOWN_FLAGS) !== 0 || count > ABI.records) return waiting("snapshot");
+  if ((flags & FLAGS.ready) === 0) {
+    return waiting((flags & FLAGS.loading) !== 0 ? "loading" : "unavailable");
+  }
+  const player = Object.freeze({ x: view.getFloat32(24, true), y: view.getFloat32(28, true) });
+  if (mapId === 0 || !validPosition(player.x) || !validPosition(player.y)) return waiting("snapshot");
+  const agents: NearbyAgent[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const at = RECORDS_AT + index * RECORD_BYTES;
+    const state = view.getUint32(at + 4, true);
+    const side = SIDES[(state & 0xff) - 1];
+    const x = view.getFloat32(at + 8, true);
+    const y = view.getFloat32(at + 12, true);
+    if (side === undefined || !validPosition(x) || !validPosition(y)) return waiting("snapshot");
+    agents.push(Object.freeze({
+      id: view.getUint32(at, true), x, y, side, dead: (state & DEAD) !== 0, player: (state & PLAYER) !== 0,
+    }));
+  }
+  if (view.getUint32(8, true) !== sequence) return waiting("snapshot");
+  return Object.freeze({
+    status: "ready", sequence, mapId, player,
+    truncated: (flags & FLAGS.truncated) !== 0, agents: Object.freeze(agents),
+  });
+}
+
+export function createAgentObservationInstallation(available: boolean) {
+  return createCompanionRegionInstallation<NearbyAgentState>({
+    available, name: "agents", bytes: ABI.bytes,
+    waiting: waiting("unavailable"), stale: waiting("unavailable"),
+    freshness: CONTINUOUS_COMPANION_FRESHNESS,
+  });
+}

@@ -63,6 +63,17 @@ describe("launcher presentation state", () => {
     assert.throws(() => parseLauncherSettingsPatch({ eliteSkillsEnabled: 0 }));
     assert.throws(() => parseLauncherSettingsPatch({ eliteMissionMapMarkers: "boss" }));
   });
+  it("validates the minimap settings", () => {
+    const patch = {
+      minimapEnabled: true, minimapRotation: "north", minimapRange: 2_000,
+      minimapPlacement: { corner: "top-right", x: 8, y: 8, size: 400, locked: false },
+    };
+    assert.deepEqual(parseLauncherSettingsPatch(patch), patch);
+    assert.throws(() => parseLauncherSettingsPatch({ minimapEnabled: 1 }));
+    assert.throws(() => parseLauncherSettingsPatch({ minimapRotation: "east" }));
+    assert.throws(() => parseLauncherSettingsPatch({ minimapRange: 20_000 }));
+    assert.throws(() => parseLauncherSettingsPatch({ minimapPlacement: { ...patch.minimapPlacement, size: 10 } }));
+  });
   it("validates Compass range visibility and opacity settings", () => {
     const patch = {
       compassRangeIndicatorsEnabled: true,

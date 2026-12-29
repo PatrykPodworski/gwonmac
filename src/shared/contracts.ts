@@ -18,6 +18,7 @@
 import { DEFAULT_ALCOHOL_TIMER_POSITION, type AlcoholTimerPosition } from "./alcohol-timer.js";
 import type { EliteWikiRequest } from "./elite-wiki.js";
 import type { EliteMissionMapMarkers } from "./elite-map-settings.js";
+import { DEFAULT_MINIMAP_PLACEMENT, DEFAULT_MINIMAP_RANGE, type MinimapPlacement, type MinimapRotation } from "./minimap-settings.js";
 import type { EliteTracking, EliteUpdate } from "./elite-skills.js";
 import type { SettingsTarget } from "./settings-catalogue.js";
 import type { HubSettingsApi } from "./hub-settings.js";
@@ -435,6 +436,11 @@ export interface AppSettings {
   eliteSkillsEnabled: boolean;
   /** Capture locations that the Mission Map shows during play. */
   eliteMissionMapMarkers: EliteMissionMapMarkers;
+  /** Show a larger map of nearby characters and terrain in PvE. */
+  minimapEnabled: boolean;
+  minimapRotation: MinimapRotation;
+  minimapRange: number;
+  minimapPlacement: MinimapPlacement;
   /** Master opt-in for the optional executable Tools Beta capability. */
   gwonmacTools: boolean;
   /** Show the saved Build Library and allow its app shortcut. */
@@ -568,6 +574,8 @@ export const RENDERER_WRITABLE_SETTINGS = [
   "cartographyRevealMode",
   "eliteSkillsEnabled",
   "eliteMissionMapMarkers",
+  "minimapRange",
+  "minimapPlacement",
   "characterSwitchProfession",
   "characterSwitchLevel",
   "characterSwitchLocation",
@@ -640,6 +648,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   cartographyControlIdleOpacity: 35,
   eliteSkillsEnabled: true,
   eliteMissionMapMarkers: "saved",
+  minimapEnabled: false,
+  minimapRotation: "camera",
+  minimapRange: DEFAULT_MINIMAP_RANGE,
+  minimapPlacement: DEFAULT_MINIMAP_PLACEMENT,
   gwonmacTools: false,
   buildLibrary: true,
   tradeChat: true,
@@ -872,6 +884,7 @@ export interface ClientCompatibility {
     quickItemMove: OptionalFeatureStatus;
     chatPrint: OptionalFeatureStatus;
     progressObservation: OptionalFeatureStatus;
+    agentObservation: OptionalFeatureStatus;
   }>;
 }
 

@@ -309,6 +309,7 @@ export const ADDRESSES = Object.freeze({
   effectRecords: 0xe800,
   alcohol: 0x6_3000,
   progress: 0x6_4000,
+  agents: 0x6_a000,
   whispers: 0x6_0000,
   friends: 0x5_0000,
   friendRoot: 0x5_4000,
@@ -564,6 +565,8 @@ export type KernelInit = (
   alcoholSize: number,
   progressPointer: number,
   progressSize: number,
+  agentPointer: number,
+  agentSize: number,
 ) => number;
 export type KernelDispatch = (
   kind: number,
@@ -698,6 +701,9 @@ export async function createKernel(
     areaInfoY: 0x44,
     areaInfoName: 0x74,
     areaInfoIcon: 0x48,
+    agentStatus: 0x13c,
+    agentLoginNumber: 0x184,
+    agentAllegiance: 0x1b5,
   } as const)) {
     setConfigField(
       config,
@@ -811,6 +817,8 @@ export async function createKernel(
         (features & COMPANION_FEATURE_BITS.alcoholObservation) !== 0 ? COMPANION_ABI.alcohol.bytes : 0,
         (features & COMPANION_FEATURE_BITS.progressObservation) !== 0 ? ADDRESSES.progress : 0,
         (features & COMPANION_FEATURE_BITS.progressObservation) !== 0 ? COMPANION_ABI.progress.bytes : 0,
+        (features & COMPANION_FEATURE_BITS.agentObservation) !== 0 ? ADDRESSES.agents : 0,
+        (features & COMPANION_FEATURE_BITS.agentObservation) !== 0 ? COMPANION_ABI.agents.bytes : 0,
       );
     },
     tick: (skillBarFrameId = 0, skillTimer = 0, effectsFrameHash = 0) => exports.dispatch(

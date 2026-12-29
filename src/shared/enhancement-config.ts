@@ -133,6 +133,9 @@ export interface EnhancementLayout {
   areaInfoY: number;
   areaInfoName: number;
   areaInfoIcon: number;
+  agentStatus: number;
+  agentLoginNumber: number;
+  agentAllegiance: number;
 }
 
 export type EnhancementPlayRegionLayout = Pick<EnhancementLayout,
@@ -180,6 +183,9 @@ export type EnhancementProgressLayout = Pick<EnhancementLayout,
   | "areaInfoName"
   | "areaInfoIcon"
 >;
+export type EnhancementAgentLayout = Pick<EnhancementLayout,
+  | "agentStatus" | "agentLoginNumber" | "agentAllegiance"
+>;
 export type EnhancementSkillSlotGeometryLayout = Pick<EnhancementLayout,
   | "frameArray" | "frameCount" | "frameBytes" | "frameChildOffsetId"
   | "frameId" | "framePositionFlags" | "frameViewportWidth"
@@ -221,7 +227,7 @@ export type EnhancementPartyLayout = Pick<EnhancementLayout,
 
 type Owner = "play-region" | "observation" | "target" | "cursor" | "party" | "storage"
   | "travel" | "player-skillbar" | "party-skillbar" | "skill-slots" | "skill-cooldown"
-  | "character-list" | "player-effects" | "progress";
+  | "character-list" | "player-effects" | "progress" | "agents";
 type ConfigField =
   | Readonly<{
     source: "layout";
@@ -269,6 +275,7 @@ type ConfigField =
     key: keyof EnhancementPlayerEffectLayout;
   }>
   | Readonly<{ source: "layout"; owner: "progress"; key: keyof EnhancementProgressLayout }>
+  | Readonly<{ source: "layout"; owner: "agents"; key: keyof EnhancementAgentLayout }>
   | Readonly<{
     source: "dispatcher";
     key: "playerChatMessage" | "hideHeroPanelMessage" | "showHeroPanelMessage";
@@ -332,6 +339,9 @@ const characterList = (
 const progress = (
   ...keys: readonly (keyof EnhancementProgressLayout)[]
 ): readonly ConfigField[] => keys.map((key) => ({ source: "layout", key, owner: "progress" }));
+const agents = (
+  ...keys: readonly (keyof EnhancementAgentLayout)[]
+): readonly ConfigField[] => keys.map((key) => ({ source: "layout", key, owner: "agents" }));
 const playerEffects = (
   ...keys: readonly (keyof EnhancementPlayerEffectLayout)[]
 ): readonly ConfigField[] => keys.map((key) => ({
@@ -395,6 +405,7 @@ export const ENHANCEMENT_CONFIG_FIELDS = Object.freeze([
     "titleProps", "titlePoints", "areaInfoThumbnail", "areaInfoX", "areaInfoY",
     "areaInfoName", "areaInfoIcon",
   ),
+  ...agents("agentStatus", "agentLoginNumber", "agentAllegiance"),
 ] as const satisfies readonly ConfigField[]);
 
 export const ENHANCEMENT_LAYOUT_FIELDS = Object.freeze(

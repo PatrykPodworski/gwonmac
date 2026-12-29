@@ -40,6 +40,7 @@ const NO_CAPABILITIES = Object.freeze({
     whisperChat: false,
     chatPrint: false,
     progressObservation: false,
+    agentObservation: false,
 });
 describe("Enhancement client chain", () => {
   it("source-pins every executable capability profile", () => {
@@ -103,6 +104,7 @@ describe("Enhancement client chain", () => {
     whisperChat: false,
     chatPrint: false,
     progressObservation: false,
+    agentObservation: false,
       },
     ]) {
       assert.equal(enhancementCapabilityProfile(unsupported), null);

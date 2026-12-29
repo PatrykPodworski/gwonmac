@@ -101,6 +101,7 @@ export const LOCAL_FEATURE_INVARIANTS = Object.freeze({
   resignAction: Object.freeze([...SHARED_FEATURE_INVARIANTS, "resign.native-chat-path"] as const),
   chatPrint: Object.freeze([...SHARED_FEATURE_INVARIANTS, "chat.print-validator"] as const),
   progressObservation: Object.freeze([...SHARED_FEATURE_INVARIANTS, "progress.field-accessors"] as const),
+  agentObservation: Object.freeze([...SHARED_FEATURE_INVARIANTS, "agents.field-readers"] as const),
   chatAliases: Object.freeze([
     ...SHARED_FEATURE_INVARIANTS,
     "local.ui-dispatcher",
@@ -237,6 +238,8 @@ export interface LocalFeatureCertificateMap {
     & RequiredBuildFact<"playRegionObservation" | "gameThread" | "uiDispatcher" | "chatFiltering" | "chatPrint">;
   readonly progressObservation: Readonly<{ core: EnhancementProofCore }>
     & RequiredBuildFact<"playRegionObservation" | "observationBase" | "progressObservation">;
+  readonly agentObservation: Readonly<{ core: EnhancementProofCore }>
+    & RequiredBuildFact<"playRegionObservation" | "observationBase" | "agentObservation">;
   readonly chatAliases: Readonly<{ core: EnhancementProofCore }>
     & RequiredBuildFact<"uiDispatcher" | "chatAliases">;
   readonly skillSlotGeometry: Readonly<{ core: EnhancementProofCore }>
@@ -494,6 +497,12 @@ export function localFeatureVerdictsForBuild(
     ? Object.freeze({ core, playRegionObservation: build.playRegionObservation,
         observationBase: build.observationBase, progressObservation: build.progressObservation })
     : null;
+  const agentObservation = effective?.agentObservation && core !== null
+      && build?.playRegionObservation !== undefined && build.observationBase !== undefined
+      && build.agentObservation !== undefined
+    ? Object.freeze({ core, playRegionObservation: build.playRegionObservation,
+        observationBase: build.observationBase, agentObservation: build.agentObservation })
+    : null;
   const chatAliases = effective?.chatAliases && core !== null
       && build?.uiDispatcher !== undefined
       && build.chatAliases !== undefined
@@ -648,6 +657,10 @@ export function localFeatureVerdictsForBuild(
     progressObservation: featureVerdict<"progressObservation">(
       inputSha256, requested.progressObservation, progressObservation,
       failures.progressObservation, "progress.field-accessors",
+    ),
+    agentObservation: featureVerdict<"agentObservation">(
+      inputSha256, requested.agentObservation, agentObservation,
+      failures.agentObservation, "agents.field-readers",
     ),
     chatAliases: featureVerdict<"chatAliases">(
       inputSha256,

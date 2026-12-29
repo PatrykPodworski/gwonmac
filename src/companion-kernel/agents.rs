@@ -1,0 +1,134 @@
+//! Bounded publication of the living agents around the current player, for the
+//! minimap. It publishes positions and the certified side, dead bit and player
+//! flag, never a name, a pointer or a health value.
+//!
+//! Agents are published only in PvE with a known player, so a loading screen
+//! or a PvP map withdraws every one of them. A table header that contradicts
+//! itself refuses the complete publication; one invalid record is skipped.
+
+use core::ptr::{addr_of_mut, write_volatile};
+
+use crate::abi::*;
+use crate::memory::{checked_add, checked_mul, contains, indexed, offset, pointer, read_f32, read_u32};
+use crate::{find_player_agent, finite_position, resolve_game, GameState};
+
+static mut POINTER: u32 = 0;
+static mut SEQUENCE: u32 = 0;
+
+const LIVING_AGENT_TYPE: u32 = 0xdb;
+const STATUS_DEAD: u32 = 0x10;
+
+unsafe fn snapshot() -> *mut AgentSnapshot {
+    unsafe { POINTER as *mut AgentSnapshot }
+}
+
+struct Table {
+    buffer: u32,
+    size: u32,
+    /// Bytes every record needs for the furthest certified field.
+    record_bytes: u32,
+}
+
+unsafe fn table(layout: Layout) -> Option<Table> {
+    if layout.agent_status == 0 || layout.agent_login_number == 0 || layout.agent_allegiance == 0 {
+        return None;
+    }
+    let buffer = unsafe { read_u32(layout.agent_array) }?;
+    let capacity = offset(layout.agent_array, 4).and_then(|at| unsafe { read_u32(at) })?;
+    let size = offset(layout.agent_array, 8).and_then(|at| unsafe { read_u32(at) })?;
+    if size == 0 || size > capacity || capacity > 4_096 || !contains(buffer, checked_mul(size, 4)?) {
+        return None;
+    }
+    let furthest = [
+        layout.agent_id,
+        layout.agent_x,
+        layout.agent_y,
+        layout.agent_type,
+        layout.agent_status,
+        layout.agent_login_number,
+        layout.agent_allegiance & !3,
+    ]
+    .into_iter()
+    .max()?;
+    Some(Table { buffer, size, record_bytes: checked_add(furthest, 4)? })
+}
+
+unsafe fn read_agent(layout: Layout, table: &Table, id: u32) -> Option<AgentRecord> {
+    let address = indexed(table.buffer, id, 4).and_then(|at| unsafe { pointer(at, table.record_bytes) })?;
+    let word = |field: u32| offset(address, field).and_then(|at| unsafe { read_u32(at) });
+    if word(layout.agent_id)? != id || word(layout.agent_type)? != LIVING_AGENT_TYPE {
+        return None;
+    }
+    let x = unsafe { read_f32(offset(address, layout.agent_x)?)? };
+    let y = unsafe { read_f32(offset(address, layout.agent_y)?)? };
+    // The side is one byte. Its aligned word stays inside the proved record.
+    let allegiance = word(layout.agent_allegiance & !3)? >> ((layout.agent_allegiance & 3) * 8) & 0xff;
+    if !finite_position(x) || !finite_position(y) || !(1..=6).contains(&allegiance) {
+        return None;
+    }
+    let dead = if word(layout.agent_status)? & STATUS_DEAD != 0 { AGENT_DEAD } else { 0 };
+    let player = if word(layout.agent_login_number)? != 0 { AGENT_PLAYER } else { 0 };
+    Some(AgentRecord { id, state: allegiance | dead | player, x, y })
+}
+
+/// Writes one complete publication. The odd sequence brackets the records as
+/// well as the header, so a reader never pairs old records with a new count.
+unsafe fn publish(flags: u32, map_id: u32, source: Option<(Layout, Table, AgentRecord)>) {
+    let next = unsafe { SEQUENCE }.wrapping_add(2) & !1;
+    let target = unsafe { snapshot() };
+    unsafe { write_volatile(addr_of_mut!((*target).sequence), next.wrapping_sub(1)) };
+    let mut flags = flags;
+    let mut count = 0;
+    let mut position = (0.0, 0.0);
+    if let Some((layout, table, player)) = source {
+        position = (player.x, player.y);
+        for id in 1..table.size {
+            if id == player.id {
+                continue;
+            }
+            let Some(agent) = (unsafe { read_agent(layout, &table, id) }) else { continue };
+            if count == AGENT_RECORDS {
+                flags |= FLAG_AGENTS_TRUNCATED;
+                break;
+            }
+            unsafe { write_volatile(addr_of_mut!((*target).agents[count]), agent) };
+            count += 1;
+        }
+    }
+    unsafe {
+        write_volatile(addr_of_mut!((*target).magic), AGENT_MAGIC);
+        write_volatile(addr_of_mut!((*target).abi_and_size), AGENT_ABI_AND_SIZE);
+        write_volatile(addr_of_mut!((*target).flags), flags);
+        write_volatile(addr_of_mut!((*target).map_id), map_id);
+        write_volatile(addr_of_mut!((*target).count), count as u32);
+        write_volatile(addr_of_mut!((*target).player_x), position.0);
+        write_volatile(addr_of_mut!((*target).player_y), position.1);
+        write_volatile(addr_of_mut!((*target).sequence), next);
+        SEQUENCE = next;
+    }
+}
+
+pub(crate) unsafe fn initialize(pointer: u32) {
+    unsafe {
+        POINTER = pointer;
+        SEQUENCE = 0;
+        publish(0, 0, None);
+    }
+}
+
+pub(crate) unsafe fn tick(layout: Layout) {
+    let (map_id, player_number) = match unsafe { resolve_game(layout) } {
+        GameState::Ready { map_id, player_number, play_region: PLAY_REGION_PVE, .. } => (map_id, player_number),
+        GameState::Loading => return unsafe { publish(FLAG_AGENTS_LOADING, 0, None) },
+        GameState::Ready { .. } | GameState::Unavailable => return unsafe { publish(0, 0, None) },
+    };
+    let source = unsafe { table(layout) }.and_then(|table| {
+        let id = unsafe { find_player_agent(layout, player_number) }?;
+        let player = unsafe { read_agent(layout, &table, id) }?;
+        Some((layout, table, player))
+    });
+    match source {
+        Some(source) => unsafe { publish(FLAG_AGENTS_READY, map_id, Some(source)) },
+        None => unsafe { publish(0, 0, None) },
+    }
+}

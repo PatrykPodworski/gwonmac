@@ -14,6 +14,12 @@ import {
   type CompassRangeTheme,
 } from "@shared/compass-ranges";
 import {
+  DEFAULT_MINIMAP_PLACEMENT,
+  MINIMAP_RANGE_MAX,
+  MINIMAP_RANGE_MIN,
+  type MinimapRotation,
+} from "@shared/minimap-settings";
+import {
   ELITE_MISSION_MAP_MARKERS,
   ELITE_MISSION_MAP_MARKER_LABELS,
   type EliteMissionMapMarkers,
@@ -223,6 +229,13 @@ async function updateUnseen(patch: Partial<CartographyPresetStyle["grid"]["unsee
       <input id="map-terrain" type="checkbox" aria-label="Walkable terrain" aria-describedby="map-terrain-help" :checked="settings.cartographyOverlayEnabled" @change="persist({ cartographyOverlayEnabled: ($event.currentTarget as HTMLInputElement).checked })" />
     </div>
   </div>
+  <h2 class="settings-subheading">Minimap</h2>
+  <div class="setting-group map-minimap">
+    <label data-setting="minimapEnabled"><span><strong>Minimap</strong><small>A larger map of nearby characters and walkable terrain. PvE only. The game’s Compass stays on until you hide it in the game’s interface settings.</small></span><input type="checkbox" aria-label="Minimap" :checked="settings.minimapEnabled" @change="persist({ minimapEnabled: ($event.currentTarget as HTMLInputElement).checked })" /></label>
+    <label data-setting="minimapRotation"><span><strong>Rotation</strong><small>Turn with your camera, or keep north at the top.</small></span><select aria-label="Minimap rotation" :value="settings.minimapRotation" :disabled="!settings.minimapEnabled" @change="persist({ minimapRotation: ($event.currentTarget as HTMLSelectElement).value as MinimapRotation })"><option value="camera">Turn with camera</option><option value="north">North up</option></select></label>
+    <div class="setting-row" data-setting="minimapRange"><span><strong>Range</strong><small>Distance from you to the edge. The Compass shows 5,000.</small></span><RangeControl label="Minimap range" :value="settings.minimapRange" :min="MINIMAP_RANGE_MIN" :max="MINIMAP_RANGE_MAX" unit="" @change="persist({ minimapRange: $event })" /></div>
+    <div class="minimap-position" role="group" aria-label="Minimap position" data-setting="minimapPlacement"><button class="secondary" :disabled="!settings.minimapEnabled" @click="persist({ minimapPlacement: { ...settings.minimapPlacement, locked: false } })">Adjust position and size</button><button class="secondary" @click="persist({ minimapPlacement: DEFAULT_MINIMAP_PLACEMENT })">Reset position</button><p>In a PvE area, drag the minimap to move it, pull its corner to resize it, and scroll to zoom. Then select its lock. A locked minimap passes clicks to the game.</p></div>
+  </div>
   <h2 class="settings-subheading">Elite skills</h2>
   <div class="setting-group map-elite-skills">
     <label data-setting="eliteSkillsEnabled"><span><strong>Elite skill planner</strong><small>Adds the planner to the World Map and your Hunt list to the Mission Map.</small></span><input type="checkbox" aria-label="Elite skill planner" :checked="settings.eliteSkillsEnabled" @change="persist({ eliteSkillsEnabled: ($event.currentTarget as HTMLInputElement).checked })" /></label>
@@ -281,6 +294,8 @@ async function updateUnseen(patch: Partial<CartographyPresetStyle["grid"]["unsee
 .compass-options > summary { padding: 12px 0; }
 .compass-options > label { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; }
 .compass-range-settings > p { margin: 8px 0; color: var(--muted); font-size: 13px; }
+.minimap-position { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 12px; }
+.minimap-position > p { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 13px; }
 .compass-range-theme { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0 12px; }
 .compass-range-setting > label { display: flex; align-items: center; gap: 10px; min-width: 140px; }
 </style>

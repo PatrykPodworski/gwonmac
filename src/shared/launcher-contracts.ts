@@ -5,6 +5,7 @@
  */
 import { isAlcoholTimerPosition } from "./alcohol-timer.js";
 import { isEliteMissionMapMarkers, type EliteMissionMapMarkers } from "./elite-map-settings.js";
+import { isMinimapPlacement, isMinimapRotation, MINIMAP_RANGE_MAX, MINIMAP_RANGE_MIN } from "./minimap-settings.js";
 import type {
   AppSettings,
   AppUpdateState,
@@ -239,6 +240,10 @@ export interface LauncherSettings {
   readonly cartographyControlIdleOpacity: number;
   readonly eliteSkillsEnabled: boolean;
   readonly eliteMissionMapMarkers: EliteMissionMapMarkers;
+  readonly minimapEnabled: boolean;
+  readonly minimapRotation: AppSettings["minimapRotation"];
+  readonly minimapRange: number;
+  readonly minimapPlacement: AppSettings["minimapPlacement"];
 }
 
 export type LauncherSettingsPatch = Partial<LauncherSettings>;
@@ -462,6 +467,7 @@ export function parseLauncherSettingsPatch(value: unknown): LauncherSettingsPatc
     "cartographyRevealMode",
     "cartographyPresetLibrary", "cartographyWalkabilityOpacity", "cartographyGridOpacity",
     "cartographyControlIdleOpacity", "eliteSkillsEnabled", "eliteMissionMapMarkers",
+    "minimapEnabled", "minimapRotation", "minimapRange", "minimapPlacement",
   ], "launcher settings patch");
   const result: { -readonly [K in keyof LauncherSettings]?: LauncherSettings[K] } = {};
   if (source.uiStyle !== undefined) {
@@ -497,7 +503,7 @@ export function parseLauncherSettingsPatch(value: unknown): LauncherSettingsPatc
     "reminderCons", "reminderPcons", "reminderAlcohol", "reminderBeforeEnd", "reminderAtEnd", "reminderSound",
     "cartographyOverlayEnabled", "cartographyGridEnabled", "cartographyCompassGridEnabled", "compassRangeIndicatorsEnabled",
     "compassRangeEarshotEnabled", "compassRangeCastEnabled", "compassRangeSpiritEnabled", "compassRangeSpiritExtendedEnabled",
-    "eliteSkillsEnabled",
+    "eliteSkillsEnabled", "minimapEnabled",
   ] as const) {
     if (source[key] === undefined) continue;
     if (typeof source[key] !== "boolean") throw new Error(`${key} must be a boolean`);
@@ -534,6 +540,14 @@ export function parseLauncherSettingsPatch(value: unknown): LauncherSettingsPatc
     if (!isEliteMissionMapMarkers(source.eliteMissionMapMarkers)) throw new Error("Mission Map markers are invalid");
     result.eliteMissionMapMarkers = source.eliteMissionMapMarkers;
   }
+  if (source.minimapRotation !== undefined) {
+    if (!isMinimapRotation(source.minimapRotation)) throw new Error("Minimap rotation is invalid");
+    result.minimapRotation = source.minimapRotation;
+  }
+  if (source.minimapPlacement !== undefined) {
+    if (!isMinimapPlacement(source.minimapPlacement)) throw new Error("Minimap position is invalid");
+    result.minimapPlacement = { ...source.minimapPlacement };
+  }
   if (source.compassRangeTheme !== undefined) {
     if (!COMPASS_RANGE_THEMES.includes(source.compassRangeTheme as CompassRangeTheme)) throw new Error("Compass range theme is invalid");
     result.compassRangeTheme = source.compassRangeTheme as CompassRangeTheme;
@@ -546,6 +560,7 @@ export function parseLauncherSettingsPatch(value: unknown): LauncherSettingsPatc
   for (const [key, minimum, maximum] of [
     ["cartographyWalkabilityOpacity", CARTOGRAPHY_OPACITY_MIN, CARTOGRAPHY_OPACITY_MAX],
     ["cartographyGridOpacity", CARTOGRAPHY_OPACITY_MIN, CARTOGRAPHY_OPACITY_MAX],
+    ["minimapRange", MINIMAP_RANGE_MIN, MINIMAP_RANGE_MAX],
     ["cartographyControlIdleOpacity", CARTOGRAPHY_CONTROL_IDLE_OPACITY_MIN, CARTOGRAPHY_CONTROL_IDLE_OPACITY_MAX],
     ["compassRangeEarshotOpacity", COMPASS_RANGE_OPACITY_MIN, COMPASS_RANGE_OPACITY_MAX],
     ["compassRangeCastOpacity", COMPASS_RANGE_OPACITY_MIN, COMPASS_RANGE_OPACITY_MAX],

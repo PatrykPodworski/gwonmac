@@ -3,6 +3,7 @@
  * It rejects stale, malformed, and cross-input proof messages.
  */
 import { isAlcoholObservationProof } from "./enhancement-alcohol-proof.js";
+import { isAgentObservationProof } from "./enhancement-agent-proof.js";
 import { isNativeHudRenderingProof } from "./native-hud-transform.js";
 import { isResignNativeSender } from "./enhancement-resign-proof.js";
 import { isDeepStrictEqual } from "node:util";
@@ -156,6 +157,7 @@ function featureFailuresFromVerdicts(
   const resignAction = refusalForFeature("resignAction", verdicts.resignAction);
   const chatPrint = refusalForFeature("chatPrint", verdicts.chatPrint);
   const progressObservation = refusalForFeature("progressObservation", verdicts.progressObservation);
+  const agentObservation = refusalForFeature("agentObservation", verdicts.agentObservation);
   const chatAliases = refusalForFeature("chatAliases", verdicts.chatAliases);
   const chatFiltering = refusalForFeature(
     "chatFiltering",
@@ -213,6 +215,7 @@ function featureFailuresFromVerdicts(
     || resignAction === null
     || chatPrint === null
     || progressObservation === null
+    || agentObservation === null
   ) return null;
   return Object.freeze({
     ...(nativeCursor ? { nativeCursor } : {}),
@@ -237,6 +240,7 @@ function featureFailuresFromVerdicts(
     ...(resignAction ? { resignAction } : {}),
     ...(chatPrint ? { chatPrint } : {}),
     ...(progressObservation ? { progressObservation } : {}),
+    ...(agentObservation ? { agentObservation } : {}),
   });
 }
 
@@ -746,6 +750,8 @@ function isAutomaticSemanticBuild(
       && isDeepStrictEqual(build.progressObservation!.layout, baseline.progressObservation.layout)
       && isDeepStrictEqual(withoutIndices(build.progressObservation!.accessors),
         withoutIndices(baseline.progressObservation.accessors))))) return false;
+  if (build.agentObservation !== undefined && (!build.playRegionObservation || !build.observationBase
+    || !isAgentObservationProof(build.agentObservation))) return false;
   if (build.quickItemMove !== undefined && !ENHANCEMENT_BUILDS.some(baseline =>
     baseline.sha256 === build.sha256
     && isDeepStrictEqual(build.quickItemMove, baseline.quickItemMove))) return false;

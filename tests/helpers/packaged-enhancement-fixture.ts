@@ -148,6 +148,7 @@ export const TARGET_ONLY: EnhancementCapabilities = Object.freeze({
     whisperChat: false,
     chatPrint: false,
     progressObservation: false,
+    agentObservation: false,
 });
 export const TOOLBOX_PROGRAM_CAPABILITIES: EnhancementCapabilities = Object.freeze({
   nativeCursor: true,
@@ -172,6 +173,7 @@ export const TOOLBOX_PROGRAM_CAPABILITIES: EnhancementCapabilities = Object.free
     whisperChat: false,
     chatPrint: false,
     progressObservation: false,
+    agentObservation: false,
 });
 export const PRODUCT_TOOLS_CAPABILITIES: EnhancementCapabilities = Object.freeze({
   nativeCursor: true,
@@ -196,6 +198,7 @@ export const PRODUCT_TOOLS_CAPABILITIES: EnhancementCapabilities = Object.freeze
     whisperChat: false,
     chatPrint: false,
     progressObservation: false,
+    agentObservation: false,
 });
 export const TARGET_OFF_PRODUCT_CAPABILITIES: EnhancementCapabilities = Object.freeze({
   nativeCursor: true,
@@ -220,6 +223,7 @@ export const TARGET_OFF_PRODUCT_CAPABILITIES: EnhancementCapabilities = Object.f
     whisperChat: false,
     chatPrint: false,
     progressObservation: false,
+    agentObservation: false,
 });
 export const CONFIG_BYTES =
   ENHANCEMENT_CONFIG_WORD_COUNT * Uint32Array.BYTES_PER_ELEMENT;

@@ -43,6 +43,7 @@ pub(crate) const FEATURE_WHISPER_OBSERVATION: u32 = 1 << 11;
 pub(crate) const FEATURE_ALCOHOL_OBSERVATION: u32 = 1 << 12;
 pub(crate) const ALCOHOL_BYTES: u32 = 32;
 pub(crate) const FEATURE_PROGRESS_OBSERVATION: u32 = 1 << 13;
+pub(crate) const FEATURE_AGENT_OBSERVATION: u32 = 1 << 14;
 pub(crate) const KNOWN_FEATURES: u32 = FEATURE_NATIVE_CURSOR
     | FEATURE_GAME_SNAPSHOT
     | FEATURE_TOOLBOX_FOUNDATION
@@ -56,7 +57,8 @@ pub(crate) const KNOWN_FEATURES: u32 = FEATURE_NATIVE_CURSOR
     | FEATURE_EFFECT_ICON_GEOMETRY
     | FEATURE_WHISPER_OBSERVATION
     | FEATURE_ALCOHOL_OBSERVATION
-    | FEATURE_PROGRESS_OBSERVATION;
+    | FEATURE_PROGRESS_OBSERVATION
+    | FEATURE_AGENT_OBSERVATION;
 
 pub(crate) const CHARACTER_LIST_BYTES: u32 = size_of::<CharacterListSnapshot>() as u32;
 pub(crate) const CHARACTER_LIST_MAGIC: u32 = 0x4843_5747;
@@ -94,6 +96,16 @@ pub(crate) const PROGRESS_TITLE_IDS: [u32; 3] = [1, 2, 18];
 /// Covers every AreaInfo row the October client defines (898).
 pub(crate) const PROGRESS_AREA_ROWS: usize = 900;
 pub(crate) const PROGRESS_AREA_WORDS: usize = 5;
+
+pub(crate) const AGENT_BYTES: u32 = size_of::<AgentSnapshot>() as u32;
+pub(crate) const AGENT_MAGIC: u32 = 0x4147_5747;
+pub(crate) const AGENT_ABI_AND_SIZE: u32 = (AGENT_BYTES << 16) | 1;
+pub(crate) const FLAG_AGENTS_READY: u32 = 1 << 0;
+pub(crate) const FLAG_AGENTS_LOADING: u32 = 1 << 1;
+pub(crate) const FLAG_AGENTS_TRUNCATED: u32 = 1 << 2;
+pub(crate) const AGENT_RECORDS: usize = 256;
+pub(crate) const AGENT_DEAD: u32 = 1 << 8;
+pub(crate) const AGENT_PLAYER: u32 = 1 << 9;
 
 pub(crate) const SKILL_SLOT_BYTES: u32 = size_of::<SkillSlotSnapshot>() as u32;
 pub(crate) const SKILL_SLOT_MAGIC: u32 = 0x534b_5747;
@@ -377,6 +389,9 @@ pub(crate) struct Layout {
     /// Two world-map icon rectangles (left, top, right, bottom), the second
     /// directly after the first. Explorable areas have only these, no point.
     pub(crate) area_info_icon: u32,
+    pub(crate) agent_status: u32,
+    pub(crate) agent_login_number: u32,
+    pub(crate) agent_allegiance: u32,
 }
 
 impl Layout {
@@ -516,6 +531,9 @@ impl Layout {
         area_info_y: 0,
         area_info_name: 0,
         area_info_icon: 0,
+        agent_status: 0,
+        agent_login_number: 0,
+        agent_allegiance: 0,
     };
 }
 
@@ -598,6 +616,30 @@ pub(crate) struct ProgressSnapshot {
     /// `props, points` per Cartographer title.
     pub(crate) titles: [[u32; 2]; 3],
     pub(crate) areas: [[u32; PROGRESS_AREA_WORDS]; PROGRESS_AREA_ROWS],
+}
+
+/// One living agent. `state` holds the certified side (1-6) in its low byte,
+/// then `AGENT_DEAD` and `AGENT_PLAYER`.
+#[derive(Clone, Copy)]
+#[repr(C)]
+pub(crate) struct AgentRecord {
+    pub(crate) id: u32,
+    pub(crate) state: u32,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+}
+
+#[repr(C)]
+pub(crate) struct AgentSnapshot {
+    pub(crate) magic: u32,
+    pub(crate) abi_and_size: u32,
+    pub(crate) sequence: u32,
+    pub(crate) flags: u32,
+    pub(crate) map_id: u32,
+    pub(crate) count: u32,
+    pub(crate) player_x: f32,
+    pub(crate) player_y: f32,
+    pub(crate) agents: [AgentRecord; AGENT_RECORDS],
 }
 
 #[repr(C)]
@@ -778,7 +820,8 @@ pub(crate) struct PartySnapshot {
     pub(crate) character_skills: [u32; SKILL_UNLOCK_WORDS],
 }
 
-const _: [(); 588] = [(); size_of::<Layout>()];
+const _: [(); 600] = [(); size_of::<Layout>()];
+const _: [(); 4128] = [(); size_of::<AgentSnapshot>()];
 const _: [(); 18616] = [(); size_of::<ProgressSnapshot>()];
 const _: [(); 72] = [(); size_of::<CharacterRecord>()];
 const _: [(); 4632] = [(); size_of::<CharacterListSnapshot>()];

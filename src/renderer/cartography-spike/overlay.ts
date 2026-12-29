@@ -35,6 +35,9 @@ import { nativeMapTileProjection, nativeMapHoverProjection } from "./native-map-
 import type { createNativeCompassRangesLayer } from "./native-compass-ranges-layer.js";
 import type { NativeMapGraphicsLayer } from "./native-map-graphics-layer.js";
 import type { NativeCompassTerrainLayer } from "./native-compass-terrain-layer.js";
+import { readMinimapAgents } from "../minimap-agent-state.js";
+import { createMinimapOverlay } from "./minimap-overlay.js";
+import { MINIMAP_NORTH, type MinimapDirection } from "./minimap-scene.js";
 import {
   projectMissionMapContentBox,
 } from "./map-projections.js";
@@ -152,6 +155,10 @@ export function mountCartographyOverlay(options: Readonly<{
       },
     });
     cleanup.push(() => compassRangeControls.dispose());
+    const minimap = createMinimapOverlay(options.parent, options.canvas, ({ placement, range }) =>
+      options.persist({ minimapPlacement: placement, minimapRange: range }));
+    cleanup.push(() => minimap.dispose());
+    let minimapDirection: MinimapDirection = MINIMAP_NORTH;
     let previewGridOpacity: number | null = null;
     let previewWalkabilityOpacity: number | null = null;
     const controls = createCartographyOverlayControls({
@@ -674,9 +681,37 @@ export function mountCartographyOverlay(options: Readonly<{
       });
     };
 
+    /** Agents exist only in PvE with a known player, so they decide whether it shows. */
+    const renderMinimap = (): void => {
+      const settings = options.settings();
+      const agents = settings.minimapEnabled ? readMinimapAgents() : null;
+      const compass = presentation.compass;
+      // The camera direction stays current while the player hides the Compass.
+      if (compass !== null && Math.hypot(compass.compassDirectionX, compass.compassDirectionY) > 0.99) {
+        minimapDirection = { x: compass.compassDirectionX, y: compass.compassDirectionY };
+      }
+      const instance = state.currentInstance;
+      minimap.update(agents === null ? null : {
+        direction: settings.minimapRotation === "north" ? MINIMAP_NORTH : minimapDirection,
+        player: agents.player,
+        agents: agents.agents,
+        ranges: visibleCompassRanges(settings, (id) => previewRangeOpacity.get(id) ?? null),
+        theme: settings.compassRangeTheme,
+        terrain: terrain !== null && instance.status === "ready" && instance.epoch.mapId === agents.mapId
+          ? { surface: terrain, anchorX: instance.worldAnchor.x, anchorY: instance.worldAnchor.y }
+          : null,
+      }, { placement: settings.minimapPlacement, range: settings.minimapRange });
+    };
+
     const update = (): void => {
       if (disposed) return;
       render();
+      try {
+        renderMinimap();
+      } catch (cause) {
+        minimap.update(null, { placement: options.settings().minimapPlacement, range: options.settings().minimapRange });
+        console.error("[cartography] minimap rendering failed", cause);
+      }
       if (!disposed) animationFrame = view.requestAnimationFrame(update);
     };
     startupTimer = view.setTimeout(() => {

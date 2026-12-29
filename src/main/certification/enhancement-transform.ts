@@ -455,6 +455,11 @@ function resolveEnhancementTransform(
       resolveCertifiedHook(`progress ${name} accessor`, fact, "certified identity");
     }
   }
+  if (capabilities.agentObservation) {
+    for (const [name, fact] of Object.entries(build.agentObservation!.accessors)) {
+      resolveCertifiedHook(`agent ${name} reader`, fact, "certified identity");
+    }
+  }
   const packetSender = capabilities.teamApply
     ? resolveHook(
         "traced packet sender",

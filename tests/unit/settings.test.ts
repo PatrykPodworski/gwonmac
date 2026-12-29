@@ -71,6 +71,10 @@ describe("settings", () => {
       cartographyControlIdleOpacity: 35,
       eliteSkillsEnabled: true,
       eliteMissionMapMarkers: "saved",
+      minimapEnabled: false,
+      minimapRotation: "camera",
+      minimapRange: 5000,
+      minimapPlacement: { corner: "top-right", x: 8, y: 8, size: 320, locked: true },
       hubShortcuts: [],
       calculatorRates: { mode: 'automatic', ecto: '', armbrace: '', zkey: '' },
       gwonmacTools: false,
@@ -122,6 +126,36 @@ describe("settings", () => {
     assert.equal(parseSettings({ cartographyGridEnabled: true }).cartographyCompassGridEnabled, false);
     assert.deepEqual(parseSettingsPatch({ cartographyCompassGridEnabled: true }), { cartographyCompassGridEnabled: true });
     assert.throws(() => parseSettingsPatch({ cartographyCompassGridEnabled: "true" }), AppError);
+  });
+
+  it("defaults the minimap off for existing settings and validates its choices", () => {
+    const defaults = parseSettings({ cartographyEnabled: true });
+    assert.deepEqual(
+      [defaults.minimapEnabled, defaults.minimapRotation, defaults.minimapRange, defaults.minimapPlacement],
+      [false, "camera", 5000, { corner: "top-right", x: 8, y: 8, size: 320, locked: true }],
+    );
+    const patch = {
+      minimapEnabled: true, minimapRotation: "north", minimapRange: 10_000,
+      minimapPlacement: { corner: "bottom-left", x: 0, y: 12.5, size: 800, locked: false },
+    };
+    assert.deepEqual(parseSettingsPatch(patch), patch);
+    for (const bad of [
+      { minimapEnabled: "true" },
+      { minimapRotation: "south" },
+      { minimapRange: 1_499 },
+      { minimapRange: 10_001 },
+      { minimapPlacement: { ...patch.minimapPlacement, size: 159 } },
+      { minimapPlacement: { ...patch.minimapPlacement, size: 801 } },
+      { minimapPlacement: { ...patch.minimapPlacement, corner: "middle" } },
+      { minimapPlacement: { ...patch.minimapPlacement, extra: 1 } },
+    ]) assert.throws(() => parseSettingsPatch(bad), AppError, JSON.stringify(bad));
+  });
+
+  it("lets a game window save the minimap range and placement, not its switch", () => {
+    const placement = { corner: "top-left", x: 1, y: 2, size: 200, locked: true };
+    assert.deepEqual(parseRendererSettingsPatch({ minimapRange: 3_000, minimapPlacement: placement }),
+      { minimapRange: 3_000, minimapPlacement: placement });
+    assert.throws(() => parseRendererSettingsPatch({ minimapEnabled: true }), AppError);
   });
 
   it("defaults Elite Skills on for existing settings and validates its Mission Map markers", () => {
@@ -212,6 +246,10 @@ describe("settings", () => {
       cartographyControlIdleOpacity: 35,
       eliteSkillsEnabled: true,
       eliteMissionMapMarkers: "saved",
+      minimapEnabled: false,
+      minimapRotation: "camera",
+      minimapRange: 5000,
+      minimapPlacement: { corner: "top-right", x: 8, y: 8, size: 320, locked: true },
       hubShortcuts: [],
       calculatorRates: { mode: 'automatic', ecto: '', armbrace: '', zkey: '' },
       gwonmacTools: false,
@@ -691,6 +729,10 @@ describe("settings", () => {
       "hubShortcuts",
       "lastUpdateCheckAt",
       "memoryWarningPosition",
+      "minimapEnabled",
+      "minimapPlacement",
+      "minimapRange",
+      "minimapRotation",
       "quickItemMove",
       "reminderAlcohol",
       "reminderAtEnd",
@@ -820,6 +862,10 @@ describe("settings", () => {
       cartographyControlIdleOpacity: 35,
       eliteSkillsEnabled: true,
       eliteMissionMapMarkers: "saved",
+      minimapEnabled: false,
+      minimapRotation: "camera",
+      minimapRange: 5000,
+      minimapPlacement: { corner: "top-right", x: 8, y: 8, size: 320, locked: true },
       hubShortcuts: [],
       calculatorRates: { mode: 'automatic', ecto: '', armbrace: '', zkey: '' },
       gwonmacTools: false,
