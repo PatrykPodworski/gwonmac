@@ -66,12 +66,13 @@ export interface ToolsIpcContext extends TradeIpcContext {
   getTravelHistory(characterKey: TravelCharacterKey): Promise<TravelHistory>;
   recordTravelHistory(characterKey: TravelCharacterKey, mapId: number): Promise<TravelHistory>;
   getInventory(win: BrowserWindow): Promise<InventoryDocument>;
+  /** Refuses while Inventory is off; it holds the feature gate only for the write. */
   recordInventory(win: BrowserWindow, value: InventoryObservation): Promise<void>;
   clearInventory(win: BrowserWindow): Promise<void>;
   copyInventory(text: string): Promise<void>;
   isFeatureEnabled(feature: "buildLibrary" | "travelPalette" | "cartography" | "inventory" | "tradeChat"): boolean;
   runFeature<Value>(
-    feature: "buildLibrary" | "travelPalette" | "cartography" | "inventory",
+    feature: "buildLibrary" | "travelPalette" | "cartography",
     label: string,
     operation: () => Promise<Value>,
   ): Promise<Value>;
@@ -136,8 +137,7 @@ export function registerToolsIpcHandlers(ctx: ToolsIpcContext): void {
         ctx.recordTravelHistory(value.characterKey, value.mapId))),
     // Saved items stay readable and deletable after the player turns saving off.
     inventoryGet: channel(nothing, (win) => ctx.getInventory(win)),
-    inventoryRecord: channel(one(parseInventoryObservation), (win, value) =>
-      ctx.runFeature("inventory", "Inventory", () => ctx.recordInventory(win, value))),
+    inventoryRecord: channel(one(parseInventoryObservation), (win, value) => ctx.recordInventory(win, value)),
     inventoryClear: channel(nothing, (win) => ctx.clearInventory(win)),
     inventoryCopy: channel(one(parseInventoryCopy), (_win, text) => ctx.copyInventory(text)),
   } satisfies Record<ToolsInvokeChannel, AnyChannelDef>;

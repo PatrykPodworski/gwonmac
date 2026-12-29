@@ -13,7 +13,7 @@ const item = (bag: number, slot: number, itemId = slot + 1): InventoryItem => ({
 });
 const ready = (items: readonly InventoryItem[], more: Partial<Ready> = {}): Ready => ({
   status: "ready", sequence: 2, mapId: 55, instanceType: 0, characterKey: "0123456789abcdef", sex: "female", preSearing: false, accord: false, gold: { character: 40, storage: 900 },
-  overflow: false, itemArraySize: 10, rejected: 0, questLog: null, items,
+  overflow: false, itemArraySize: 10, rejected: 0, items,
   bags: [...new Set(items.map(({ bag }) => bag))].map((bag) => (
     { bag, type: 1, index: bag - 1, containerItem: 0, itemsCount: items.filter((each) => each.bag === bag).length, capacity: 20 })),
   ...more,
@@ -25,14 +25,17 @@ function harness(record: (value: InventoryObservation) => Promise<void> = async 
   const calls: InventoryObservation[] = [];
   let recorded = 0;
   const refused: string[] = [];
+  let clock = 0;
   const recorder = createInventoryRecorder({
     record: (value) => { calls.push(value); return record(value); },
     onRecorded: () => { recorded += 1; }, onRefused: (reason) => refused.push(reason),
+    now: () => clock,
     schedule: (callback, delay) => { const timer = { callback, delay }; timers.push(timer); return timer; },
     cancel: (timer) => { timers.splice(timers.indexOf(timer as (typeof timers)[number]), 1); },
   });
   return {
     recorder, calls, timers, refused, get recorded() { return recorded; },
+    pass(time: number) { clock += time; },
     async fire() { timers.shift()?.callback(); await new Promise((resolve) => setImmediate(resolve)); },
   };
 }
@@ -40,8 +43,10 @@ function harness(record: (value: InventoryObservation) => Promise<void> = async 
 describe("Inventory recorder", () => {
   it("refuses a reading that is not complete", () => {
     const items = [item(1, 0), item(8, 0)];
-    assert.equal(completeInventoryObservation(ready(items))?.storage, true);
-    assert.equal(completeInventoryObservation(ready([item(1, 0)]))?.storage, false);
+    assert.deepEqual(completeInventoryObservation(ready(items))?.storage, [8]);
+    assert.deepEqual(completeInventoryObservation(ready([item(1, 0)]))?.storage, []);
+    // These characters have bags with the same numbers, but not the shared storage.
+    assert.deepEqual([{ preSearing: true }, { accord: true }, { accord: null }].map((more) => completeInventoryObservation(ready(items, more))?.storage), [[], [], []]);
     const [bag] = ready([item(1, 0)]).bags;
     for (const more of [{ overflow: true }, { rejected: 1 }, { bags: [] }, { bags: [{ ...bag!, itemsCount: 2 }] }]) {
       assert.equal(completeInventoryObservation(ready([item(1, 0)], more)), null);
@@ -87,5 +92,95 @@ describe("Inventory recorder", () => {
     fail = false;
     await run.fire();
     assert.deepEqual([run.calls.length, run.recorded, run.timers.length], [2, 1, 0]);
+  });
+
+  it("does not try again when saving was turned off during the save", async () => {
+    let fail = () => {};
+    const run = harness(() => new Promise((_resolve, reject) => { fail = () => reject(new Error("Inventory is disabled")); }));
+    run.recorder.update(ready([item(1, 0)]));
+    await run.fire();
+    run.recorder.discard();
+    fail();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual([run.calls.length, run.timers.length], [1, 0]);
+  });
+
+  it("keeps a failed save when another character comes", async () => {
+    let fail = true;
+    const run = harness(async () => { if (fail) throw new Error("disk is full"); });
+    run.recorder.update(ready([item(1, 0)]));
+    await run.fire();
+    fail = false;
+    run.recorder.update(ready([item(1, 1)], { characterKey: "fedcba9876543210" }));
+    await run.fire();
+    await run.fire();
+    assert.deepEqual(run.calls.map(({ characterKey }) => characterKey), ["0123456789abcdef", "fedcba9876543210", "0123456789abcdef"]);
+    assert.deepEqual([run.recorded, run.timers.length], [2, 0]);
+  });
+
+  it("never writes an older storage over a newer one", async () => {
+    let fail = true;
+    const run = harness(async () => { if (fail) throw new Error("offline"); });
+    run.recorder.update(ready([item(1, 0), item(8, 0)]));
+    await run.fire();
+    fail = false;
+    run.recorder.update(ready([item(1, 1), item(8, 1)], { characterKey: "fedcba9876543210" }));
+    await run.fire();
+    await run.fire();
+    assert.deepEqual(run.calls.map(({ characterKey, storage }) => [characterKey[0], storage]), [["0", [8]], ["f", [8]], ["0", []]]);
+  });
+
+  it("drops waiting readings with a delete, and then saves each character again", async () => {
+    let fail = true;
+    const run = harness(async () => { if (fail) throw new Error("offline"); });
+    run.recorder.update(ready([item(1, 0)]));
+    await run.fire();
+    run.recorder.forget();
+    assert.equal(run.timers.length, 0);
+    fail = false;
+    for (let login = 0; login < 2; login += 1) {
+      run.recorder.update(ready([item(1, 0)]));
+      await run.fire();
+    }
+    assert.equal(run.calls.length, 2);
+    run.recorder.forget();
+    run.recorder.update(ready([item(1, 0)]));
+    await run.fire();
+    assert.equal(run.calls.length, 3);
+  });
+
+  it("keeps a complete reading when the character leaves with an incomplete one", () => {
+    const run = harness();
+    run.recorder.update(ready([item(1, 0)]));
+    run.recorder.update(ready([], { overflow: true }));
+    run.recorder.update(WAITING);
+    assert.equal(run.calls.length, 1);
+    run.pass(60_000);
+    // The save hangs; that is a problem too, but the incomplete reading of a character that left is none.
+    assert.equal(run.recorder.failing(), true);
+  });
+
+  it("reports a publication that stays unreadable, but no map load", () => {
+    const run = harness();
+    run.recorder.update(WAITING);
+    run.pass(60_000);
+    assert.equal(run.recorder.failing(), false);
+    run.recorder.update({ status: "waiting", reason: "snapshot" });
+    run.pass(60_000);
+    assert.equal(run.recorder.failing(), true);
+    run.recorder.update(WAITING);
+    assert.equal(run.recorder.failing(), false);
+  });
+
+  it("reports only a lasting problem, until a save works", async () => {
+    const run = harness();
+    run.recorder.update(ready([item(1, 0)], { overflow: true }));
+    await run.fire();
+    assert.equal(run.recorder.failing(), false);
+    run.pass(60_000);
+    assert.equal(run.recorder.failing(), true);
+    run.recorder.update(ready([item(1, 0)]));
+    await run.fire();
+    assert.equal(run.recorder.failing(), false);
   });
 });

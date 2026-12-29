@@ -30,6 +30,11 @@ describe("item text", () => {
     await assert.rejects(decodeText(Array.from({ length: 200 }, (_, index) => index % 2 === 0 ? id(1) : 0x10a), lookupIn({ 1: "%str1%" })), /deeply/u);
   });
 
+  it("stops at text that doubles with each argument", async () => {
+    const doubling = Array.from({ length: 40 }, () => [0x107, ..."%str1%%str1%"].map((unit) => typeof unit === "string" ? unit.charCodeAt(0) : unit).concat(1)).flat();
+    await assert.rejects(decodeText([id(1), ...doubling], lookupIn({ 1: "%str1%" })), /too long/u);
+  });
+
   it("reads plain and packed records", () => {
     const [first, second] = textRecords(Buffer.concat([record("Sword"), record("Axe")]));
     assert.deepEqual([decodeTextRecord(first!, 0n), decodeTextRecord(second!, 0n)], ["Sword", "Axe"]);

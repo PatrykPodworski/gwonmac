@@ -13,6 +13,8 @@ const FREQUENT_CHARACTERS = "\u00000123456strnum()[]<>%#/:-'\" ,.!\n";
 const RECORD_HEADER_BYTES = 6;
 /** Nothing an item shows comes near this depth; the bound stops hostile input. */
 const MAX_DEPTH = 32;
+/** Far more than any item says; repeated arguments could otherwise double the text without end. */
+const MAX_TEXT_LENGTH = 16_384;
 
 /** The packed form changed when the client no longer carries the table. */
 export const clientPacksTextAsExpected = (wasm: Buffer): boolean =>
@@ -133,9 +135,12 @@ export async function decodeText(units: readonly number[], lookup: TextLookup): 
         const [slot, value] = marker >= 0x10a && marker <= 0x10c ? [`%str${marker - 0x109}%`, await sequence(depth + 1)]
           : marker >= 0x107 && marker <= 0x109 ? [`%str${marker - 0x106}%`, literal()]
             : [`%num${marker - 0x100}%`, String(number())];
-        part = part.replaceAll(slot, () => value);
+        const pieces = part.split(slot);
+        if (part.length + (pieces.length - 1) * (value.length - slot.length) > MAX_TEXT_LENGTH) throw new Error("item text is too long");
+        part = pieces.join(value);
       }
       text += part;
+      if (text.length > MAX_TEXT_LENGTH) throw new Error("item text is too long");
     }
     return text;
   };

@@ -112,7 +112,7 @@ while (Date.now() - seenAt < GONE_AFTER_MS) {
     // Counts only: names and ids stay in the ignored file.
     console.log(JSON.stringify({
       at, dump: count, map: state.mapId, items: state.items.length, rejected: state.rejected, overflow: state.overflow,
-      quests: state.questLog?.quests.length ?? null, skills: character?.learned?.length ?? null,
+      skills: character?.learned?.length ?? null,
       bags: state.bags.map((bag) => `${bag.bag}:${state.items.filter((item) => item.bag === bag.bag).length}/${bag.capacity}`).join(" "),
     }));
   }

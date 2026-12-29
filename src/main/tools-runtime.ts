@@ -72,6 +72,14 @@ export function createToolsRuntime(input: Readonly<{
     settings,
   );
 
+  const runFeature = <Result>(feature: keyof typeof fileGates, label: string, operation: () => Promise<Result>): Promise<Result> =>
+    fileGates[feature].run(async () => {
+      if (!isFeatureEnabled(feature)) {
+        throw new AllowlistError(`${label} is disabled`);
+      }
+      return operation();
+    });
+
   registerToolsIpcHandlers({
     windows: input.windows,
     getSettings: () => input.preferences.getSettings(),
@@ -85,12 +93,7 @@ export function createToolsRuntime(input: Readonly<{
       return fingerprint ? cartographyMapKnowledge.record(fingerprint, value) : Promise.resolve([]);
     },
     isFeatureEnabled,
-    runFeature: (feature, label, operation) => fileGates[feature].run(async () => {
-      if (!isFeatureEnabled(feature)) {
-        throw new AllowlistError(`${label} is disabled`);
-      }
-      return operation();
-    }),
+    runFeature,
     getBuildLibrary: (win: BrowserWindow) =>
       buildLibraries.get(win, input.accounts.buildLibraryPathFor(win)),
     setBuildLibrary: (win: BrowserWindow, library) =>
@@ -108,7 +111,11 @@ export function createToolsRuntime(input: Readonly<{
       const path = input.accounts.inventoryPathFor(win);
       const client = input.activeClient();
       if (client === null) throw new Error("Guild Wars is not ready");
-      await inventory.record(path, value, await itemsOf(client).describe(value.items, value.sex));
+      if (!isFeatureEnabled("inventory")) throw new AllowlistError("Inventory is disabled");
+      // The texts can need a download. A change of settings waits for the gate, so only the write holds it.
+      const version = inventory.version(path);
+      const items = await itemsOf(client).describe(value.items, value.sex);
+      await runFeature("inventory", "Inventory", () => inventory.record(path, value, items, version));
     },
     clearInventory: (win) => inventory.clear(input.accounts.inventoryPathFor(win)),
     copyInventory: async (text) => clipboard.writeText(text),
@@ -125,6 +132,7 @@ export function createToolsRuntime(input: Readonly<{
     async applySettings(nextSettings: AppSettings) {
       const nextTradeEnabled = featureActivationRequested("tradeChat", nextSettings);
       settings = nextSettings;
+      if (!isFeatureEnabled("inventory")) inventory.dropPending();
       if (tradeEnabled && !nextTradeEnabled) tradeChat.dispose();
       tradeEnabled = nextTradeEnabled;
       await Promise.all([

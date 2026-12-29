@@ -216,7 +216,8 @@ After that restart, these choices update during the session:
   Command-B shortcut, and the fixed Apply Team operations available in
   supported PvE outposts.
 - **Inventory** controls the item region, the saving of items, Command-I and `/inv`. Turning it off
-  drops an unsaved reading. The saved items stay readable and deletable. The
+  drops an unsaved reading. The saved items stay readable and deletable, also
+  when the item region is not certified or no companion runs at all. The
   file is private to one account profile, holds the anonymous character key
   instead of a name, and is never part of the shared build or template libraries.
 - **Trade Chat** controls the read-only Trade surface, Command-K, and `/trade`.

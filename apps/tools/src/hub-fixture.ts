@@ -237,12 +237,13 @@ export function mountHubFixture(target: HTMLElement) {
   // `?travel-load-ms=` attaches Travel late, as the game loads its lazy bundle after the Hub opened.
   const travelLoadMs = Number(params.get('travel-load-ms')) || 0;
   if (travelLoadMs) setTimeout(() => hub.attach(travel.source), travelLoadMs); else hub.attach(travel.source);
-  // `?inventory=` shows saved items ("saved"), saving with none yet ("empty") or saved items with saving off ("off").
+  // `?inventory=` shows saved items ("saved"), saving with none yet ("empty") saved items with saving off ("off"),
+  // or saved items that get no new ones ("failing", "unavailable").
   const inventoryState = params.get('inventory');
   if (inventoryState) {
     settings = { ...settings, inventoryEnabled: inventoryState !== 'off' };
     let document = inventoryFixture(inventoryState === 'empty');
-    createInventoryPage({ hub, load: async () => mountInventory, native: { ...window.gwNative, hubSettings,
+    createInventoryPage({ hub, recording: () => inventoryState === 'failing' || inventoryState === 'unavailable' ? inventoryState : 'on', load: async () => mountInventory, native: { ...window.gwNative, hubSettings,
       inventory: { get: async () => document, record: async () => {}, clear: async () => { record('INVENTORY.CLEAR'); document = inventoryFixture(true); },
         copy: async (text: string) => { target.dataset.copied = text; } },
     } as Parameters<typeof createInventoryPage>[0]['native'] });

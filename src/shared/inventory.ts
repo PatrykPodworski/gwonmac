@@ -42,8 +42,8 @@ export type InventoryObservation = Readonly<{
   /** Null when the account's record of the character could not be read. */
   accord: boolean | null;
   gold: ObservedGold | null;
-  /** False keeps the saved storage: the game had no storage loaded. */
-  storage: boolean;
+  /** The storage bags that the game had loaded. The saved items of all others stay. */
+  storage: readonly number[];
   items: readonly ObservedItem[];
 }>;
 
@@ -180,7 +180,7 @@ export function parseInventoryObservation(value: unknown): InventoryObservation 
   return Object.freeze({
     characterKey: characterKey(input.characterKey), sex, preSearing: flag(input.preSearing, "region"),
     accord: input.accord === null ? null : flag(input.accord, "mode"),
-    gold: input.gold === null ? null : observedGold(input.gold), storage: flag(input.storage, "storage"),
+    gold: input.gold === null ? null : observedGold(input.gold), storage: Object.freeze(list(input.storage, LAST_BAG, "storage").map((number) => isStorageBag(bag(number)) ? number as number : fail("storage"))),
     items: Object.freeze(list(input.items, ITEM_LIMIT, "items").map((entry) => {
       const item = record(entry, "item", ["bag", "slot", "modelFile", "modelId", "type", "dye", "value", "interaction",
         "quantity", "profession", "customized", "name", "info"]);
@@ -240,6 +240,20 @@ export function parseInventoryDocument(value: unknown): InventoryDocument {
     storage: input.storage === null ? null : parseSnapshot(input.storage),
     characters: Object.freeze(Object.fromEntries(entries.map(([key, snapshot]) => [characterKey(key), parseCharacter(snapshot)]))),
   });
+}
+
+/**
+ * What the page calls each character. The game names them; until it does, a
+ * character has the first digits of its key, as many as no other one shares.
+ */
+export function characterNames(keys: readonly string[], known: ReadonlyMap<string, string>): ReadonlyMap<string, string> {
+  const unnamed = keys.filter((key) => !known.has(key));
+  const digits = (key: string) => {
+    let length = 4;
+    while (length < key.length && unnamed.some((other) => other !== key && other.startsWith(key.slice(0, length)))) length += 1;
+    return key.slice(0, length);
+  };
+  return new Map([...known, ...unnamed.map((key) => [key, `Character ${digits(key)}`] as const)]);
 }
 
 /** Where one part of a tile lies. A null owner is the storage every character shares. */

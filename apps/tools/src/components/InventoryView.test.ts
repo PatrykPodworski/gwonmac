@@ -1,13 +1,13 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HubTask, HubViewAction } from "../../../../src/shared/hub";
-import type { InventoryViewHost, InventoryViewResume } from "../../../../src/shared/inventory-view";
+import type { InventorySaving, InventoryViewHost, InventoryViewResume } from "../../../../src/shared/inventory-view";
 import { inventoryFixture } from "../inventory-fixture";
 import InventoryView from "./InventoryView.vue";
 
 const task: HubTask = { live: () => true, progress() {}, done() {} };
 
-function view(input: Readonly<{ empty?: boolean; saving?: boolean; resume?: InventoryViewResume; host?: Partial<InventoryViewHost> }> = {}) {
+function view(input: Readonly<{ empty?: boolean; saving?: InventorySaving; resume?: InventoryViewResume; host?: Partial<InventoryViewHost> }> = {}) {
   let primary: HubViewAction | null = null;
   let secondary: HubViewAction | null = null;
   let notify = () => {};
@@ -15,7 +15,7 @@ function view(input: Readonly<{ empty?: boolean; saving?: boolean; resume?: Inve
   const back = vi.fn();
   const remember = vi.fn();
   const host: InventoryViewHost = {
-    read: async () => inventoryFixture(input.empty ?? false), saving: () => input.saving ?? true, turnOn: vi.fn(async () => {}), rarityBorders: () => true, askClear: vi.fn(),
+    read: async () => inventoryFixture(input.empty ?? false), saving: () => input.saving ?? "on", turnOn: vi.fn(async () => {}), rarityBorders: () => true, askClear: vi.fn(),
     characterNames: () => new Map([["monk", "Test Monk"], ["warrior", "Test Warrior"]]), copy: async (text) => { copied.push(text); },
     subscribe: (listener) => { notify = listener; return () => {}; }, ...input.host,
   };
@@ -175,7 +175,7 @@ describe("InventoryView", () => {
 
   it("offers to turn saving on and to delete, and reads again after a save", async () => {
     let empty = true;
-    const page = view({ saving: false, host: { read: async () => inventoryFixture(empty) } });
+    const page = view({ saving: "off", host: { read: async () => inventoryFixture(empty) } });
     await flushPromises();
     expect(page.wrapper.text()).toContain("No items saved yet");
     expect(page.primary).toBeNull();
@@ -188,6 +188,33 @@ describe("InventoryView", () => {
     await page.secondary!.run(task);
     expect(page.host.turnOn).toHaveBeenCalledOnce();
     expect(page.host.askClear).toHaveBeenCalledOnce();
+  });
+
+  it("says when new items cannot be saved, and offers no switch for it", async () => {
+    for (const [saving, words] of [["failing", "cannot be saved now"], ["unavailable", "version of Guild Wars"]] as const) {
+      const page = view({ saving });
+      await flushPromises();
+      expect(page.wrapper.get(".inventory-banner").text()).toContain(words);
+      expect(page.wrapper.find(".inventory-banner button").exists()).toBe(false);
+      expect(page.labels()).toContain("Iron Ingots, 313");
+      page.wrapper.unmount();
+    }
+  });
+
+  it("shows letters only for the picture that failed, and tries it again with the next reading", async () => {
+    const plain = inventoryFixture(false);
+    const storage = plain.storage!;
+    const dyed = storage.items.slice(0, 2).map((item, index) => ({ ...item, stackable: false, slot: index, picture: 100, dye: [0, index, 0] as const }));
+    const page = view({ host: { read: async () => ({ ...plain, storage: { ...storage, items: dyed } }) } });
+    await flushPromises();
+    const pictures = () => page.wrapper.findAll("[data-tile] img").length;
+    const before = pictures();
+    expect(before).toBe(2);
+    await page.wrapper.get("[data-tile] img").trigger("error");
+    expect(pictures()).toBe(1);
+    page.notify();
+    await flushPromises();
+    expect(pictures()).toBe(before);
   });
 
   it("clears the search on Escape, then goes back, and remembers its state", async () => {

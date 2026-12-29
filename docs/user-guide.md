@@ -160,8 +160,12 @@ that reading is. The gold total follows the character and place you choose; poin
 amount. The copy buttons put all items, or only the shown ones, on the
 clipboard as JSON for a spreadsheet or an AI assistant. The copy includes
 character names; the saved file does not. Turning Inventory off stops saving and
-keeps the saved items. **Delete saved items…** in **Actions**, with no filter set, removes them after a
+keeps the saved items. After a Guild Wars update the page can say that your items
+cannot be read yet; the saved items stay usable. **Delete saved items…** in **Actions**, with no filter set, removes them after a
 confirmation.
+Use one gwonmac account profile for each Guild Wars account. Inventory cannot tell
+two Guild Wars accounts in one profile apart: it mixes their characters and gold,
+and the storage of one replaces the storage of the other.
 Item pictures come from your own game files; dye colours are close to the game's,
 not exact.
 

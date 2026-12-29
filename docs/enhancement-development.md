@@ -73,7 +73,10 @@ Current integrated features are:
   account. The kernel publishes the item region only while the setting is on.
   `inventory-recorder.ts` waits until the items settle, then sends one reading;
   main resolves names and pictures from the game archive and owns the file.
-  A reading in which any bag is not fully loaded is not saved.
+  A reading in which any bag is not fully loaded is not saved, and only the
+  storage bags that the game had loaded are replaced. When a game file fails to
+  load, the save is refused and tried again. After a minute without a save the
+  page says so. A delete wins over a save that started before it.
   It moves, sells and changes nothing. Off by default. Command-I and `/inv` open
   the page. `/inv` and `/trade` share one native gate, with a bit for each page.
 - **Travel**: Command-T or `/tp` opens host-owned destination

@@ -23,8 +23,8 @@ test("the store keeps the other characters, and storage the game did not load", 
   assert.deepEqual(await store.get(file), EMPTY_INVENTORY);
 
   await Promise.all([
-    store.record(file, { characterKey: first, preSearing: false, accord: true, gold: { character: 40, storage: 900 }, storage: true }, [item(1, "Kit"), item(8, "Sword")], "2026-12-28T10:00:00.000Z"),
-    store.record(file, { characterKey: second, preSearing: true, accord: null, gold: { character: 5, storage: 0 }, storage: false }, [item(22, "Staff")], "2026-12-28T11:00:00.000Z"),
+    store.record(file, { characterKey: first, preSearing: false, accord: false, gold: { character: 40, storage: 900 }, storage: [8] }, [item(1, "Kit"), item(8, "Sword")], 0, "2026-12-28T10:00:00.000Z"),
+    store.record(file, { characterKey: second, preSearing: true, accord: null, gold: { character: 5, storage: 0 }, storage: [] }, [item(22, "Staff")], 0, "2026-12-28T11:00:00.000Z"),
   ]);
   const saved = await store.get(file);
   assert.deepEqual(saved.storage?.items.map(({ name }) => name), ["Sword"]);
@@ -33,11 +33,13 @@ test("the store keeps the other characters, and storage the game did not load", 
   // The second character had no storage loaded, so its zero does not replace the amount.
   assert.deepEqual([saved.storage?.gold, ...Object.values(saved.characters).map(({ gold }) => gold)], [900, 40, 5]);
 
-  await store.record(file, { characterKey: first, preSearing: false, accord: null, gold: null, storage: true }, [], "2026-12-28T12:00:00.000Z");
+  await store.record(file, { characterKey: first, preSearing: false, accord: null, gold: null, storage: [8] }, [], 0, "2026-12-28T12:00:00.000Z");
   const emptied = await store.get(file);
   // A mode that could not be read keeps the known one, and counts as none for a new character.
-  assert.deepEqual([emptied.characters[first]?.accord, emptied.characters[second]?.accord], [true, false]);
-  assert.deepEqual([emptied.storage?.items, emptied.characters[first]?.items], [[], []]);
+  assert.deepEqual([emptied.characters[first]?.accord, emptied.characters[second]?.accord], [false, false]);
+  // It also leaves the shared storage alone, and an unreadable amount keeps the known one.
+  assert.deepEqual([emptied.storage?.items.map(({ name }) => name), emptied.characters[first]?.items], [["Sword"], []]);
+  assert.deepEqual([emptied.storage?.gold, emptied.characters[first]?.gold], [900, 40]);
 
   await store.clear(file);
   await store.clear(file);
@@ -53,4 +55,52 @@ test("a file that cannot be read is set aside", async (context) => {
   const [backup] = await readdir(root);
   assert.match(backup!, /^inventory\.json\.corrupt-/u);
   assert.equal(await readFile(path.join(root, backup!), "utf8"), "{\"formatVersion\":1}");
+});
+
+const world = { characterKey: first, preSearing: false, accord: false, gold: null };
+async function temporary(context: { after(run: () => Promise<void>): void }) {
+  const root = await mkdtemp(path.join(tmpdir(), "gwonmac-inventory-"));
+  context.after(() => rm(root, { recursive: true, force: true }));
+  return { root, file: path.join(root, "inventory.json"), store: new InventoryStore() };
+}
+
+test("only loaded storage bags are replaced, and only by characters that share them", async (context) => {
+  const { file, store } = await temporary(context);
+  const names = async () => (await store.get(file)).storage?.items.map(({ name }) => name);
+  await store.record(file, { ...world, storage: [6, 8] }, [item(6, "Iron"), item(8, "Sword")], 0, "2026-12-28T10:00:00.000Z");
+  await store.record(file, { ...world, storage: [6] }, [item(6, "Wood")], 0, "2026-12-28T11:00:00.000Z");
+  assert.deepEqual(await names(), ["Sword", "Wood"]);
+  assert.equal((await store.get(file)).storage?.seenAt, "2026-12-28T10:00:00.000Z");
+  await store.record(file, { ...world, characterKey: second, accord: true, storage: [8] }, [], 0);
+  // Neither a known character nor a new one writes the storage while its mode cannot be read.
+  await store.record(file, { ...world, characterKey: second, accord: null, storage: [8] }, [], 0);
+  await store.record(file, { ...world, characterKey: travelCharacterKey("0000000000000009"), accord: null, storage: [8] }, [], 0);
+  assert.equal((await store.get(file)).characters[second]?.accord, true);
+  assert.deepEqual(await names(), ["Sword", "Wood"]);
+});
+
+test("a delete wins over a save that started before it, and takes the copies set aside", async (context) => {
+  const { root, file, store } = await temporary(context);
+  await writeFile(file, "broken");
+  const before = store.version(file);
+  await store.get(file);
+  assert.equal((await readdir(root)).length, 1);
+  await store.clear(file);
+  await store.record(file, { ...world, storage: [] }, [item(1, "Kit")], before);
+  assert.deepEqual(await readdir(root), []);
+  await store.record(file, { ...world, storage: [] }, [item(1, "Kit")]);
+  assert.deepEqual(await readdir(root), ["inventory.json"]);
+  // Off and on again while a save was under way: its reading is from before.
+  const pending = store.version(file);
+  store.dropPending();
+  await store.record(file, { ...world, storage: [] }, [item(1, "Axe")], pending);
+  assert.deepEqual((await store.get(file)).characters[first]?.items.map(({ name }) => name), ["Kit"]);
+});
+
+test("a save that the reader would refuse keeps the saved file", async (context) => {
+  const { root, file, store } = await temporary(context);
+  await store.record(file, { ...world, storage: [] }, [item(1, "Kit")]);
+  await assert.rejects(store.record(file, { ...world, storage: [] }, [item(1, "x".repeat(2_000))]), /name is invalid/u);
+  assert.deepEqual((await store.get(file)).characters[first]?.items.map(({ name }) => name), ["Kit"]);
+  assert.deepEqual(await readdir(root), ["inventory.json"]);
 });

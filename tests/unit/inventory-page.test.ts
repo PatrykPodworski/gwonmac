@@ -27,6 +27,7 @@ const document: InventoryDocument = {
 const original = Object.getOwnPropertyDescriptor(globalThis, "window");
 let page: ReturnType<typeof createInventoryPage>;
 let source: HubSource;
+let recording: "on" | "failing" | "unavailable";
 let view: View | null = null;
 const opened: InventoryViewOptions[] = [];
 const task = { live: () => true, progress() {}, done() {} };
@@ -37,7 +38,9 @@ beforeEach(async () => {
     gwToolsSettings: () => ({ gwonmacTools: true, inventoryEnabled: true }),
     gwCharacterList: { state: { status: "ready", characters: [...names].map(([characterKey, name]) => ({ characterKey, name })) } },
   }) });
+  recording = "on";
   page = createInventoryPage({
+    recording: () => recording,
     hub: { attach: (next: HubSource) => { source = next; return () => {}; }, showView: (_title: string, next: View) => { view = next; },
       direct: (_destination: string, open: () => void) => open() } as unknown as Input["hub"],
     native: { inventory: { get: async () => document } } as unknown as Input["native"],
@@ -67,8 +70,8 @@ describe("Hub item search", () => {
   it("lists the stacks of every group with their holders, the world first", () => {
     assert.deepEqual(source.search("inv iron").map(({ title, detail, icon }) => [title, detail, icon]), [
       ["Iron Ingots × 258", "Material · Test Monk, Material Storage", "gw://app/item-pictures/100-0.bmp"],
-      ["Iron Ingots × 3", "Pre-Searing · Material · Character 0000", "gw://app/item-pictures/100-0.bmp"],
-      ["Iron Ingots × 40", "Accord · Material · Character 0000", "gw://app/item-pictures/100-0.bmp"],
+      ["Iron Ingots × 3", "Pre-Searing · Material · Character 0000000000000002", "gw://app/item-pictures/100-0.bmp"],
+      ["Iron Ingots × 40", "Accord · Material · Character 0000000000000003", "gw://app/item-pictures/100-0.bmp"],
     ]);
   });
 
@@ -90,6 +93,12 @@ describe("Hub item search", () => {
     const { resume, reveal } = await open(row);
     assert.equal(reveal, true);
     assert.deepEqual([resume?.query, resume?.group, resume?.selected], ["Iron", "accord", row.id.slice("item:".length)]);
+  });
+
+  it("stays reachable when this game version's items cannot be read", () => {
+    recording = "unavailable";
+    assert.match(source.search("inventory")[0]!.detail!, /does not work/u);
+    assert.deepEqual(titles("item fiery"), ["Fiery Sword"]);
   });
 
   it("opens for the shortcut and /inv, until it is disposed", () => {

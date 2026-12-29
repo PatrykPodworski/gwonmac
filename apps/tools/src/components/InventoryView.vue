@@ -9,10 +9,10 @@ import { listIndexAfter, listKeyStep, listPage } from "../../../../src/shared/ui
 import { isHubBackKey } from "../../../../src/shared/keyboard-shortcuts";
 import { ITEM_PICTURE_ROUTE } from "../../../../src/shared/contracts";
 import {
-  ITEM_GROUP_NAMES, bagName, characterGroup, filterInventory, goldTotal, inventoryGold, inventoryHasData, inventoryJson, inventoryTiles, itemDyes, itemTypeName, kindTypes, professionName, savedGroups,
+  ITEM_GROUP_NAMES, bagName, characterGroup, characterNames, filterInventory, goldTotal, inventoryGold, inventoryHasData, inventoryJson, inventoryTiles, itemDyes, itemTypeName, kindTypes, professionName, savedGroups,
   type InventoryDocument, type InventoryPlaceFilter, type InventoryTile, type ItemGroup, type ItemKind, type ItemRarity,
 } from "../../../../src/shared/inventory";
-import type { InventoryViewOptions } from "../../../../src/shared/inventory-view";
+import type { InventorySaving, InventoryViewOptions } from "../../../../src/shared/inventory-view";
 import MoneyAmount from "./MoneyAmount.vue";
 
 const props = defineProps<{ options: InventoryViewOptions }>();
@@ -31,6 +31,11 @@ const RARITIES: readonly (readonly [ItemRarity, string])[] = [
   ["common", "White"], ["enhance", "Blue"], ["uncommon", "Purple"], ["rare", "Gold"], ["unique", "Green"],
 ];
 const STORAGE = "Storage";
+const NOT_SAVING: Readonly<Record<Exclude<InventorySaving, "on">, string>> = {
+  off: "Saving is off. These items stay as they were.",
+  failing: "New items cannot be saved now. This list can be out of date.",
+  unavailable: "Your items cannot be read in this version of Guild Wars yet. Items that were saved before stay here.",
+};
 
 const root = ref<HTMLElement | null>(null);
 const grid = ref<HTMLElement | null>(null);
@@ -40,7 +45,8 @@ const saved = shallowRef<InventoryDocument | null>(null);
 const failed = ref(false);
 const saving = ref(host.saving());
 const rarityBorders = ref(host.rarityBorders());
-const names = shallowRef(host.characterNames());
+const known = shallowRef(host.characterNames());
+const names = computed(() => characterNames(Object.keys(saved.value?.characters ?? {}), known.value));
 const query = ref(resume?.query ?? "");
 const owner = ref(resume?.owner ?? "");
 const place = ref<InventoryPlaceFilter | "">(resume?.place ?? "");
@@ -52,7 +58,8 @@ const hovered = ref<string | null>(null);
 /** The selected tile shows its line and tooltip only while the keyboard moves the selection: the pointer has no use for it. */
 const keyboard = ref(false);
 const feedback = ref("");
-const missing = ref(new Set<number>());
+/** Pictures that failed since the last reading, by address: another dye can still load. */
+const missing = ref(new Set<string>());
 const now = ref(Date.now());
 
 let reading = 0;
@@ -63,17 +70,18 @@ async function read(): Promise<void> {
     if (request !== reading) return;
     saved.value = next;
     failed.value = false;
+    missing.value = new Set();
   } catch { if (request === reading) failed.value = true; }
   now.value = Date.now();
 }
 const unsubscribe = host.subscribe(() => {
   saving.value = host.saving();
   rarityBorders.value = host.rarityBorders();
-  names.value = host.characterNames();
+  known.value = host.characterNames();
   void read();
 });
 
-const ownerName = (key: string | null) => key === null ? STORAGE : names.value.get(key) ?? `Character ${key.slice(0, 4)}`;
+const ownerName = (key: string | null) => key === null ? STORAGE : names.value.get(key) ?? "Character";
 const groups = computed(() => saved.value === null ? [] : savedGroups(saved.value));
 /** Always a group with a character; null while nothing is saved. */
 const group = computed<ItemGroup | null>(() => groups.value.includes(chosenGroup.value) ? chosenGroup.value : groups.value[0] ?? null);
@@ -162,6 +170,7 @@ async function placeTooltip(): Promise<void> {
 }
 watch(tipTile, () => { void placeTooltip(); });
 
+const pictureOf = ({ item }: InventoryTile) => item.picture === null ? null : `gw://app/${ITEM_PICTURE_ROUTE(item.picture, itemDyes(item.dye))}`;
 const initials = (tile: InventoryTile) => itemTypeName(tile.item.type).slice(0, 2);
 const quantityText = (value: number) => value.toLocaleString("en-US");
 const tileLabel = (tile: InventoryTile) => `${tile.item.name}${tile.quantity > 1 ? `, ${quantityText(tile.quantity)}` : ""}`;
@@ -235,11 +244,11 @@ function onPointer(event: PointerEvent): void {
   if (hovered.value !== null) keyboard.value = false;
 }
 function choose(id: string): void { selected.value = id; }
-function pictureMissing(fileId: number | null): void {
-  if (fileId !== null) missing.value = new Set([...missing.value, fileId]);
+function pictureMissing(address: string | null): void {
+  if (address !== null) missing.value = new Set([...missing.value, address]);
 }
 
-const clock = setInterval(() => { now.value = Date.now(); }, 60_000);
+const clock = setInterval(() => { now.value = Date.now(); saving.value = host.saving(); }, 60_000);
 onMounted(async () => {
   input.value?.focus();
   await read();
@@ -268,9 +277,9 @@ onBeforeUnmount(() => {
       <label for="inventory-search-input" class="ui-hub-search"><svg class="travel-search-icon" viewBox="0 0 24 24" aria-hidden="true" v-html="HUB_SEARCH_GLYPH"></svg><input id="inventory-search-input" ref="input" v-model="query" role="combobox" aria-label="Search items" aria-controls="inventory-grid" aria-autocomplete="list" :aria-expanded="shown.length > 0" :aria-activedescendant="selectedIndex >= 0 ? `inventory-tile-${selectedIndex}` : undefined" placeholder="Search names, attributes and places" autocomplete="off" spellcheck="false"></label>
     </div>
 
-    <div v-if="hasData && !saving" class="ui-banner inventory-banner" data-tone="warning" role="status">
-      <span>Saving is off. These items stay as they were.</span>
-      <button type="button" class="ui-button" @click="turnOn">Turn on saving</button>
+    <div v-if="hasData && saving !== 'on'" class="ui-banner inventory-banner" data-tone="warning" role="status">
+      <span>{{ NOT_SAVING[saving] }}</span>
+      <button v-if="saving === 'off'" type="button" class="ui-button" @click="turnOn">Turn on saving</button>
     </div>
     <div v-if="hasData" class="inventory-filters">
       <label><span class="ui-sr-only">Character</span><select v-model="owner" class="ui-select" :disabled="place === 'storage'">
@@ -311,12 +320,12 @@ onBeforeUnmount(() => {
 
     <p v-if="failed" class="ui-empty inventory-empty" role="alert"><strong>Your saved items could not be read</strong><button type="button" class="ui-button" @click="read">Try again</button></p>
     <p v-else-if="saved === null" class="ui-empty inventory-empty" role="status">Reading your saved items…</p>
-    <p v-else-if="!hasData" class="ui-empty inventory-empty" role="status"><strong>No items saved yet</strong><span v-if="saving">Items appear a few seconds after a character enters an outpost or explorable area. Log in with each character once to see them all.</span><button v-else type="button" class="ui-button" @click="turnOn">Turn on saving</button></p>
+    <p v-else-if="!hasData" class="ui-empty inventory-empty" role="status"><strong>No items saved yet</strong><span v-if="saving === 'on'">Items appear a few seconds after a character enters an outpost or explorable area. Log in with each character once to see them all.</span><span v-else-if="saving !== 'off'">{{ NOT_SAVING[saving] }}</span><button v-else type="button" class="ui-button" @click="turnOn">Turn on saving</button></p>
     <p v-else-if="shown.length === 0" class="ui-empty inventory-empty" role="status"><strong>No match</strong><span>No saved item matches this search and these filters.</span></p>
     <div v-else id="inventory-grid" ref="grid" class="inventory-grid ui-scroll" role="listbox" aria-label="Items" tabindex="0" :aria-activedescendant="selectedIndex >= 0 ? `inventory-tile-${selectedIndex}` : undefined"
       @pointermove="onPointer" @pointerleave="hovered = null" @scroll.passive="hovered = null" @focus="keyboard = hovered === null">
       <div v-for="(tile, index) in shown" :id="`inventory-tile-${index}`" :key="tile.id" :data-tile="tile.id" :data-rarity="rarityBorders ? tile.item.rarity ?? undefined : undefined" :data-active="keyboard && tile.id === selected ? '' : undefined" class="inventory-tile" role="option" :aria-selected="tile.id === selected" :aria-label="tileLabel(tile)" @click="choose(tile.id)">
-        <img v-if="tile.item.picture !== null && !missing.has(tile.item.picture)" :src="`gw://app/${ITEM_PICTURE_ROUTE(tile.item.picture, itemDyes(tile.item.dye))}`" alt="" loading="lazy" draggable="false" @error="pictureMissing(tile.item.picture)">
+        <img v-if="pictureOf(tile) !== null && !missing.has(pictureOf(tile)!)" :src="pictureOf(tile)!" alt="" loading="lazy" draggable="false" @error="pictureMissing(pictureOf(tile))">
         <span v-else class="inventory-symbol" aria-hidden="true">{{ initials(tile) }}</span>
         <span v-if="tile.quantity > 1" class="inventory-count" aria-hidden="true">{{ quantityText(tile.quantity) }}</span>
       </div>

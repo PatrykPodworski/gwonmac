@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { runGwDatDecoder } from "../../src/main/core/gw-dat-decoder.js";
+import { DecoderRefusal, runGwDatDecoder } from "../../src/main/core/gw-dat-decoder.js";
 
 const OPTIONS = {
   args: ["--eval", "process.exit(2)"],
@@ -39,5 +39,11 @@ describe("Guild Wars archive decoder process boundary", () => {
       }),
       /archive decoder exceeded its output bound/u,
     );
+  });
+
+  it("tells an input it cannot use from a run that was stopped", async () => {
+    const run = (script: string) => runGwDatDecoder(process.execPath, Buffer.alloc(0), { ...OPTIONS, args: ["--eval", script] });
+    await assert.rejects(run("process.exit(2)"), DecoderRefusal);
+    await assert.rejects(run("process.kill(process.pid, 'SIGKILL')"), (error) => !(error instanceof DecoderRefusal));
   });
 });

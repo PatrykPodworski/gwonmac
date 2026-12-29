@@ -20,8 +20,8 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import {
   SKILL_CATALOGUE_ROUTE,
-  ITEM_PICTURE_PATTERN,
   SKILL_ICON_PATTERN,
+  parseItemPictureRoute,
 } from "../shared/contracts.js";
 import { CLIENT_ARTIFACTS } from "./core/access-key.js";
 import type { ChunkStore } from "./core/chunk-store.js";
@@ -612,15 +612,15 @@ async function handleGwRequest(
     });
   }
 
-  // Bounded by the patterns, not by a check afterwards: only decimal digits
+  // Bounded by the route parsers: only decimal digits
   // reach the readers, so no request can name a path.
   const iconMatch = SKILL_ICON_PATTERN.exec(base);
-  const pictureMatch = ITEM_PICTURE_PATTERN.exec(base);
-  if (iconMatch || pictureMatch) {
+  const picture = parseItemPictureRoute(base);
+  if (iconMatch || picture) {
     const active = deps.getActiveClient();
     const image = !active || request.method !== "GET" ? null
       : iconMatch ? await assetsFor(active).icon(Number(iconMatch[1]))
-        : await deps.itemPicture?.(Number(pictureMatch![1]), Number(pictureMatch![2])) ?? null;
+        : await deps.itemPicture?.(picture!.fileId, picture!.dyes) ?? null;
     return image
       ? new Response(compactResponseBody(image), {
           status: 200,

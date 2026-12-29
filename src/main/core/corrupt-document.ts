@@ -3,7 +3,7 @@
  * helper owns. Domain loaders still decide their defaults and notifications.
  */
 import { randomUUID } from "node:crypto";
-import { readdir, rename, unlink } from "node:fs/promises";
+import { readdir, rename, rm, unlink } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { writeAtomicExclusive } from "./atomic-file.js";
 
@@ -18,26 +18,33 @@ function backupTimestamp(name: string, prefix: string): number | null {
   return Number.isSafeInteger(timestamp) ? timestamp : null;
 }
 
-async function pruneCorruptBackups(
-  documentPath: string,
-  preservedBackup: string,
-): Promise<void> {
-  const directory = dirname(documentPath);
+async function corruptBackups(documentPath: string): Promise<{ name: string; timestamp: number }[]> {
   const prefix = `${basename(documentPath)}.corrupt-`;
-  let names: string[];
-  try {
-    names = await readdir(directory);
-  } catch {
-    return;
-  }
-  const preservedName = basename(preservedBackup);
-  const backups = names
+  return (await readdir(dirname(documentPath)))
     .filter((name) => name.startsWith(prefix))
     .map((name) => ({ name, timestamp: backupTimestamp(name, prefix) }))
     .filter(
       (entry): entry is { name: string; timestamp: number } =>
         entry.timestamp !== null,
-    )
+    );
+}
+
+/** The player deletes the document: its set-aside copies hold the same data. */
+export async function deleteCorruptBackups(documentPath: string): Promise<void> {
+  const backups = await corruptBackups(documentPath).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
+  await Promise.all(backups.map(({ name }) => rm(join(dirname(documentPath), name), { force: true })));
+}
+
+async function pruneCorruptBackups(
+  documentPath: string,
+  preservedBackup: string,
+): Promise<void> {
+  const directory = dirname(documentPath);
+  const preservedName = basename(preservedBackup);
+  const backups = (await corruptBackups(documentPath).catch(() => []))
     .sort((left, right) =>
       right.timestamp - left.timestamp || right.name.localeCompare(left.name));
   const keep = new Set([

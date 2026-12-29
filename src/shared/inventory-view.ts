@@ -7,10 +7,15 @@
 import type { InventoryDocument, InventoryPlaceFilter, ItemGroup, ItemKind, ItemRarity } from "./inventory.js";
 import type { HubViewFooter } from "./hub.js";
 
+/**
+ * Whether new items are saved: yes, not by the player's choice, not because
+ * they cannot be read or written now, or not in this version of Guild Wars.
+ */
+export type InventorySaving = "on" | "off" | "failing" | "unavailable";
+
 export type InventoryViewHost = Readonly<{
   read(): Promise<InventoryDocument>;
-  /** Whether items are being saved now. */
-  saving(): boolean;
+  saving(): InventorySaving;
   turnOn(): Promise<void>;
   /** Whether the line around an item has the colour of its rarity. */
   rarityBorders(): boolean;

@@ -8,7 +8,7 @@ import {
   type InventoryDocument, type InventoryObservation, type SavedItem,
 } from "../../shared/inventory.js";
 import { writeAtomicJson } from "./atomic-file.js";
-import { quarantineCorruptDocument } from "./corrupt-document.js";
+import { deleteCorruptBackups, quarantineCorruptDocument } from "./corrupt-document.js";
 import { Mutex } from "./mutex.js";
 
 async function read(path: string): Promise<InventoryDocument> {
@@ -25,6 +25,8 @@ async function read(path: string): Promise<InventoryDocument> {
 
 export class InventoryStore {
   readonly #locks = new Map<string, Mutex>();
+  readonly #clears = new Map<string, number>();
+  #dropped = 0;
   #lock(path: string): Mutex {
     let lock = this.#locks.get(path);
     if (!lock) { lock = new Mutex(); this.#locks.set(path, lock); }
@@ -33,31 +35,61 @@ export class InventoryStore {
   get(path: string): Promise<InventoryDocument> {
     return this.#lock(path).run(() => read(path));
   }
-  /** Replaces one character's items, and the shared storage when the game had it loaded. */
+  /**
+   * Changes with each delete, and when the player turns saving off. A save
+   * passes the version from before its slow work, so both win over it.
+   */
+  version(path: string): number {
+    return this.#dropped + (this.#clears.get(path) ?? 0);
+  }
+  /** Saves that started before this moment are not written. */
+  dropPending(): void {
+    this.#dropped += 1;
+  }
+  /**
+   * Replaces one character's items, and the storage tabs that the game had
+   * loaded. An amount or mode that could not be read keeps what was known.
+   */
   record(
     path: string,
     observation: Pick<InventoryObservation, "characterKey" | "storage" | "preSearing" | "accord" | "gold">,
     items: readonly SavedItem[],
+    version = this.version(path),
     seenAt = new Date().toISOString(),
   ): Promise<void> {
     return this.#lock(path).run(async () => {
+      if (version !== this.version(path)) return;
       const document = await read(path);
-      const { characterKey, storage, preSearing, gold } = observation;
-      if (!Object.hasOwn(document.characters, characterKey)
-        && Object.keys(document.characters).length >= INVENTORY_CHARACTER_LIMIT) {
+      const { characterKey, preSearing, gold } = observation;
+      const known = Object.hasOwn(document.characters, characterKey) ? document.characters[characterKey] : undefined;
+      if (!known && Object.keys(document.characters).length >= INVENTORY_CHARACTER_LIMIT) {
         throw new Error("This account has reached its saved character limit");
       }
-      // A mode that could not be read keeps what was known.
-      const accord = observation.accord ?? document.characters[characterKey]?.accord ?? false;
-      const next: InventoryDocument = {
+      const accord = observation.accord ?? known?.accord ?? false;
+      // Only characters of the world share the storage, so an unknown Accord writes none of it.
+      const loaded = new Set(!preSearing && observation.accord === false ? observation.storage : []);
+      const kept = (document.storage?.items ?? []).filter((item) => !loaded.has(item.bag));
+      const next = {
         ...document,
-        storage: storage ? { seenAt, gold: gold?.storage ?? null, items: items.filter((item) => isStorageBag(item.bag)) } : document.storage,
-        characters: { ...document.characters, [characterKey]: { seenAt, preSearing, accord, gold: gold?.character ?? null, items: items.filter((item) => !isStorageBag(item.bag)) } },
+        storage: loaded.size === 0 ? document.storage : {
+          // One time covers all tabs, so it never claims more than the oldest one.
+          seenAt: kept.length > 0 && document.storage ? document.storage.seenAt : seenAt,
+          gold: gold?.storage ?? document.storage?.gold ?? null,
+          items: [...kept, ...items.filter((item) => loaded.has(item.bag))],
+        },
+        characters: { ...document.characters, [characterKey]: {
+          seenAt, preSearing, accord, gold: gold?.character ?? known?.gold ?? null, items: items.filter((item) => !isStorageBag(item.bag)),
+        } },
       };
-      await writeAtomicJson(path, next);
+      // The reader sets aside a file it does not accept, so such a file must never be written.
+      await writeAtomicJson(path, parseInventoryDocument(next));
     });
   }
   clear(path: string): Promise<void> {
-    return this.#lock(path).run(() => rm(path, { force: true }));
+    this.#clears.set(path, (this.#clears.get(path) ?? 0) + 1);
+    return this.#lock(path).run(async () => {
+      await rm(path, { force: true });
+      await deleteCorruptBackups(path);
+    });
   }
 }

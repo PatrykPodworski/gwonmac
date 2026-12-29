@@ -246,7 +246,7 @@ const INVOCATIONS: Invocation[] = [
   { path: "inventory.get", args: [], channel: IPC.inventoryGet },
   {
     path: "inventory.record",
-    args: [{ characterKey: "0123456789abcdef", sex: null, preSearing: false, accord: null, gold: null, storage: false, items: [] }],
+    args: [{ characterKey: "0123456789abcdef", sex: null, preSearing: false, accord: null, gold: null, storage: [], items: [] }],
     channel: IPC.inventoryRecord,
   },
   { path: "inventory.clear", args: [], channel: IPC.inventoryClear },

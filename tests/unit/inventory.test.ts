@@ -1,8 +1,9 @@
 /** The Inventory contract: strict input, merged stacks, filters and the copied text. */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { parseItemPictureRoute } from "../../src/shared/contracts.ts";
 import {
-  filterInventory, goldTotal, inventoryGold, inventoryJson, inventoryTiles, isStorageBag, parseInventoryCopy, parseInventoryDocument, parseInventoryObservation, savedGroups,
+  characterNames, filterInventory, goldTotal, inventoryGold, inventoryJson, inventoryTiles, isStorageBag, parseInventoryCopy, parseInventoryDocument, parseInventoryObservation, savedGroups,
   type InventoryDocument, type ItemGroup, type SavedItem,
 } from "../../src/shared/inventory.ts";
 
@@ -70,6 +71,19 @@ describe("Inventory tiles", () => {
     assert.deepEqual(names({ ...all, query: "nothing like this" }), []);
   });
 
+  it("gives characters without a name different ones", () => {
+    const names = characterNames(["abcd1000", "abcd2000", "ffff0000", "eeee0000"], new Map([["eeee0000", "Test Monk"]]));
+    assert.deepEqual(["abcd1000", "abcd2000", "ffff0000", "eeee0000"].map((key) => names.get(key)),
+      ["Character abcd1", "Character abcd2", "Character ffff", "Test Monk"]);
+  });
+
+  it("refuses picture addresses out of range", () => {
+    assert.deepEqual(parseItemPictureRoute("item-pictures/100-65535.bmp"), { fileId: 100, dyes: 65_535 });
+    for (const path of ["item-pictures/100-65536.bmp", "item-pictures/4294967296-0.bmp", "item-pictures/../1-0.bmp", "item-pictures/1.bmp"]) {
+      assert.equal(parseItemPictureRoute(path), null);
+    }
+  });
+
   it("adds up the known gold of the chosen places", () => {
     const early = { ...document, characters: { ...document.characters, [AXE_MAN]: { ...document.characters[AXE_MAN]!, preSearing: true, gold: 7 } } };
     const total = (filter: Partial<Parameters<typeof inventoryGold>[1]>) => goldTotal(inventoryGold(early, { ...all, ...filter }));
@@ -100,7 +114,7 @@ describe("Inventory tiles", () => {
 
 describe("Inventory input", () => {
   const observed = {
-    characterKey: MONK, sex: null, preSearing: false, accord: null, gold: { character: 120, storage: 5_000 }, storage: true,
+    characterKey: MONK, sex: null, preSearing: false, accord: null, gold: { character: 120, storage: 5_000 }, storage: [6, 8],
     items: [{ bag: 1, slot: 3, modelFile: 0x8000_1234, modelId: 399, type: 27, dye: [2, 3, 4], value: 250, interaction: 1,
       quantity: 1, profession: 0, customized: false, name: [0x8101], info: [] }],
   };
@@ -110,7 +124,7 @@ describe("Inventory input", () => {
     const [entry] = observed.items;
     for (const bad of [
       null, [], { ...observed, extra: 1 }, { ...observed, characterKey: "Test Monk" }, { ...observed, sex: "other" },
-      { ...observed, storage: 1 }, { ...observed, preSearing: null }, { ...observed, accord: 1 }, { ...observed, gold: 5 }, { ...observed, gold: { character: -1, storage: 0 } }, { ...observed, items: Array.from({ length: 641 }, () => entry) },
+      { ...observed, storage: 1 }, { ...observed, storage: [1] }, { ...observed, preSearing: null }, { ...observed, accord: 1 }, { ...observed, gold: 5 }, { ...observed, gold: { character: -1, storage: 0 } }, { ...observed, items: Array.from({ length: 641 }, () => entry) },
       ...[{ bag: 0 }, { bag: 23 }, { slot: -1 }, { quantity: 1.5 }, { dye: [1, 2] }, { dye: [1, 2, 3, 4] }, { name: [0x1_0000] }, { info: "text" }]
         .map((change) => ({ ...observed, items: [{ ...entry, ...change }] })),
     ]) assert.throws(() => parseInventoryObservation(bad), TypeError);

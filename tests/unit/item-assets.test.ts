@@ -1,7 +1,7 @@
 /** The armor table and the chunks of a model file, from invented bytes. */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { itemRarity, modelFileChunk, parseArmorTable } from "../../src/main/core/item-assets.ts";
+import { GameFileError, createTextLookup, itemRarity, modelFileChunk, parseArmorTable, readableText } from "../../src/main/core/item-assets.ts";
 
 const u32 = (...values: number[]) => {
   const bytes = Buffer.alloc(values.length * 4);
@@ -30,5 +30,20 @@ describe("item assets", () => {
     assert.equal(itemRarity("<c=@ItemRare>Sword</c>"), "rare");
     assert.equal(itemRarity("<c=@ItemconstructorX>Sword</c>"), null);
     assert.equal(itemRarity("Sword"), null);
+  });
+
+  it("tells a text that is missing from a file that failed to load, and reads that file again", async () => {
+    const payload = Buffer.from("Sword", "utf16le");
+    const file = Buffer.concat([Buffer.from([payload.length + 6, 0, 0, 0, 16, 0]), payload]);
+    let offline = true;
+    let reads = 0;
+    const lookup = createTextLookup([1], async () => { reads += 1; if (offline) throw new Error("offline"); return file; });
+    await assert.rejects(readableText([0x100], lookup), GameFileError);
+    offline = false;
+    assert.equal(await readableText([0x100], lookup), "Sword");
+    assert.equal(await readableText([0x101], lookup), null);
+    assert.equal(reads, 2);
+    // Malformed text belongs to one item and never stops the others.
+    assert.equal(await readableText(Array.from({ length: 200 }, (_, index) => index % 2 === 0 ? 0x100 : 0x10a), async () => "%str1%"), null);
   });
 });

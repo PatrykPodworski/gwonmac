@@ -40,11 +40,9 @@ import {
 import { createReminderChime } from "./reminder-chime.js";
 import { createWhisperSession } from "../shared/whisper-session.js";
 import { createHubPeople } from "./hub-people.js";
-import { createInventoryPage } from "./inventory-page.js";
+import { mountInventoryPage } from "./inventory-page.js";
 import { createInventoryRecorder } from "./inventory-recorder.js";
 import { requireToolsApi } from "./tools-native-api.js";
-import { ensureToolsStylesheet } from "./tools-stylesheet.js";
-import type { EmbeddedToolsBundle } from "../shared/tools-bundle-contracts.js";
 import { createPartyInvite, type PartyInvite } from "./party-invite.js";
 import { createWhisperSurface } from "./whisper-surface.js";
 import { installResignCommand } from "./resign.js";
@@ -381,7 +379,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
   const unsubscribeWhispers = whispers.subscribe((messages, missed) => whisperSession.observe(messages, missed));
   let hubPeople: ReturnType<typeof createHubPeople> | null = null;
   let partyInvite: PartyInvite | null = null;
-  let inventoryPage: ReturnType<typeof createInventoryPage> | null = null;
+  let inventoryPage: ReturnType<typeof mountInventoryPage> = null;
   let inventoryRecorder: ReturnType<typeof createInventoryRecorder> | null = null;
   let whisperSurface: ReturnType<typeof createWhisperSurface> | null = null;
   let whisperCharacter: string | null = null;
@@ -601,7 +599,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
   });
   /** Saved items stay readable where a live tool is not, so /inv follows its setting alone. */
   const aliasPages = () => (policy().tradeChat ? PAGE_ALIAS.trade : 0)
-    | (featureActivationRequested("inventory", snapshot().settings) ? PAGE_ALIAS.inventory : 0);
+    | (inventoryPage && featureActivationRequested("inventory", snapshot().settings) ? PAGE_ALIAS.inventory : 0);
   const syncAlias = () => {
     const pages = aliasPages();
     if (pages === enabledPages) return;
@@ -686,6 +684,8 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
     alcohol.setActive(alcoholObserved());
     progress.setActive(progressWanted());
     inventory.setActive(policy().inventory);
+    // The region can be inactive already, and then it reports no change.
+    if (!featureActivationRequested("inventory", snapshot().settings)) inventoryRecorder?.discard();
     chatPrint.setEnabled(remindersWant("cons", "pcons", "alcohol"));
     alcoholOverlay?.setSettings(snapshot().settings.alcoholTimerPosition, policy().alcoholTimer && alcoholRequested());
     playerEffects.setActive(playerEffectsActive());
@@ -749,22 +749,21 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
     },
     run: travelToFriend,
   } : null, partyInvite));
-  if (hub && inventory.available) {
+  // Saved items stay usable when this client's items cannot be read.
+  inventoryPage = prepare(() => mountInventoryPage(() =>
+    !inventory.available ? "unavailable" : inventoryRecorder?.failing() ? "failing" : "on",
+  () => inventoryRecorder?.forget()));
+  if (inventoryPage && inventory.available) {
+    const { recorded } = inventoryPage;
     const native = requireToolsApi();
-    const page = inventoryPage = prepare(() => createInventoryPage({ hub, native, load: async () => {
-      ensureToolsStylesheet(document);
-      const specifier = "./tools/tools-app.js";
-      return (await import(specifier) as EmbeddedToolsBundle<HTMLElement>).mountInventory;
-    } }));
     inventoryRecorder = createInventoryRecorder({
       record: value => native.inventory.record(value),
-      onRecorded: page.recorded,
+      onRecorded: recorded,
       onRefused: reason => { if (window.gwNative.init.development) console.debug(`[tools:dev] inventory.refused ${JSON.stringify({ reason })}`); },
     });
     // The setting decides, not the region: a map load closes the reading, and its last items are saved then.
     inventory.subscribe(state => {
       if (featureActivationRequested("inventory", snapshot().settings)) inventoryRecorder?.update(state);
-      else inventoryRecorder?.discard();
     });
   }
   const storageCommand = storage?.command() ?? null;

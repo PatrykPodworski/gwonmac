@@ -1148,8 +1148,12 @@ export const SKILL_ICON_PATTERN = /^skill-icons\/([0-9]{1,7})\.bmp$/u;
 /** An item's inventory picture, by the number of the game file that holds it. */
 export const ITEM_PICTURE_ROUTE = (fileId: number, dyes: number): string =>
   `item-pictures/${fileId}-${dyes}.bmp`;
-/** What `ITEM_PICTURE_ROUTE` produces, as the server's matcher. */
-export const ITEM_PICTURE_PATTERN = /^item-pictures\/([0-9]{1,10})-([0-9]{1,5})\.bmp$/u;
+const ITEM_PICTURE_PATTERN = /^item-pictures\/([0-9]{1,10})-([0-9]{1,5})\.bmp$/u;
+/** The numbers in what `ITEM_PICTURE_ROUTE` produces, or null. Dyes have 16 bits; a larger number would only repeat a picture. */
+export function parseItemPictureRoute(path: string): Readonly<{ fileId: number; dyes: number }> | null {
+  const [, fileId, dyes] = (ITEM_PICTURE_PATTERN.exec(path) ?? []).map(Number);
+  return fileId === undefined || dyes === undefined || fileId > 0xffff_ffff || dyes > 0xffff ? null : Object.freeze({ fileId, dyes });
+}
 
 /** Channels and events exposed by every preload. */
 export const CORE_IPC = {
