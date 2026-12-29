@@ -93,6 +93,11 @@ test("the account's record of the character names the body shape for armor pictu
     kernel.view.setUint32(record + 8 + at, kernel.view.getUint32(ADDRESSES.character + 0x64 + at, true), true);
   }
   kernel.view.setUint32(record + 0x48, 0x0030_0001, true);
+  // Without a known length and format the record says nothing.
+  assert.deepEqual(sex(), [null, 2]);
+  kernel.view.setUint16(record + 0x40, 8, true);
+  assert.deepEqual(sex(), [null, 2]);
+  kernel.view.setUint32(record + 4, 37, true);
   assert.deepEqual(sex(), ["female", 2]);
   kernel.view.setUint32(record + 0x48, 0x0030_0002, true);
   assert.deepEqual(sex(), ["male", 2]);

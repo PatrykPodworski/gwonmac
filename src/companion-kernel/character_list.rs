@@ -106,6 +106,16 @@ pub(crate) struct CharacterTraits {
     pub(crate) melandrus_accord: bool,
 }
 
+/// Where the summary of a record starts, when its length and format are known ones.
+unsafe fn valid_summary(record: u32) -> Option<u32> {
+    let bytes = unsafe { read_u32(record + SUMMARY_LENGTH) }?;
+    let summary = record + SUMMARY_OFFSET;
+    let format = unsafe { read_u16(summary) }?;
+    ((33..=MAX_SUMMARY_BYTES).contains(&bytes)
+        && (format == SUMMARY_FORMAT || format == OLDER_SUMMARY_FORMAT))
+        .then_some(summary)
+}
+
 /// The mode bit follows the GWToolbox++ character record. A live character in
 /// Melandru's Accord has not confirmed it.
 pub(crate) unsafe fn character_traits(layout: Layout, key: u64) -> Option<CharacterTraits> {
@@ -122,7 +132,7 @@ pub(crate) unsafe fn character_traits(layout: Layout, key: u64) -> Option<Charac
     for index in 0..count {
         let record = indexed(root, index, RECORD_BYTES)?;
         if unsafe { character_key(record + UUID_OFFSET) } == Some(key) {
-            let summary = record + SUMMARY_OFFSET;
+            let summary = unsafe { valid_summary(record) }?;
             return Some(CharacterTraits {
                 appearance: unsafe { read_u32(summary + APPEARANCE_OFFSET) }?,
                 melandrus_accord: unsafe { read_u32(summary + MODES_OFFSET) }? & MODE_MELANDRUS_ACCORD != 0,
@@ -179,14 +189,10 @@ pub(crate) unsafe fn tick(layout: Layout) {
             unsafe { STABLE_READS = 0; publish(0, 0, u32::MAX, &empty) };
             return;
         };
-        let Some(summary_bytes) = (unsafe { read_u32(record + SUMMARY_LENGTH) }) else {
+        let Some(summary) = (unsafe { valid_summary(record) }) else {
             unsafe { publish(0, 0, u32::MAX, &empty) };
             return;
         };
-        if !(33..=MAX_SUMMARY_BYTES).contains(&summary_bytes) {
-            unsafe { publish(0, 0, u32::MAX, &empty) };
-            return;
-        }
         let Some(name) = (unsafe { read_name(record + NAME_OFFSET, false) }) else {
             unsafe { publish(0, 0, u32::MAX, &empty) };
             return;
@@ -199,8 +205,6 @@ pub(crate) unsafe fn tick(layout: Layout) {
             unsafe { publish(0, 0, u32::MAX, &empty) };
             return;
         }
-        let summary = record + SUMMARY_OFFSET;
-        let Some(format) = (unsafe { read_u16(summary) }) else { return };
         let Some(map_id) = (unsafe { read_u16(summary + 2) }) else { return };
         let Some(appearance) = (unsafe { read_u32(summary + APPEARANCE_OFFSET) }) else { return };
         let Some(packed) = (unsafe { read_u16(summary + 28) }) else { return };
@@ -209,8 +213,7 @@ pub(crate) unsafe fn tick(layout: Layout) {
         let campaign = u32::from(packed & 0xf);
         let level = u32::from((packed >> 4) & 0x1f);
         let character_type = u32::from((packed >> 9) & 1);
-        if (format != SUMMARY_FORMAT && format != OLDER_SUMMARY_FORMAT)
-            || !(1..=10).contains(&primary_profession)
+        if !(1..=10).contains(&primary_profession)
             || secondary_profession > 10
             || campaign > 5 || !(1..=20).contains(&level)
             || u32::from(map_id) > MAX_MAP_ID || (character_type == 0 && campaign == 0)

@@ -39,10 +39,21 @@ export function completeInventoryObservation(state: ReadyInventory): InventoryOb
   };
 }
 
+/** A reading without a known Accord says nothing about the storage, so the storage of the one before it stays. */
+function withStorageOf(reading: InventoryObservation, before: InventoryObservation): InventoryObservation {
+  if (before.storage.length === 0) return reading;
+  return {
+    ...reading, accord: before.accord, storage: before.storage,
+    items: [...reading.items.filter(({ bag }) => !isStorageBag(bag)), ...before.items.filter(({ bag }) => isStorageBag(bag))],
+  };
+}
+
 export function createInventoryRecorder(input: Readonly<{
   record(value: InventoryObservation): Promise<void>;
   onRecorded(): void;
   onRefused(reason: string): void;
+  /** Whether the item region is switched on. Only then is a missing reading a problem. */
+  active: () => boolean;
   schedule?: (callback: () => void, delay: number) => unknown;
   cancel?: (timer: unknown) => void;
   now?: () => number;
@@ -52,13 +63,17 @@ export function createInventoryRecorder(input: Readonly<{
   const now = input.now ?? Date.now;
   /** The newest complete reading of each character that is not saved yet, the last updated one at the end. */
   const waiting = new Map<string, InventoryObservation>();
+  /** What the file holds of each character, as far as it is known. */
   const saved = new Map<string, string>();
-  /** Whose reading had the shared storage last. A waiting reading of anyone else holds an older storage. */
-  let storageReader: string | null = null;
+  /** Whose reading had each storage bag last. A waiting reading of anyone else holds an older bag. */
+  const storageReaders = new Map<number, string>();
+  let storageGold: number | null = null;
   /** Raised when readings are dropped: a save from before counts for nothing and is not tried again. */
   let generation = 0;
   /** Since when the current character, or the whole publication, cannot be read. */
   let unreadableSince: number | null = null;
+  /** Since when the storage cannot be saved, because the Accord of the current character is unknown. */
+  let modeUnknownSince: number | null = null;
   /** Since when the changes of each character wait for a save that works. */
   const unsavedSince = new Map<string, number>();
   let timer: unknown = null;
@@ -73,7 +88,12 @@ export function createInventoryRecorder(input: Readonly<{
     const [key, reading] = [...waiting].at(-1) ?? [];
     if (key === undefined || reading === undefined) return;
     waiting.delete(key);
-    const observation = key === storageReader ? reading : { ...reading, storage: [] };
+    const observation: InventoryObservation = {
+      ...reading,
+      storage: reading.storage.filter((bag) => storageReaders.get(bag) === key),
+      // The amount belongs to the newest reading of the storage, whoever made it.
+      gold: reading.gold && { ...reading.gold, storage: storageGold ?? reading.gold.storage },
+    };
     const content = JSON.stringify(observation);
     if (content === saved.get(key)) {
       unsavedSince.delete(key);
@@ -82,6 +102,9 @@ export function createInventoryRecorder(input: Readonly<{
     }
     const started = generation;
     saving = true;
+    // The storage is shared: after this save an equal reading of anyone else is no longer what the file holds.
+    if (observation.storage.length > 0) saved.clear();
+    else saved.delete(key);
     if (!unsavedSince.has(key)) unsavedSince.set(key, now());
     let next = SETTLE_MS;
     input.record(observation).then(
@@ -113,6 +136,7 @@ export function createInventoryRecorder(input: Readonly<{
     waiting.clear();
     unsavedSince.clear();
     unreadableSince = null;
+    modeUnknownSince = null;
     if (timer !== null) cancel(timer);
     timer = null;
   }
@@ -123,9 +147,14 @@ export function createInventoryRecorder(input: Readonly<{
       const observation = state.status === "ready" ? completeInventoryObservation(state) : null;
       if (observation !== null) {
         unreadableSince = null;
-        if (observation.storage.length > 0) storageReader = observation.characterKey;
-        waiting.delete(observation.characterKey);
-        waiting.set(observation.characterKey, observation);
+        const key = observation.characterKey;
+        for (const bag of observation.storage) storageReaders.set(bag, key);
+        if (observation.storage.length > 0 && observation.gold !== null) storageGold = observation.gold.storage;
+        if (observation.accord !== null || observation.preSearing) modeUnknownSince = null;
+        else modeUnknownSince ??= now();
+        const before = waiting.get(key);
+        waiting.delete(key);
+        waiting.set(key, observation.accord === null && before ? withStorageOf(observation, before) : observation);
         wait(SETTLE_MS);
         return;
       }
@@ -134,7 +163,9 @@ export function createInventoryRecorder(input: Readonly<{
         unreadableSince ??= now();
         return;
       }
-      unreadableSince = null;
+      if (state.reason === "loading" || !input.active()) unreadableSince = null;
+      else unreadableSince ??= now();
+      modeUnknownSince = null;
       if (timer !== null) {
         // The character leaves: save the last complete reading now.
         cancel(timer);
@@ -142,7 +173,12 @@ export function createInventoryRecorder(input: Readonly<{
       }
     },
     /** Whether new items stay unsaved for longer than a map load or a short disk problem takes. */
-    failing: (): boolean => lasting(unreadableSince) || [...unsavedSince.values()].some(lasting),
+    failing: (): boolean => lasting(unreadableSince) || lasting(modeUnknownSince) || [...unsavedSince.values()].some(lasting),
+    /** The item region is switched off, so no reading is expected. */
+    paused(): void {
+      unreadableSince = null;
+      modeUnknownSince = null;
+    },
     /** The player deleted the saved items: older readings are dropped, and every character counts as new. */
     forget(): void {
       discard();

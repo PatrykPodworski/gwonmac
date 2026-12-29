@@ -686,6 +686,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
     inventory.setActive(policy().inventory);
     // The region can be inactive already, and then it reports no change.
     if (!featureActivationRequested("inventory", snapshot().settings)) inventoryRecorder?.discard();
+    else if (!inventory.active) inventoryRecorder?.paused();
     chatPrint.setEnabled(remindersWant("cons", "pcons", "alcohol"));
     alcoholOverlay?.setSettings(snapshot().settings.alcoholTimerPosition, policy().alcoholTimer && alcoholRequested());
     playerEffects.setActive(playerEffectsActive());
@@ -759,6 +760,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
     inventoryRecorder = createInventoryRecorder({
       record: value => native.inventory.record(value),
       onRecorded: recorded,
+      active: () => inventory.active,
       onRefused: reason => { if (window.gwNative.init.development) console.debug(`[tools:dev] inventory.refused ${JSON.stringify({ reason })}`); },
     });
     // The setting decides, not the region: a map load closes the reading, and its last items are saved then.

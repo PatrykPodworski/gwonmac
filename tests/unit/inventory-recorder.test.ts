@@ -26,16 +26,17 @@ function harness(record: (value: InventoryObservation) => Promise<void> = async 
   let recorded = 0;
   const refused: string[] = [];
   let clock = 0;
+  let active = true;
   const recorder = createInventoryRecorder({
     record: (value) => { calls.push(value); return record(value); },
     onRecorded: () => { recorded += 1; }, onRefused: (reason) => refused.push(reason),
-    now: () => clock,
+    now: () => clock, active: () => active,
     schedule: (callback, delay) => { const timer = { callback, delay }; timers.push(timer); return timer; },
     cancel: (timer) => { timers.splice(timers.indexOf(timer as (typeof timers)[number]), 1); },
   });
   return {
     recorder, calls, timers, refused, get recorded() { return recorded; },
-    pass(time: number) { clock += time; },
+    pass(time: number) { clock += time; }, off() { active = false; },
     async fire() { timers.shift()?.callback(); await new Promise((resolve) => setImmediate(resolve)); },
   };
 }
@@ -128,6 +129,64 @@ describe("Inventory recorder", () => {
     await run.fire();
     await run.fire();
     assert.deepEqual(run.calls.map(({ characterKey, storage }) => [characterKey[0], storage]), [["0", [8]], ["f", [8]], ["0", []]]);
+  });
+
+  it("saves an unchanged reading when the shared storage changed since", async () => {
+    const other = { characterKey: "fedcba9876543210" };
+    let fail = false;
+    const run = harness(async () => { if (fail) throw new Error("disk is full"); });
+    const save = async (state: Ready) => { run.recorder.update(state); await run.fire(); };
+    const first = ready([item(1, 0), item(8, 0)]);
+    await save(first);
+    await save(ready([item(1, 1)], { ...other, bags: [...ready([item(1, 1)]).bags, { ...first.bags[1]!, itemsCount: 0 }] }));
+    fail = true;
+    await save(ready([item(1, 1), item(8, 0)], other));
+    fail = false;
+    await save(first);
+    assert.deepEqual([run.calls.at(-1)?.characterKey[0], run.calls.at(-1)?.storage, run.calls.at(-1)?.items.length], ["0", [8], 2]);
+  });
+
+  it("drops only the storage bags that another character read since", async () => {
+    let fail = true;
+    const run = harness(async () => { if (fail) throw new Error("offline"); });
+    run.recorder.update(ready([item(1, 0), item(6, 0), item(8, 0)]));
+    await run.fire();
+    fail = false;
+    run.recorder.update(ready([item(1, 1), item(6, 1)], { characterKey: "fedcba9876543210", gold: { character: 1, storage: 700 } }));
+    await run.fire();
+    await run.fire();
+    assert.deepEqual([run.calls.at(-1)?.storage, run.calls.at(-1)?.gold], [[8], { character: 40, storage: 700 }]);
+  });
+
+  it("keeps the waiting storage when the Accord cannot be read for a moment", async () => {
+    const run = harness();
+    run.recorder.update(ready([item(1, 0), item(8, 0)]));
+    run.recorder.update(ready([item(1, 0), item(1, 1), item(8, 0), item(8, 1)], { accord: null }));
+    run.recorder.update(WAITING);
+    assert.deepEqual([run.calls[0]?.accord, run.calls[0]?.storage, run.calls[0]?.items.map(({ bag }) => bag)], [false, [8], [1, 1, 8]]);
+  });
+
+  it("reports items or an Accord that stay unreadable, but not a region that is switched off", async () => {
+    for (const reason of ["unavailable", "stale"] as const) {
+      const run = harness();
+      run.recorder.update({ status: "waiting", reason });
+      run.pass(60_000);
+      assert.equal(run.recorder.failing(), true);
+      run.recorder.paused();
+      assert.equal(run.recorder.failing(), false);
+      run.off();
+      run.recorder.update({ status: "waiting", reason });
+      run.pass(60_000);
+      assert.equal(run.recorder.failing(), false);
+    }
+    const run = harness();
+    run.recorder.update(ready([item(1, 0)], { accord: null }));
+    await run.fire();
+    run.pass(60_000);
+    assert.equal(run.recorder.failing(), true);
+    run.recorder.update(ready([item(1, 0)]));
+    await run.fire();
+    assert.equal(run.recorder.failing(), false);
   });
 
   it("drops waiting readings with a delete, and then saves each character again", async () => {
