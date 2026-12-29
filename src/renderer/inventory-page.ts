@@ -83,6 +83,7 @@ export function createInventoryPage(input: Readonly<{
     read: () => native.inventory.get(),
     saving,
     turnOn: () => native.hubSettings.update({ kind: "tool", tool: "inventory", enabled: true }),
+    rarityBorders: () => window.gwToolsSettings?.().inventoryRarityBorders ?? true,
     askClear: confirmClear,
     characterNames: names,
     copy: (text) => native.inventory.copy(text),

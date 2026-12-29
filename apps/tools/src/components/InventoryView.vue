@@ -39,6 +39,7 @@ const tooltip = ref<HTMLElement | null>(null);
 const saved = shallowRef<InventoryDocument | null>(null);
 const failed = ref(false);
 const saving = ref(host.saving());
+const rarityBorders = ref(host.rarityBorders());
 const names = shallowRef(host.characterNames());
 const query = ref(resume?.query ?? "");
 const owner = ref(resume?.owner ?? "");
@@ -48,7 +49,7 @@ const rarities = ref<readonly ItemRarity[]>(resume?.rarities ?? []);
 const chosenGroup = ref<ItemGroup>(resume?.group ?? "world");
 const selected = ref<string | null>(resume?.selected ?? null);
 const hovered = ref<string | null>(null);
-/** The selected tile shows its tooltip only while the keyboard moves the selection. */
+/** The selected tile shows its line and tooltip only while the keyboard moves the selection: the pointer has no use for it. */
 const keyboard = ref(false);
 const feedback = ref("");
 const missing = ref(new Set<number>());
@@ -67,6 +68,7 @@ async function read(): Promise<void> {
 }
 const unsubscribe = host.subscribe(() => {
   saving.value = host.saving();
+  rarityBorders.value = host.rarityBorders();
   names.value = host.characterNames();
   void read();
 });
@@ -312,8 +314,8 @@ onBeforeUnmount(() => {
     <p v-else-if="!hasData" class="ui-empty inventory-empty" role="status"><strong>No items saved yet</strong><span v-if="saving">Items appear a few seconds after a character enters an outpost or explorable area. Log in with each character once to see them all.</span><button v-else type="button" class="ui-button" @click="turnOn">Turn on saving</button></p>
     <p v-else-if="shown.length === 0" class="ui-empty inventory-empty" role="status"><strong>No match</strong><span>No saved item matches this search and these filters.</span></p>
     <div v-else id="inventory-grid" ref="grid" class="inventory-grid ui-scroll" role="listbox" aria-label="Items" tabindex="0" :aria-activedescendant="selectedIndex >= 0 ? `inventory-tile-${selectedIndex}` : undefined"
-      @pointermove="onPointer" @pointerleave="hovered = null" @scroll.passive="hovered = null" @focus="keyboard = true">
-      <div v-for="(tile, index) in shown" :id="`inventory-tile-${index}`" :key="tile.id" :data-tile="tile.id" :data-rarity="tile.item.rarity ?? undefined" class="inventory-tile" role="option" :aria-selected="tile.id === selected" :aria-label="tileLabel(tile)" @click="choose(tile.id)">
+      @pointermove="onPointer" @pointerleave="hovered = null" @scroll.passive="hovered = null" @focus="keyboard = hovered === null">
+      <div v-for="(tile, index) in shown" :id="`inventory-tile-${index}`" :key="tile.id" :data-tile="tile.id" :data-rarity="rarityBorders ? tile.item.rarity ?? undefined : undefined" :data-active="keyboard && tile.id === selected ? '' : undefined" class="inventory-tile" role="option" :aria-selected="tile.id === selected" :aria-label="tileLabel(tile)" @click="choose(tile.id)">
         <img v-if="tile.item.picture !== null && !missing.has(tile.item.picture)" :src="`gw://app/${ITEM_PICTURE_ROUTE(tile.item.picture, itemDyes(tile.item.dye))}`" alt="" loading="lazy" draggable="false" @error="pictureMissing(tile.item.picture)">
         <span v-else class="inventory-symbol" aria-hidden="true">{{ initials(tile) }}</span>
         <span v-if="tile.quantity > 1" class="inventory-count" aria-hidden="true">{{ quantityText(tile.quantity) }}</span>

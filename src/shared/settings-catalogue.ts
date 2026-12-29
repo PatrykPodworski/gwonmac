@@ -5,7 +5,7 @@
  * Labels and descriptions come from their owners (setting-copy, tool-presentation), so a
  * setting has one name everywhere (docs/settings.md).
  */
-import { CHARACTER_DETAILS, CHAT_FILTERS, GAME_SETTINGS, REMINDER_GROUPS, REMINDER_SOUND, REMINDER_TIMING, type SettingApplies } from "./setting-copy.js";
+import { CHARACTER_DETAILS, CHAT_FILTERS, GAME_SETTINGS, INVENTORY_OPTIONS, REMINDER_GROUPS, REMINDER_SOUND, REMINDER_TIMING, type SettingApplies } from "./setting-copy.js";
 import { GLOBAL_TOOLS, type GlobalTool } from "./launcher-contracts.js";
 import { TOOL_PRESENTATION } from "./tool-presentation.js";
 
@@ -83,6 +83,7 @@ export const SETTINGS: readonly SettingEntry[] = [
   ...option("character-switch", CHARACTER_DETAILS, "character details"),
   ...option("chat-filters", CHAT_FILTERS, "chat filter spam"),
   ...option("reminders", [...REMINDER_GROUPS, ...REMINDER_TIMING, REMINDER_SOUND], "reminder"),
+  ...option("inventory", INVENTORY_OPTIONS, "item colours colors outline"),
   { id: "skillCooldownColor", section: "tools", label: "Timer color", tool: "skill-cooldowns", keywords: "skill cooldown colour" },
   { id: "alcoholTimerPosition", section: "tools", label: "Alcohol Timer position", tool: "alcohol-timer", keywords: "move reset position" },
   { id: "skillKeyBindings", section: "tools", label: "Skill labels", tool: "skill-key-labels", keywords: "skill key labels bindings" },

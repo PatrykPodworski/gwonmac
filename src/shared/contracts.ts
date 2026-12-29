@@ -490,6 +490,8 @@ export interface AppSettings {
   remindersEnabled: boolean;
   /** Saves the items of each character and the shared storage on this Mac for the Inventory page. */
   inventoryEnabled: boolean;
+  /** Colour the line around each Inventory item by its rarity. */
+  inventoryRarityBorders: boolean;
   reminderCons: boolean;
   reminderPcons: boolean;
   reminderAlcohol: boolean;
@@ -672,6 +674,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   alcoholTimerEnabled: false,
   remindersEnabled: false,
   inventoryEnabled: false,
+  inventoryRarityBorders: true,
   reminderCons: true,
   reminderPcons: true,
   reminderAlcohol: true,

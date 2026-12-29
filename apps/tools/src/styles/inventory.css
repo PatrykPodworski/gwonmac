@@ -52,17 +52,18 @@
   border-radius: var(--ui-radius-sm);
   background: var(--ui-well-fill);
   --tile-line: var(--ui-line-soft);
+  --tile-line-hover: var(--ui-line);
 }
-/* The line names the rarity; a common item keeps the plain one. */
-.inventory-tile[data-rarity="enhance"] { --tile-line: var(--ui-rarity-enhance); }
-.inventory-tile[data-rarity="uncommon"] { --tile-line: var(--ui-rarity-uncommon); }
-.inventory-tile[data-rarity="rare"] { --tile-line: var(--ui-rarity-rare); }
-.inventory-tile[data-rarity="unique"] { --tile-line: var(--ui-rarity-unique); }
+/* The line names the rarity, faint so that the pictures stand out; a common item keeps the plain one. */
+.inventory-tile[data-rarity="enhance"] { --tile-line: var(--ui-rarity-enhance-line); --tile-line-hover: var(--ui-rarity-enhance); }
+.inventory-tile[data-rarity="uncommon"] { --tile-line: var(--ui-rarity-uncommon-line); --tile-line-hover: var(--ui-rarity-uncommon); }
+.inventory-tile[data-rarity="rare"] { --tile-line: var(--ui-rarity-rare-line); --tile-line-hover: var(--ui-rarity-rare); }
+.inventory-tile[data-rarity="unique"] { --tile-line: var(--ui-rarity-unique-line); --tile-line-hover: var(--ui-rarity-unique); }
 /* Above the picture, which fills the tile. */
 .inventory-tile::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--tile-line); pointer-events: none; }
-.inventory-tile:hover::after { box-shadow: inset 0 0 0 2px var(--tile-line); }
+.inventory-tile:hover::after { box-shadow: inset 0 0 0 1px var(--tile-line-hover); }
 /* Its width tells the active tile from a gold item. */
-.inventory-tile[aria-selected="true"]::after { box-shadow: inset 0 0 0 4px var(--ui-selection-marker); }
+.inventory-tile[data-active]::after { box-shadow: inset 0 0 0 2px var(--ui-selection-marker); }
 .inventory-tile img { display: block; width: 64px; height: 64px; }
 .inventory-symbol { color: var(--ui-text-muted); font-size: var(--ui-font-size-lg); }
 .inventory-count {

@@ -344,6 +344,7 @@ declare global {
       alcoholTimerEnabled: boolean;
       remindersEnabled: boolean;
       inventoryEnabled: boolean;
+      inventoryRarityBorders: boolean;
       reminderCons: boolean;
       reminderPcons: boolean;
       reminderAlcohol: boolean;

@@ -283,6 +283,11 @@
   --ui-rarity-uncommon: #b38aec;
   --ui-rarity-rare: #ffdf51;
   --ui-rarity-unique: #2fe03c;
+  /* The same colours as a faint line around an item picture. */
+  --ui-rarity-enhance-line: color-mix(in srgb, var(--ui-rarity-enhance) 40%, transparent);
+  --ui-rarity-uncommon-line: color-mix(in srgb, var(--ui-rarity-uncommon) 40%, transparent);
+  --ui-rarity-rare-line: color-mix(in srgb, var(--ui-rarity-rare) 40%, transparent);
+  --ui-rarity-unique-line: color-mix(in srgb, var(--ui-rarity-unique) 40%, transparent);
 
   --ui-duration: 120ms;
   --ui-ease-out: cubic-bezier(0.22, 1, 0.36, 1);

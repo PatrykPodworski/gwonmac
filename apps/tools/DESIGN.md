@@ -305,8 +305,9 @@ with tighter spacing. Keep settings and explanatory copy out of the transcript.
 Inventory is a packed grid of fixed 64 px cells in the game's manner, not a list.
 Only stackable items merge; the count sits in the cell corner. The tile picture
 is the game's own inventory icon, with the item type symbol only when no picture
-exists. The tile line has the rarity colour; the active tile has a wider selection
-line, so it stands apart from a gold item. One tooltip serves the pointer and the keyboard. It names the item in its
+exists. The tile line has a faint rarity colour, which a setting turns off. The active
+tile has a wider selection line, only while the keyboard moves through the grid
+or after a Hub search opened the item. One tooltip serves the pointer and the keyboard. It names the item in its
 Guild Wars rarity colour (`--ui-rarity-*`), then lists each place with the age of
 its reading. Search keeps the focus while the arrow keys move through the grid.
 A switch shows one group of characters at a time, and only groups that exist.

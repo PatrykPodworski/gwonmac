@@ -145,6 +145,8 @@ character you play whenever they change: bags, equipped items, storage and gold.
 character appears after you have played it once, and storage after the game has
 loaded it. Press **Command-I**, type `/inv` in chat, or open Hub and choose
 **Inventory**, to see one grid for the account. Change the shortcut in **Settings → Tools**.
+The line around an item shows its rarity; turn off **Show rarity borders** in the
+same place to hide the colours.
 Search by name, attribute, property or profession, or filter by character, place,
 type and one or more rarities. **Reset filters** clears the filters and keeps the
 search. Characters that cannot share items with the rest have a list

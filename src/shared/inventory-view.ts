@@ -12,6 +12,8 @@ export type InventoryViewHost = Readonly<{
   /** Whether items are being saved now. */
   saving(): boolean;
   turnOn(): Promise<void>;
+  /** Whether the line around an item has the colour of its rarity. */
+  rarityBorders(): boolean;
   /** Opens the page that asks before it deletes the saved items. */
   askClear(): void;
   /** The names this game session knows, by character key. The saved file has none. */

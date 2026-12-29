@@ -73,6 +73,7 @@ export const fixtureSnapshot: LauncherSnapshot = {
     reminderBeforeEnd: DEFAULT_SETTINGS.reminderBeforeEnd,
     reminderAtEnd: DEFAULT_SETTINGS.reminderAtEnd,
     reminderSound: DEFAULT_SETTINGS.reminderSound,
+    inventoryRarityBorders: DEFAULT_SETTINGS.inventoryRarityBorders,
     autoCheckUpdates: true,
     updateTrack: "stable",
     renderScale: 2,

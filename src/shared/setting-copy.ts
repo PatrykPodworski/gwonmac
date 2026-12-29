@@ -61,6 +61,11 @@ export const REMINDER_TIMING = [
 ] as const;
 export const REMINDER_SOUND = { key: "reminderSound", label: "Play a sound", detail: "One short chime, even when several reminders arrive together" } as const;
 
+/** Inventory options, shown under that tool. */
+export const INVENTORY_OPTIONS = [
+  { key: "inventoryRarityBorders", label: "Show rarity borders" },
+] as const;
+
 /** The full note for a setting: its description, then when it applies. */
 export function settingDetail(copy: Copy): string {
   return [copy.detail, SETTING_APPLIES_NOTE[copy.applies]].filter(Boolean).join(" ");

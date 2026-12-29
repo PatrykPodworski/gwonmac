@@ -15,7 +15,7 @@ function view(input: Readonly<{ empty?: boolean; saving?: boolean; resume?: Inve
   const back = vi.fn();
   const remember = vi.fn();
   const host: InventoryViewHost = {
-    read: async () => inventoryFixture(input.empty ?? false), saving: () => input.saving ?? true, turnOn: vi.fn(async () => {}), askClear: vi.fn(),
+    read: async () => inventoryFixture(input.empty ?? false), saving: () => input.saving ?? true, turnOn: vi.fn(async () => {}), rarityBorders: () => true, askClear: vi.fn(),
     characterNames: () => new Map([["monk", "Test Monk"], ["warrior", "Test Warrior"]]), copy: async (text) => { copied.push(text); },
     subscribe: (listener) => { notify = listener; return () => {}; }, ...input.host,
   };
@@ -113,6 +113,32 @@ describe("InventoryView", () => {
     await flushPromises();
     expect(page.wrapper.get("[aria-selected=true]").attributes("aria-label")).toBe("Zodiac Sword of Fortitude");
     expect(page.wrapper.get("[role=tooltip] [data-tone=rare]").text()).toBe("Health +30");
+  });
+
+  it("marks the active item only while the keyboard is in use", async () => {
+    const page = view();
+    await flushPromises();
+    const active = () => page.wrapper.findAll("[data-active]").length;
+    expect(active()).toBe(0);
+    await page.wrapper.get("input").trigger("keydown", { key: "ArrowRight" });
+    await flushPromises();
+    expect(active()).toBe(1);
+    expect(page.wrapper.get("[data-active]").attributes("aria-selected")).toBe("true");
+    await page.wrapper.get("[data-tile]").trigger("pointermove");
+    await page.wrapper.get("[data-tile]").trigger("click");
+    await page.wrapper.get("[role=listbox]").trigger("focus");
+    expect(active()).toBe(0);
+  });
+
+  it("hides the rarity borders when the setting is turned off", async () => {
+    let borders = true;
+    const page = view({ host: { rarityBorders: () => borders } });
+    await flushPromises();
+    expect(page.wrapper.findAll("[data-tile][data-rarity]").length).toBeGreaterThan(0);
+    borders = false;
+    page.notify();
+    await flushPromises();
+    expect(page.wrapper.findAll("[data-tile][data-rarity]")).toHaveLength(0);
   });
 
   it("adds up the gold of the chosen character, place and side", async () => {
