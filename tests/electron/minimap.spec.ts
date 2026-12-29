@@ -5,7 +5,7 @@ import { closeOffline, launchOffline } from "./fixtures.mjs";
 
 type OverlayModule = typeof import("../../src/renderer/cartography-spike/minimap-overlay.js");
 type Content = Parameters<ReturnType<OverlayModule["createMinimapOverlay"]>["update"]>[0];
-declare global { interface Window { minimapShown: boolean; gameWheels: number; gamePresses: number } }
+declare global { interface Window { minimapShown: boolean; minimapSquare: boolean; gameWheels: number; gamePresses: number } }
 
 async function showMinimap(page: Page) {
   await expect(page.locator("#loading-label")).toHaveText("Game data could not be prepared.");
@@ -22,14 +22,16 @@ async function showMinimap(page: Page) {
     const content: Content = {
       direction: { x: 0, y: 1 }, player: { x: 0, y: 0, facing: { x: 0, y: 1 }, dead: false }, ranges: [], targetId: 2, objective: { x: -40_000, y: 0 },
       route: [{ x: 0, y: 0 }, { x: 0, y: -2_500 }, { x: -40_000, y: -2_500 }], theme: "color",
+      shape: "circle", letters: true, marked: new Set(), escape: false, returnPlace: null,
       // Ground north of the player, with a slanted west side.
       corners: Float32Array.of(-4_000, 5_000, 5_000, -1_000, 5_000, 0),
       agents: [{ id: 2, x: 2_500, y: 0, facing: { x: 1, y: 0 }, kind: "enemy", dead: false, player: false,
         boss: false, quest: false, hurt: false, spirit: null }],
     };
     window.minimapShown = true;
+    window.minimapSquare = false;
     const frame = () => {
-      overlay.update(window.minimapShown ? content : null, { placement: settings.minimapPlacement, range: settings.minimapRange });
+      overlay.update(window.minimapShown ? { ...content, shape: window.minimapSquare ? "square" : "circle" } : null, { placement: settings.minimapPlacement, range: settings.minimapRange });
       requestAnimationFrame(frame);
     };
     frame();
@@ -155,6 +157,14 @@ test("the minimap moves, resizes, zooms, locks and stays in place", async () => 
     await page.mouse.down();
     await page.mouse.up();
     expect(await page.evaluate(() => window.gamePresses)).toBe(1);
+
+    // A square minimap keeps the scroll in its corner.
+    await page.evaluate(() => { window.minimapSquare = true; window.gameWheels = 0; });
+    await page.screenshot({ path: test.info().outputPath("minimap-square.png") });
+    await page.mouse.move(resized.x + 5, resized.y + 5);
+    await page.mouse.wheel(0, 100);
+    await expect.poll(range).toBe(7_700);
+    expect(await page.evaluate(() => window.gameWheels)).toBe(0);
 
     await page.evaluate(() => { window.minimapShown = false; });
     await expect(root).toBeHidden();

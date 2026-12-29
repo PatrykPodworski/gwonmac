@@ -11,6 +11,7 @@ import {
   MINIMAP_SIZE_MAX,
   MINIMAP_SIZE_MIN,
   type MinimapPlacement,
+  type MinimapShape,
 } from "../../shared/minimap-settings.js";
 import type { NearbyAgent } from "../companion-agent-snapshot.js";
 import { createNonActivatingSurface } from "../non-activating-surface.js";
@@ -36,6 +37,11 @@ export type MinimapContent = Readonly<{
   route: readonly Readonly<{ x: number; y: number }>[] | null;
   ranges: readonly CompassRangeSelection[];
   theme: CompassRangeTheme;
+  shape: MinimapShape;
+  letters: boolean;
+  marked: ReadonlySet<number>;
+  escape: boolean;
+  returnPlace: Readonly<{ x: number; y: number }> | null;
   /** Pathing trapezoids of this map; the same array while the map does not change. */
   corners: Float32Array | null;
 }>;
@@ -105,6 +111,7 @@ export function createMinimapOverlay(
   let lastPan = 0;
   let lastPlayer = NO_PAN;
   let direction: MinimapDirection = NO_PAN;
+  let shape: MinimapShape = "circle";
   let ground: MinimapGround | null = null;
   let groundSource: Float32Array | null = null;
   const reducedMotion = view.matchMedia("(prefers-reduced-motion: reduce)");
@@ -202,7 +209,9 @@ export function createMinimapOverlay(
       || !(event.target === gameCanvas || root.contains(event.target as Node))) return false;
     const box = root.getBoundingClientRect();
     const radius = box.width / 2;
-    return Math.hypot(event.clientX - box.left - radius, event.clientY - box.top - radius) <= radius;
+    const x = Math.abs(event.clientX - box.left - radius);
+    const y = Math.abs(event.clientY - box.top - radius);
+    return (shape === "square" ? Math.max(x, y) : Math.hypot(x, y)) <= radius;
   };
   const zoomTo = (range: number) => change({ range: clamp(Math.round(range), MINIMAP_RANGE_MIN, MINIMAP_RANGE_MAX) });
   /** A locked minimap takes no pointer events, so the window finds the scrolls above it. */
@@ -296,6 +305,7 @@ export function createMinimapOverlay(
         groundSource = content.corners;
       }
       direction = content.direction;
+      shape = content.shape;
       const now = view.performance.now();
       const playerMoves = content.player.x !== lastPlayer.x || content.player.y !== lastPlayer.y;
       lastPlayer = content.player;
@@ -303,7 +313,7 @@ export function createMinimapOverlay(
       const scene = projectMinimap({
         size, range: current()!.range, direction: content.direction, player: content.player, pan,
         agents: content.agents, targetId: content.targetId, objective: content.objective, route: content.route, ranges: content.ranges, theme: content.theme,
-        ground,
+        ground, shape: content.shape, letters: content.letters, marked: content.marked, escape: content.escape, returnPlace: content.returnPlace,
       });
       if (scene === null) { hide(); return; }
       const dpr = view.devicePixelRatio;

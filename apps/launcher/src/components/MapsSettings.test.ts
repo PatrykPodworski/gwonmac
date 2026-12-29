@@ -80,8 +80,14 @@ describe("Maps settings", () => {
     await wrapper.setProps({ settings: { ...fixtureSnapshot.settings, minimapEnabled: true, minimapPlacement: placement } });
     await wrapper.get('[aria-label="Minimap rotation"]').setValue("north");
     expect(save).toHaveBeenLastCalledWith({ minimapRotation: "north" });
+    await wrapper.get('[aria-label="Minimap shape"]').setValue("square");
+    expect(save).toHaveBeenLastCalledWith({ minimapShape: "square" });
     await wrapper.get('[aria-label="Minimap path to quest"]').setValue(false);
     expect(save).toHaveBeenLastCalledWith({ minimapQuestPath: false });
+    await wrapper.get('[aria-label="Minimap skill ranges"]').setValue(false);
+    expect(save).toHaveBeenLastCalledWith({ minimapSkillRanges: false });
+    await wrapper.get('[aria-label="Minimap compass letters"]').setValue(false);
+    expect(save).toHaveBeenLastCalledWith({ minimapLetters: false });
     await wrapper.get('[aria-label="Minimap range value"]').setValue("7000");
     expect(save).toHaveBeenLastCalledWith({ minimapRange: 7000 });
     const buttons = wrapper.get('[aria-label="Minimap position"]').findAll("button");

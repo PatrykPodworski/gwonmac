@@ -1,11 +1,14 @@
 /**
- * Owns the saved minimap choices: rotation, visible range, and placement.
+ * Owns the saved minimap choices: rotation, shape, visible range, and placement.
  * Main, launcher, and game renderer share these bounds and defaults.
  */
 import { isCornerPosition, type CornerPosition } from "./corner-position.js";
 
 export const MINIMAP_ROTATIONS = ["camera", "north"] as const;
 export type MinimapRotation = (typeof MINIMAP_ROTATIONS)[number];
+
+export const MINIMAP_SHAPES = ["circle", "square"] as const;
+export type MinimapShape = (typeof MINIMAP_SHAPES)[number];
 
 /** Radius of the visible area in world units. The native Compass shows 5,000. */
 export const MINIMAP_RANGE_MIN = 1_500;
@@ -23,6 +26,10 @@ export const DEFAULT_MINIMAP_PLACEMENT: MinimapPlacement = Object.freeze({
 
 export function isMinimapRotation(value: unknown): value is MinimapRotation {
   return MINIMAP_ROTATIONS.includes(value as MinimapRotation);
+}
+
+export function isMinimapShape(value: unknown): value is MinimapShape {
+  return MINIMAP_SHAPES.includes(value as MinimapShape);
 }
 
 export function isMinimapPlacement(value: unknown): value is MinimapPlacement {

@@ -54,6 +54,9 @@ Enable **Minimap** in Settings → Maps. Compare it with the native Compass.
 | Follow an active quest | The arrow agrees with the Compass. It becomes a star near the objective. |
 | Walk toward the objective | A green line follows walkable ground, starts at you, and gets shorter. |
 | Pick a quest on another map | There is an arrow or no mark, and no line. |
+| Use Heart of Shadow on a target | You land on the ring, at the end of the purple line. |
+| Use Shadow Walk, then let it end | You return to the purple square. |
+| Press **Mark target**, then select another agent | The first agent stays yellow. |
 | Open the World Map | The minimap hides, and returns when the World Map closes. |
 
 ### Compass ranges

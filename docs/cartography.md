@@ -232,7 +232,8 @@ spacing, idle visibility, and outward-facing placement.
 The minimap is a separate, optional PvE window on top of the game. It is off by
 default. It shows characters, items, and gadgets around the player, walkable
 ground, and the selected Compass ranges. It follows the look of the GWToolbox++
-minimap. **Rotation** follows the camera or keeps north up.
+minimap. **Rotation** follows the camera or keeps north up. **Shape** is a circle or a
+square. **Compass letters** shows N, E, S and W.
 **Range** is the distance from the player to the edge, from 1,500 to 25,000 units.
 
 The current target has a yellow border. The active quest has a star, or an arrow at
@@ -276,6 +277,16 @@ are proved from eight official functions; a changed function withdraws only
 A ring of 5,000 units shows the Compass edge when the range is larger. A dead ally
 as the target has a ring that shows which enemies can notice a resurrection.
 
+**Skill ranges** adds purple marks for some skills of the player. With Heart of Shadow or
+Viper's Defense on the skill bar, a ring of 360 units shows how far the skill moves the player, and a short line
+shows the direction away from the target. While Shadow Walk or Shadow of Haste is active, a square
+shows the place of return, with its earshot ring. The place is the last position before the effect
+started. The skill bar comes from the party observation, and the effects from the player-effect
+observation. The minimap turns the latter on for this.
+
+The **Mark target** shortcut gives the current target a yellow mark, or clears it. It has no default key.
+Marks end when the map changes.
+
 The minimap does not hide the native Compass. Hide the Compass in the game's
 interface settings. The camera direction still updates while it is hidden. The
 Compass ranges then stay available on the minimap, but the round controls beside
@@ -287,6 +298,7 @@ reachability kernel copies. Slanted walls therefore have no steps.
 `cartography-spike/minimap-scene.ts` owns the geometry,
 `cartography-spike/minimap-ground.ts` owns the ground image,
 `cartography-spike/minimap-route.ts` finds the path to the quest,
+`cartography-spike/minimap-player-skills.ts` owns skill marks and marked targets,
 `cartography-spike/minimap-paint.ts` paints the scene, and
 `cartography-spike/minimap-overlay.ts` owns the window.
 

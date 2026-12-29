@@ -35,8 +35,9 @@ import { nativeMapTileProjection, nativeMapHoverProjection } from "./native-map-
 import type { createNativeCompassRangesLayer } from "./native-compass-ranges-layer.js";
 import type { NativeMapGraphicsLayer } from "./native-map-graphics-layer.js";
 import type { NativeCompassTerrainLayer } from "./native-compass-terrain-layer.js";
-import { readMinimapAgents } from "../minimap-agent-state.js";
+import { readMinimapAgents, readMinimapPlayerSkills } from "../minimap-agent-state.js";
 import { createMinimapOverlay } from "./minimap-overlay.js";
+import { createMarkedTargets, createReturnPlace, hasEscapeSkill } from "./minimap-player-skills.js";
 import { createQuestRoute } from "./minimap-route.js";
 import { MINIMAP_NORTH, type MinimapDirection } from "./minimap-scene.js";
 import {
@@ -213,6 +214,8 @@ export function mountCartographyOverlay(options: Readonly<{
     let terrain: WalkableTerrainSurface | null = null;
     let minimapCorners: Float32Array | null = null;
     const questRoute = createQuestRoute();
+    const returnPlace = createReturnPlace();
+    const markedTargets = createMarkedTargets();
     let pointerX = Number.NaN;
     let pointerY = Number.NaN;
     let shiftHeld = false;
@@ -687,6 +690,20 @@ export function mountCartographyOverlay(options: Readonly<{
     };
 
     /** Agents exist only in PvE with a known player, so they decide whether it shows. */
+    const targetOn = (mapId: number): number | null => {
+      const observed = options.modelSources.companion();
+      return observed?.status === "ready" && observed.targetValid && observed.mapId === mapId ? observed.targetId : null;
+    };
+    const markTarget = (event: Event): void => {
+      const agents = readMinimapAgents();
+      if (agents === null || !options.settings().minimapEnabled) return;
+      event.preventDefault();
+      const target = targetOn(agents.mapId);
+      markedTargets.toggle(agents.mapId, agents.agents.find(({ id }) => id === target));
+    };
+    view.addEventListener("gw:minimap-mark-target", markTarget);
+    cleanup.push(() => view.removeEventListener("gw:minimap-mark-target", markTarget));
+
     const renderMinimap = (): void => {
       const settings = options.settings();
       const worldMapOpen = options.modelSources.worldMap.snapshot() !== null;
@@ -697,13 +714,17 @@ export function mountCartographyOverlay(options: Readonly<{
         minimapDirection = { x: compass.compassDirectionX, y: compass.compassDirectionY };
       }
       const instance = state.currentInstance;
-      const observed = options.modelSources.companion();
+      const { effects, skills } = readMinimapPlayerSkills();
       minimap.update(agents === null ? null : {
         direction: settings.minimapRotation === "north" ? MINIMAP_NORTH : minimapDirection,
         player: agents.player,
         agents: agents.agents,
-        targetId: observed?.status === "ready" && observed.targetValid && observed.mapId === agents.mapId
-          ? observed.targetId : null,
+        targetId: targetOn(agents.mapId),
+        shape: settings.minimapShape,
+        letters: settings.minimapLetters,
+        marked: markedTargets.current(agents.mapId, agents.agents),
+        escape: settings.minimapSkillRanges && hasEscapeSkill(skills),
+        returnPlace: returnPlace.update(agents.mapId, agents.player, settings.minimapSkillRanges ? effects : null),
         objective: agents.objective,
         route: settings.minimapQuestPath && instance.status === "ready" && instance.epoch.mapId === agents.mapId && minimapCorners !== null
           ? questRoute.update({ corners: minimapCorners, links: instance.walkableTerrain.links, start: instance.walkableTerrain.start },

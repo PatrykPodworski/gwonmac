@@ -89,6 +89,7 @@ const SHORTCUT_FEATURES = [
   ["travel.open", "travel"],
   ["cartography.grid.toggle", "cartography"],
   ["cartography.walkability.toggle", "cartography"],
+  ["minimap.mark-target", "cartography"],
 ] as const satisfies readonly (readonly [ShortcutAction, FeatureId])[];
 
 class WindowShortcuts {

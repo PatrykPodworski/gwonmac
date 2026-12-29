@@ -18,6 +18,7 @@ import {
   MINIMAP_RANGE_MAX,
   MINIMAP_RANGE_MIN,
   type MinimapRotation,
+  type MinimapShape,
 } from "@shared/minimap-settings";
 import {
   ELITE_MISSION_MAP_MARKERS,
@@ -233,8 +234,12 @@ async function updateUnseen(patch: Partial<CartographyPresetStyle["grid"]["unsee
   <div class="setting-group map-minimap">
     <label data-setting="minimapEnabled"><span><strong>Minimap</strong><small>A larger map of nearby characters and walkable terrain. PvE only. The game’s Compass stays on until you hide it in the game’s interface settings.</small></span><input type="checkbox" aria-label="Minimap" :checked="settings.minimapEnabled" @change="persist({ minimapEnabled: ($event.currentTarget as HTMLInputElement).checked })" /></label>
     <label data-setting="minimapRotation"><span><strong>Rotation</strong><small>Turn with your camera, or keep north at the top.</small></span><select aria-label="Minimap rotation" :value="settings.minimapRotation" :disabled="!settings.minimapEnabled" @change="persist({ minimapRotation: ($event.currentTarget as HTMLSelectElement).value as MinimapRotation })"><option value="camera">Turn with camera</option><option value="north">North up</option></select></label>
+    <label data-setting="minimapShape"><span><strong>Shape</strong></span><select aria-label="Minimap shape" :value="settings.minimapShape" :disabled="!settings.minimapEnabled" @change="persist({ minimapShape: ($event.currentTarget as HTMLSelectElement).value as MinimapShape })"><option value="circle">Circle</option><option value="square">Square</option></select></label>
     <label data-setting="minimapQuestPath"><span><strong>Path to quest</strong><small>Draw the way over walkable ground to your active quest, when it is on this map.</small></span><input type="checkbox" aria-label="Minimap path to quest" :checked="settings.minimapQuestPath" :disabled="!settings.minimapEnabled" @change="persist({ minimapQuestPath: ($event.currentTarget as HTMLInputElement).checked })" /></label>
+    <label data-setting="minimapSkillRanges"><span><strong>Skill ranges</strong><small>Show where Heart of Shadow and Viper’s Defense take you, and where Shadow Walk and Shadow of Haste return you.</small></span><input type="checkbox" aria-label="Minimap skill ranges" :checked="settings.minimapSkillRanges" :disabled="!settings.minimapEnabled" @change="persist({ minimapSkillRanges: ($event.currentTarget as HTMLInputElement).checked })" /></label>
+    <label data-setting="minimapLetters"><span><strong>Compass letters</strong><small>Show N, E, S and W at the edge.</small></span><input type="checkbox" aria-label="Minimap compass letters" :checked="settings.minimapLetters" :disabled="!settings.minimapEnabled" @change="persist({ minimapLetters: ($event.currentTarget as HTMLInputElement).checked })" /></label>
     <div class="setting-row" data-setting="minimapRange"><span><strong>Range</strong><small>Distance from you to the edge. The Compass shows 5,000.</small></span><RangeControl label="Minimap range" :value="settings.minimapRange" :min="MINIMAP_RANGE_MIN" :max="MINIMAP_RANGE_MAX" unit="" @change="persist({ minimapRange: $event })" /></div>
+    <div class="setting-row"><span><strong>Mark target</strong><small>Give your target a bright mark on the minimap. Press again to clear it.</small></span><ShortcutSetting v-if="shortcuts" action="minimap.mark-target" :shortcuts="shortcuts" :api="api" :perform-save="performSave" /></div>
     <div class="minimap-position" role="group" aria-label="Minimap position" data-setting="minimapPlacement"><button class="secondary" :disabled="!settings.minimapEnabled" @click="persist({ minimapPlacement: { ...settings.minimapPlacement, locked: false } })">Adjust position and size</button><button class="secondary" @click="persist({ minimapPlacement: DEFAULT_MINIMAP_PLACEMENT })">Reset position</button><p>In a PvE area, drag the minimap to move it, or pull its corner to resize it. Then select its lock. Scroll over the minimap to zoom at any time. A locked minimap passes clicks to the game.</p></div>
   </div>
   <h2 class="settings-subheading">Elite skills</h2>

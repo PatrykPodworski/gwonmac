@@ -5,7 +5,7 @@
  */
 import { isAlcoholTimerPosition } from "./alcohol-timer.js";
 import { isEliteMissionMapMarkers, type EliteMissionMapMarkers } from "./elite-map-settings.js";
-import { isMinimapPlacement, isMinimapRotation, MINIMAP_RANGE_MAX, MINIMAP_RANGE_MIN } from "./minimap-settings.js";
+import { isMinimapPlacement, isMinimapRotation, isMinimapShape, MINIMAP_RANGE_MAX, MINIMAP_RANGE_MIN } from "./minimap-settings.js";
 import type {
   AppSettings,
   AppUpdateState,
@@ -241,8 +241,11 @@ export interface LauncherSettings {
   readonly eliteSkillsEnabled: boolean;
   readonly eliteMissionMapMarkers: EliteMissionMapMarkers;
   readonly minimapEnabled: boolean;
+  readonly minimapLetters: boolean;
+  readonly minimapSkillRanges: boolean;
   readonly minimapQuestPath: boolean;
   readonly minimapRotation: AppSettings["minimapRotation"];
+  readonly minimapShape: AppSettings["minimapShape"];
   readonly minimapRange: number;
   readonly minimapPlacement: AppSettings["minimapPlacement"];
 }
@@ -468,7 +471,7 @@ export function parseLauncherSettingsPatch(value: unknown): LauncherSettingsPatc
     "cartographyRevealMode",
     "cartographyPresetLibrary", "cartographyWalkabilityOpacity", "cartographyGridOpacity",
     "cartographyControlIdleOpacity", "eliteSkillsEnabled", "eliteMissionMapMarkers",
-    "minimapEnabled", "minimapQuestPath", "minimapRotation", "minimapRange", "minimapPlacement",
+    "minimapEnabled", "minimapLetters", "minimapSkillRanges", "minimapQuestPath", "minimapRotation", "minimapShape", "minimapRange", "minimapPlacement",
   ], "launcher settings patch");
   const result: { -readonly [K in keyof LauncherSettings]?: LauncherSettings[K] } = {};
   if (source.uiStyle !== undefined) {
@@ -504,7 +507,7 @@ export function parseLauncherSettingsPatch(value: unknown): LauncherSettingsPatc
     "reminderCons", "reminderPcons", "reminderAlcohol", "reminderBeforeEnd", "reminderAtEnd", "reminderSound",
     "cartographyOverlayEnabled", "cartographyGridEnabled", "cartographyCompassGridEnabled", "compassRangeIndicatorsEnabled",
     "compassRangeEarshotEnabled", "compassRangeCastEnabled", "compassRangeSpiritEnabled", "compassRangeSpiritExtendedEnabled",
-    "eliteSkillsEnabled", "minimapEnabled", "minimapQuestPath",
+    "eliteSkillsEnabled", "minimapEnabled", "minimapLetters", "minimapSkillRanges", "minimapQuestPath",
   ] as const) {
     if (source[key] === undefined) continue;
     if (typeof source[key] !== "boolean") throw new Error(`${key} must be a boolean`);
@@ -544,6 +547,10 @@ export function parseLauncherSettingsPatch(value: unknown): LauncherSettingsPatc
   if (source.minimapRotation !== undefined) {
     if (!isMinimapRotation(source.minimapRotation)) throw new Error("Minimap rotation is invalid");
     result.minimapRotation = source.minimapRotation;
+  }
+  if (source.minimapShape !== undefined) {
+    if (!isMinimapShape(source.minimapShape)) throw new Error("Minimap shape is invalid");
+    result.minimapShape = source.minimapShape;
   }
   if (source.minimapPlacement !== undefined) {
     if (!isMinimapPlacement(source.minimapPlacement)) throw new Error("Minimap position is invalid");

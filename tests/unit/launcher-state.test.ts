@@ -65,12 +65,13 @@ describe("launcher presentation state", () => {
   });
   it("validates the minimap settings", () => {
     const patch = {
-      minimapEnabled: true, minimapQuestPath: false, minimapRotation: "north", minimapRange: 2_000,
+      minimapEnabled: true, minimapLetters: false, minimapSkillRanges: false, minimapQuestPath: false, minimapRotation: "north", minimapShape: "square", minimapRange: 2_000,
       minimapPlacement: { corner: "top-right", x: 8, y: 8, size: 400, locked: false },
     };
     assert.deepEqual(parseLauncherSettingsPatch(patch), patch);
     assert.throws(() => parseLauncherSettingsPatch({ minimapEnabled: 1 }));
     assert.throws(() => parseLauncherSettingsPatch({ minimapRotation: "east" }));
+    assert.throws(() => parseLauncherSettingsPatch({ minimapShape: "star" }));
     assert.throws(() => parseLauncherSettingsPatch({ minimapRange: 25_001 }));
     assert.throws(() => parseLauncherSettingsPatch({ minimapPlacement: { ...patch.minimapPlacement, size: 10 } }));
   });

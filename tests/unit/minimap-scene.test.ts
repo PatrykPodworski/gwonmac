@@ -12,7 +12,7 @@ type Input = Parameters<typeof projectMinimap>[0];
 /** 200 px wide with a 1,000 unit radius: 10 world units per pixel. */
 const scene = (value: Partial<Input>) => projectMinimap({
   size: 200, range: 1_000, direction: { x: 0, y: 1 }, player,
-  pan: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, route: null, ranges: [], theme: "color", ground: null, ...value,
+  pan: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, route: null, ranges: [], theme: "color", ground: null, shape: "circle", letters: false, marked: new Set(), escape: false, returnPlace: null, ...value,
 })!;
 /** The last dot is always the player. */
 const dotsOf = (value: Partial<Input>) => scene(value).dots.slice(0, -1);
@@ -128,7 +128,7 @@ test("the edge arrow matches a live Compass reading", () => {
   // 2026-12-29: the native arrow stood at (0.76, -0.65) from the Compass center.
   const { x, y } = projectMinimap({
     size: 200, range: 5_000, direction: { x: -0.75199, y: -0.65561 }, player: { ...player, x: 9_248, y: 12_379 },
-    pan: { x: 0, y: 0 }, objective: { x: -23_172, y: 17_315 }, targetId: null, route: null, agents: [], ranges: [], theme: "color", ground: null,
+    pan: { x: 0, y: 0 }, objective: { x: -23_172, y: 17_315 }, targetId: null, route: null, agents: [], ranges: [], theme: "color", ground: null, shape: "circle", letters: false, marked: new Set(), escape: false, returnPlace: null,
   })!.objective!;
   assert.deepEqual([Math.round((x - 100) / 0.95), Math.round((y - 100) / 0.95)], [76, -65]);
 });
@@ -143,7 +143,7 @@ test("range rings scale with the minimap and leave when they no longer fit", () 
 });
 
 test("invalid geometry draws nothing", () => {
-  assert.equal(projectMinimap({ size: 200, range: 1_000, direction: { x: 0, y: 0 }, player, pan: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, route: null, ranges: [], theme: "color", ground: null }), null);
+  assert.equal(projectMinimap({ size: 200, range: 1_000, direction: { x: 0, y: 0 }, player, pan: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, route: null, ranges: [], theme: "color", ground: null, shape: "circle", letters: false, marked: new Set(), escape: false, returnPlace: null }), null);
   assert.deepEqual(dotsOf({}), []);
 });
 
@@ -171,4 +171,46 @@ test("the view waits one second, then returns to a moving player faster and fast
   assert.deepEqual(returnPan(pan, 5_000, false), pan);
   assert.deepEqual(returnPan(pan, 1_100, true), { x: 270, y: -360 });
   assert.deepEqual(returnPan(pan, 9_000, true), { x: 0, y: 0 });
+});
+
+const near = (values: readonly number[]) => values.map((value) => Math.round(value));
+
+test("a square minimap also shows its corners, and the arrow keeps to its edge", () => {
+  const agents = [agent({ x: 5_900, y: -2_100 })];
+  assert.deepEqual(place({ agents }), []);
+  assert.deepEqual(place({ agents, shape: "square" }), [[190, 10]]);
+  const { x, y, angle } = scene({ shape: "square", objective: { x: 9_000, y: 1_000 } }).objective!;
+  assert.deepEqual([...near([x, y]), angle], [195, 5, Math.PI / 4]);
+  const { north } = scene({ shape: "square", direction: { x: 1, y: 1 } });
+  assert.deepEqual(near([north.x, north.y]), [0, 0]);
+});
+
+test("the letters turn with the map and stay inside the edge", () => {
+  assert.deepEqual(scene({ letters: true, direction: { x: 1, y: 0 } }).letters.map(({ text, x, y }) => [text, ...near([x, y])]),
+    [["N", 18, 100], ["E", 100, 18], ["S", 182, 100], ["W", 100, 182]]);
+  // On a larger minimap the letter also clears the larger north arrow.
+  assert.equal(scene({ letters: true, size: 400 }).letters[0]!.y, 28);
+  assert.deepEqual(scene({}).letters, []);
+});
+
+test("a living marked agent has the mark color and covers other agents", () => {
+  const at = { x: 5_000, y: -3_000 };
+  const agents = [agent({ ...at, id: 1 }), agent({ ...at, id: 2, player: true }), agent({ ...at, id: 3 }), agent({ ...at, id: 4, dead: true })];
+  assert.deepEqual(dotsOf({ agents, marked: new Set([1, 4]) }).map(({ color }) => color), ["#320000", "#f00000", "#fffc00", "#f00000"]);
+});
+
+test("an escape skill shows its range, and the way it moves the player from a living target in range", () => {
+  const target = (value: Partial<NearbyAgent>) => ({ escape: true, targetId: 1, agents: [agent({ x: 4_000, y: -3_000, ...value })], range: 2_000 });
+  const shown = scene(target({}));
+  assert.deepEqual(shown.rings.map(({ x, y, radius, color }) => [x, y, radius, color]), [[100, 100, 18, "#881188"]]);
+  assert.deepEqual(shown.lines.map(({ x1, y1, x2, y2 }) => near([x1, y1, x2, y2])), [[113, 100, 123, 100]]);
+  for (const value of [{ x: 3_700 }, { dead: true }, { kind: "item" }] as const) assert.deepEqual(scene(target(value)).lines, []);
+  assert.deepEqual(scene({}).rings, []);
+});
+
+test("a shadow step shows the return place, its earshot and the way back", () => {
+  const { rings, lines, dots } = scene({ returnPlace: { x: 5_000, y: -2_500 } });
+  assert.deepEqual(rings.map(({ x, y, radius, color }) => [x, y, radius, color]), [[100, 50, 101.2, "#800080"]]);
+  assert.deepEqual(lines.map(({ x1, y1, x2, y2 }) => [x1, y1, x2, y2]), [[100, 50, 100, 100]]);
+  assert.deepEqual([dots[0]!.x, dots[0]!.y, dots[0]!.color, dots.length], [100, 50, "#800080", 2]);
 });

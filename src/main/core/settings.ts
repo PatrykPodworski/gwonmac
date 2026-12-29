@@ -35,7 +35,7 @@ import {
 } from "../../shared/contracts.js";
 import { isDigest } from "../../shared/digest.js";
 import { isEliteMissionMapMarkers } from "../../shared/elite-map-settings.js";
-import { isMinimapPlacement, isMinimapRotation, MINIMAP_RANGE_MAX, MINIMAP_RANGE_MIN } from "../../shared/minimap-settings.js";
+import { isMinimapPlacement, isMinimapRotation, isMinimapShape, MINIMAP_RANGE_MAX, MINIMAP_RANGE_MIN } from "../../shared/minimap-settings.js";
 import { AppError } from "../../shared/errors.js";
 import { parseCalculatorRates } from '../../shared/hub-calculator.js';
 import { isHubShortcuts } from '../../shared/hub-preferences.js';
@@ -249,6 +249,10 @@ export function parseSettings(raw: unknown): AppSettings {
     if (!isMinimapRotation(src.minimapRotation)) throw new AppError("bad_settings", "settings.minimapRotation is invalid");
     out.minimapRotation = src.minimapRotation;
   }
+  if ("minimapShape" in src) {
+    if (!isMinimapShape(src.minimapShape)) throw new AppError("bad_settings", "settings.minimapShape is invalid");
+    out.minimapShape = src.minimapShape;
+  }
   if ("minimapRange" in src) {
     out.minimapRange = asBoundedInteger(src.minimapRange, "minimapRange", MINIMAP_RANGE_MIN, MINIMAP_RANGE_MAX);
   }
@@ -315,6 +319,8 @@ export function parseSettings(raw: unknown): AppSettings {
     "compassRangeSpiritExtendedEnabled",
     "eliteSkillsEnabled",
     "minimapEnabled",
+    "minimapLetters",
+    "minimapSkillRanges",
     "minimapQuestPath",
     "buildLibrary",
     "tradeChat",

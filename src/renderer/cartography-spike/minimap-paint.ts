@@ -65,8 +65,13 @@ export function paintMinimap(
   };
   context.setTransform(dpr, 0, 0, dpr, 0, 0);
   context.clearRect(0, 0, center * 2, center * 2);
+  const outline = () => {
+    if (scene.shape === "circle") { circle(center, center, radius - 1); return; }
+    context.beginPath();
+    context.rect(1, 1, radius * 2 - 2, radius * 2 - 2);
+  };
   context.save();
-  circle(center, center, radius - 1);
+  outline();
   context.clip();
   context.fillStyle = BACKDROP;
   context.fillRect(0, 0, center * 2, center * 2);
@@ -86,6 +91,14 @@ export function paintMinimap(
     context.globalAlpha = ring.opacity;
     context.strokeStyle = ring.color;
     circle(ring.x, ring.y, ring.radius);
+    context.stroke();
+  }
+  for (const { x1, y1, x2, y2, color, opacity } of scene.lines) {
+    context.globalAlpha = opacity;
+    context.strokeStyle = color;
+    context.beginPath();
+    context.moveTo(x1, y1);
+    context.lineTo(x2, y2);
     context.stroke();
   }
   context.globalAlpha = 1;
@@ -122,16 +135,16 @@ export function paintMinimap(
     return fill;
   };
   for (const dot of scene.dots) {
-    const outline = OUTLINES[dot.shape];
+    const shape = OUTLINES[dot.shape];
     if (dot.target) {
       at(dot.x, dot.y, dot.angle, Math.max(dot.radius * 1.5, dot.radius + 2), () => {
-        trace(context, outline);
+        trace(context, shape);
         context.fillStyle = TARGET;
         context.fill();
       });
     }
     at(dot.x, dot.y, dot.angle, dot.radius, () => {
-      trace(context, outline);
+      trace(context, shape);
       context.fillStyle = fillOf(dot.color);
       context.fill();
     });
@@ -144,6 +157,15 @@ export function paintMinimap(
     const size = radius * (1 + Math.sin(phase) * 0.3);
     paintMarker(QUEST, () => at(x, y, angle ?? phase / 5, size, () => trace(context, angle === null ? QUEST_STAR : QUEST_ARROW)));
   }
+  context.font = "bold 13px sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  for (const { text, x, y } of scene.letters) {
+    context.fillStyle = "#000000";
+    context.fillText(text, x + 1, y + 1);
+    context.fillStyle = "#ffffff";
+    context.fillText(text, x, y);
+  }
   if (scene.cross !== null) {
     context.beginPath();
     context.moveTo(center - scene.cross, center);
@@ -155,7 +177,7 @@ export function paintMinimap(
     context.stroke();
   }
   context.restore();
-  circle(center, center, radius - 1);
+  outline();
   context.strokeStyle = "#a08d5c";
   context.lineWidth = 2;
   context.stroke();

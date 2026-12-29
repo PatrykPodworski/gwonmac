@@ -11,6 +11,7 @@ import {
   compassRangeColor,
   type CompassRangeTheme,
 } from "../../shared/compass-ranges.js";
+import type { MinimapShape } from "../../shared/minimap-settings.js";
 import type { NearbyAgent } from "../companion-agent-snapshot.js";
 import type { CompassRangeSelection } from "./compass-range-layer.js";
 import type { MaskTransform } from "./map-projections.js";
@@ -36,12 +37,15 @@ export type MinimapObjective = Readonly<{
   /** Clockwise from up when the objective is outside the range, otherwise null. */
   angle: number | null;
 }>;
+export type MinimapLine = Readonly<{ x1: number; y1: number; x2: number; y2: number; color: string; opacity: number }>;
 export type MinimapScene = Readonly<{
+  shape: MinimapShape;
   center: number;
   radius: number;
   /** Maps ground image pixels to minimap pixels. */
   ground: MaskTransform | null;
   rings: readonly Readonly<{ x: number; y: number; radius: number; color: string; opacity: number }>[];
+  lines: readonly MinimapLine[];
   /** Areas of spirits, stronger toward the edge. */
   areas: readonly Readonly<{ x: number; y: number; radius: number; color: string }>[];
   dots: readonly MinimapDot[];
@@ -52,6 +56,8 @@ export type MinimapScene = Readonly<{
   cross: number | null;
   /** The point of the edge to the north. */
   north: Readonly<{ x: number; y: number; angle: number }>;
+  /** N, E, S and W near the edge. */
+  letters: readonly Readonly<{ text: string; x: number; y: number }>[];
 }>;
 
 /** Colors and sizes are the GWToolbox++ defaults. A size is a radius in world units. */
@@ -74,6 +80,13 @@ const BOSS_SIZE = 125;
 /** Far zooms keep a character visible at 2.5 pixels and an item at 1.5 pixels. */
 const MIN_PIXELS_PER_UNIT = 0.025;
 const MIN_RADIUS = 1.5;
+const MARKED = "#fffc00";
+const ESCAPE = "#881188";
+const ESCAPE_UNITS = 360;
+const CAST_UNITS = 1_248;
+const RETURN = "#800080";
+const RETURN_OPACITY = 200 / 255;
+const RETURN_LINE_OPACITY = 48 / 255;
 const COMPASS_UNITS = 5_000;
 const EARSHOT_UNITS = 1_012;
 const AREA_UNITS = 3_500;
@@ -116,6 +129,14 @@ export function projectMinimap(input: Readonly<{
   ranges: readonly CompassRangeSelection[];
   theme: CompassRangeTheme;
   ground: MinimapGroundPlace | null;
+  shape: MinimapShape;
+  letters: boolean;
+  /** Numbers of the agents the player marked. */
+  marked: ReadonlySet<number>;
+  /** The player has a skill that moves away from the target. */
+  escape: boolean;
+  /** Where a shadow step returns the player. */
+  returnPlace: Readonly<{ x: number; y: number }> | null;
 }>): MinimapScene | null {
   const length = Math.hypot(input.direction.x, input.direction.y);
   if (![input.size, input.range, length, input.player.x, input.player.y, input.pan.x, input.pan.y].every(Number.isFinite)
@@ -134,6 +155,11 @@ export function projectMinimap(input: Readonly<{
     return { right: cos * east - sin * north, down: -sin * east - cos * north };
   };
 
+  /** Pixels from the middle toward the edge: 1 radius is the edge in each direction. */
+  const reach = input.shape === "square"
+    ? (right: number, down: number) => Math.max(Math.abs(right), Math.abs(down))
+    : Math.hypot;
+
   const self = place(input.player);
   const selfX = center + self.right;
   const selfY = center + self.down;
@@ -141,13 +167,14 @@ export function projectMinimap(input: Readonly<{
 
   const visible = input.agents.flatMap((agent) => {
     const { right, down } = place(agent);
-    return Math.hypot(right, down) > radius ? [] : [{ agent, x: center + right, y: center + down }];
+    return reach(right, down) > radius ? [] : [{ agent, x: center + right, y: center + down }];
   });
   const dots = visible.map(({ agent, x, y }) => {
     const { layer, color, units } = lookOf(agent);
     const target = agent.id === input.targetId;
-    return { layer: target ? Math.max(layer, TARGET_LAYER) : layer, dot: Object.freeze({
-      x, y, color, target,
+    const marked = input.marked.has(agent.id) && !agent.dead;
+    return { layer: target || marked ? Math.max(layer, TARGET_LAYER) : layer, dot: Object.freeze({
+      x, y, color: marked ? MARKED : color, target,
       radius: Math.max(MIN_RADIUS, units * pixelsPerUnit),
       shape: agent.kind === "item" || agent.kind === "gadget" ? "square" as const
         : agent.quest && !agent.dead ? "star" as const : "tear" as const,
@@ -183,7 +210,7 @@ export function projectMinimap(input: Readonly<{
   let objective: MinimapObjective | null = null;
   if (input.objective !== null) {
     const { right, down } = place(input.objective);
-    const distance = Math.hypot(right, down);
+    const distance = reach(right, down);
     const edge = radius * 0.95;
     objective = Object.freeze(distance <= edge
       ? { x: center + right, y: center + down, angle: null }
@@ -202,11 +229,50 @@ export function projectMinimap(input: Readonly<{
   const fallen = visible.find(({ agent }) => agent.id === input.targetId && agent.kind === "ally" && agent.dead);
   if (fallen !== undefined) rings.push(ring(fallen.x, fallen.y, EARSHOT_UNITS, "#d6d6d6", 0.4));
 
+  const lines: MinimapLine[] = [];
+  const line = (from: ReturnType<typeof place>, to: ReturnType<typeof place>, color: string, opacity: number) =>
+    lines.push(Object.freeze({
+      x1: center + from.right, y1: center + from.down, x2: center + to.right, y2: center + to.down, color, opacity,
+    }));
+  if (input.escape) {
+    rings.push(ring(selfX, selfY, ESCAPE_UNITS, ESCAPE, 1));
+    const target = input.agents.find(({ id }) => id === input.targetId);
+    if (target !== undefined && target.kind !== "item" && target.kind !== "gadget" && !target.dead && !input.player.dead) {
+      const x = input.player.x - target.x;
+      const y = input.player.y - target.y;
+      const distance = Math.hypot(x, y);
+      const away = (units: number) => place({ x: input.player.x + x / distance * units, y: input.player.y + y / distance * units });
+      if (distance > 0 && distance < CAST_UNITS) line(away(260), away(460), ESCAPE, 1);
+    }
+  }
+  if (input.returnPlace !== null) {
+    const { right, down } = place(input.returnPlace);
+    rings.push(ring(center + right, center + down, EARSHOT_UNITS, RETURN, RETURN_OPACITY));
+    line(place(input.returnPlace), self, RETURN, RETURN_LINE_OPACITY);
+    dots.unshift(Object.freeze({
+      x: center + right, y: center + down, radius: LOOKS.ally[1] * pixelsPerUnit, color: RETURN,
+      shape: "square", angle: 0, target: false,
+    }));
+  }
+
+  /** The place where the direction to a world side meets the edge, moved inside by `inset`. */
+  const edgeOf = (east: number, north: number, inset: number) => {
+    const right = cos * east - sin * north;
+    const down = -sin * east - cos * north;
+    const length = (radius - inset) / reach(right, down);
+    return { x: center + right * length, y: center + down * length };
+  };
+  // The north arrow covers a tenth of the radius.
+  const letterInset = radius * 0.1 + 8;
+  const letters = input.letters ? ([["N", 0, 1], ["E", 1, 0], ["S", 0, -1], ["W", -1, 0]] as const)
+    .map(([text, east, north]) => Object.freeze({ text, ...edgeOf(east, north, letterInset) })) : [];
+
   return Object.freeze({
+    shape: input.shape, lines: Object.freeze(lines), letters: Object.freeze(letters),
     center, radius, ground, rings: Object.freeze(rings), areas: Object.freeze(areas), dots: Object.freeze(dots),
     route: Object.freeze(route), objective,
     cross: input.pan.x === 0 && input.pan.y === 0 ? null : CROSS_UNITS * scale,
-    north: Object.freeze({ x: center - sin * radius, y: center - cos * radius, angle: Math.atan2(-sin, cos) }),
+    north: Object.freeze({ ...edgeOf(0, 1, 0), angle: Math.atan2(-sin, cos) }),
   });
 }
 

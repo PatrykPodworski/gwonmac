@@ -18,7 +18,7 @@
 import { DEFAULT_ALCOHOL_TIMER_POSITION, type AlcoholTimerPosition } from "./alcohol-timer.js";
 import type { EliteWikiRequest } from "./elite-wiki.js";
 import type { EliteMissionMapMarkers } from "./elite-map-settings.js";
-import { DEFAULT_MINIMAP_PLACEMENT, DEFAULT_MINIMAP_RANGE, type MinimapPlacement, type MinimapRotation } from "./minimap-settings.js";
+import { DEFAULT_MINIMAP_PLACEMENT, DEFAULT_MINIMAP_RANGE, type MinimapPlacement, type MinimapRotation, type MinimapShape } from "./minimap-settings.js";
 import type { EliteTracking, EliteUpdate } from "./elite-skills.js";
 import type { SettingsTarget } from "./settings-catalogue.js";
 import type { HubSettingsApi } from "./hub-settings.js";
@@ -438,8 +438,11 @@ export interface AppSettings {
   eliteMissionMapMarkers: EliteMissionMapMarkers;
   /** Show a larger map of nearby characters and terrain in PvE. */
   minimapEnabled: boolean;
+  minimapLetters: boolean;
+  minimapSkillRanges: boolean;
   minimapQuestPath: boolean;
   minimapRotation: MinimapRotation;
+  minimapShape: MinimapShape;
   minimapRange: number;
   minimapPlacement: MinimapPlacement;
   /** Master opt-in for the optional executable Tools Beta capability. */
@@ -650,8 +653,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   eliteSkillsEnabled: true,
   eliteMissionMapMarkers: "saved",
   minimapEnabled: false,
+  minimapLetters: true,
+  minimapSkillRanges: true,
   minimapQuestPath: true,
   minimapRotation: "camera",
+  minimapShape: "circle",
   minimapRange: DEFAULT_MINIMAP_RANGE,
   minimapPlacement: DEFAULT_MINIMAP_PLACEMENT,
   gwonmacTools: false,
@@ -1097,6 +1103,7 @@ export type RendererCommand =
   | { type: "character.toggle" }
   | { type: "game.call-target" }
   | { type: "game.resign" }
+  | { type: "minimap.mark-target" }
   | { type: "filesystem.sync" }
   | { type: "input.trace"; enabled: boolean }
   | { type: "diagnostics.toggle" }
