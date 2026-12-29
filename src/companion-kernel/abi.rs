@@ -107,6 +107,12 @@ pub(crate) const FLAG_AGENTS_OBJECTIVE: u32 = 1 << 3;
 pub(crate) const AGENT_RECORDS: usize = 256;
 pub(crate) const AGENT_DEAD: u32 = 1 << 8;
 pub(crate) const AGENT_PLAYER: u32 = 1 << 9;
+pub(crate) const AGENT_BOSS: u32 = 1 << 10;
+pub(crate) const AGENT_QUEST: u32 = 1 << 11;
+pub(crate) const AGENT_HURT: u32 = 1 << 12;
+pub(crate) const AGENT_ITEM: u32 = 7;
+pub(crate) const AGENT_GADGET: u32 = 8;
+pub(crate) const AGENT_SPIRIT_SHIFT: u32 = 16;
 
 pub(crate) const SKILL_SLOT_BYTES: u32 = size_of::<SkillSlotSnapshot>() as u32;
 pub(crate) const SKILL_SLOT_MAGIC: u32 = 0x534b_5747;
@@ -395,6 +401,9 @@ pub(crate) struct Layout {
     pub(crate) agent_allegiance: u32,
     pub(crate) world_active_quest: u32,
     pub(crate) world_quest_log: u32,
+    pub(crate) agent_facing: u32,
+    pub(crate) agent_health: u32,
+    pub(crate) agent_traits: u32,
 }
 
 impl Layout {
@@ -539,6 +548,9 @@ impl Layout {
         agent_allegiance: 0,
         world_active_quest: 0,
         world_quest_log: 0,
+        agent_facing: 0,
+        agent_health: 0,
+        agent_traits: 0,
     };
 }
 
@@ -623,8 +635,9 @@ pub(crate) struct ProgressSnapshot {
     pub(crate) areas: [[u32; PROGRESS_AREA_WORDS]; PROGRESS_AREA_ROWS],
 }
 
-/// One living agent. `state` holds the certified side (1-6) in its low byte,
-/// then `AGENT_DEAD` and `AGENT_PLAYER`.
+/// One agent. `state` holds the certified side (1-6), `AGENT_ITEM` or
+/// `AGENT_GADGET` in its low byte, then the `AGENT_*` bits, then the number of
+/// an area spirit. `facing` is the cosine and sine of its direction.
 #[derive(Clone, Copy)]
 #[repr(C)]
 pub(crate) struct AgentRecord {
@@ -632,6 +645,7 @@ pub(crate) struct AgentRecord {
     pub(crate) state: u32,
     pub(crate) x: f32,
     pub(crate) y: f32,
+    pub(crate) facing: [f32; 2],
 }
 
 #[repr(C)]
@@ -646,6 +660,8 @@ pub(crate) struct AgentSnapshot {
     pub(crate) player_y: f32,
     pub(crate) objective_x: f32,
     pub(crate) objective_y: f32,
+    pub(crate) player_state: u32,
+    pub(crate) player_facing: [f32; 2],
     pub(crate) agents: [AgentRecord; AGENT_RECORDS],
 }
 
@@ -827,8 +843,8 @@ pub(crate) struct PartySnapshot {
     pub(crate) character_skills: [u32; SKILL_UNLOCK_WORDS],
 }
 
-const _: [(); 608] = [(); size_of::<Layout>()];
-const _: [(); 4136] = [(); size_of::<AgentSnapshot>()];
+const _: [(); 620] = [(); size_of::<Layout>()];
+const _: [(); 6196] = [(); size_of::<AgentSnapshot>()];
 const _: [(); 18616] = [(); size_of::<ProgressSnapshot>()];
 const _: [(); 72] = [(); size_of::<CharacterRecord>()];
 const _: [(); 4632] = [(); size_of::<CharacterListSnapshot>()];

@@ -2364,18 +2364,18 @@ const REVIEWED_BUILDS: readonly KnownEnhancementBuild[] =
     Object.freeze({
       sha256: "9e50eae9204aad6a8c5137cb18af23efe09296a94d92a994fa974716be9804d5",
       outputSha256: Object.freeze({
-        "features-7fffff": "929b5fecfd0c9a5e2c2764948b1f2cc836bf2bc1d682c10f2d9469309bac95ea",
-        "features-01": "83aaea15e3801c90fe7e5dfdb502f24d15b16e496c37a5df4c411b819aeaf138",
-        "features-e01": "3edf06d4a2e9248efdde18f57ab7f778683761b3e28ae521b164e8c754973274",
-        "features-601": "74989e7ad3bb402a2f762b6a8ecb34adcad6f535a95e443dcd924c66ba96c732",
-        "features-200": "2558eee0457a74c41e96b231df1b72be52f73b9defa09d6d475ea212a1773ea2",
-        "features-202": "731a5e66d80d3480cedc1e0861e66e5f6e6a65d5f052964367553d55d73cb124",
-        "features-284": "9dc74b659f2c43243b526175dc5fe9b717d9430141158c6b9c356f512fdd4094",
-        "features-285": "53b7f4e83f29577b01d671ba6e823de1ff5ccde6a0b0b4e613e0be92dee0e649",
-        "features-270": "18b8404c222a2dd26e8469bad992f0beea46aee202e8c9cd0ca5fb2f54992e7a",
-        "features-2fc": "9dee65bd78952066060dcadee610808085a8cef0ad46f9b2fe1de3eefe861efd",
-        "features-c200": "5c1fb559d1664be34d73cc06caf9b404cce81722951dc6d3e1dd43595278b46e",
-        "features-c204": "9b384cbf5ebbb744f4b94c35a7830469f80283658c57194c51bf70dcabec1a4d",
+        "features-7fffff": "72db9172968ee3252ebbca530d6c1b5bd4fb35ad29a4d8b0d9f3a7334fee3c5f",
+        "features-01": "b9c862e004366146e0bae5509b3927e3c780a3667c65ec4cca2053b5b965142a",
+        "features-e01": "fbbfefbc0d65165a5ec5cbc79bf65558efa23c684012d29f84623b468618fbc5",
+        "features-601": "54bd28bdddfd2fd9f12a2086c713cbe61b19f9b918a4109fead6290f6b146e43",
+        "features-200": "05b9ac208afc7c5b251fd1bbf3a524b469d296e55df9972ad367937c4a388190",
+        "features-202": "598fe92785c35b666dc33beacc48098eae8b23855c26b1741529bf7e29cdfb26",
+        "features-284": "7eced25d786c9448e982de8028842948ce48e81489552c78934a6556b8db1165",
+        "features-285": "908c76a00b6a7897c5def5c2de760c62c3ed9b863c93420cd3ceb8be2d58c17b",
+        "features-270": "8d4f7f112c1f524e9affb0a5ef277beb264ebbaff8c052689f8ec777a5043d0b",
+        "features-2fc": "b5e19ed5e91e299915345194a61c4b3f38342fd17836dd3018d31a1a72e79e47",
+        "features-c200": "4f52f636b0313b65e35776dc3240467bec168e9ae144a0a4767186c680141e56",
+        "features-c204": "7726a95e690f8b5ddcde345f02ca721edbd0e310d1ee9198f7f73c0f124b72c3",
       }),
       programId: 1,
       buildId: 0xb19f16fd,
@@ -2692,7 +2692,7 @@ const REVIEWED_BUILDS: readonly KnownEnhancementBuild[] =
           }),
         }),
       }),
-      // These four functions use the fields beside them with known meaning; see
+      // These functions use the fields beside them with known meaning; see
       // enhancement-agent-proof.ts.
       agentObservation: Object.freeze({
         layout: Object.freeze({
@@ -2701,6 +2701,9 @@ const REVIEWED_BUILDS: readonly KnownEnhancementBuild[] =
           agentAllegiance: 0x1b5,
           worldActiveQuest: 0x528,
           worldQuestLog: 0x52c,
+          agentFacing: 0x50,
+          agentHealth: 0x134,
+          agentTraits: 0x15c,
         }),
         accessors: Object.freeze({
           side: Object.freeze({
@@ -2726,6 +2729,30 @@ const REVIEWED_BUILDS: readonly KnownEnhancementBuild[] =
             params: Object.freeze(["i32"] as const),
             results: Object.freeze([] as const),
             bodySha256: "46bfd514a19de1bbe537fe64e25b1a533868345b6bdac0871a7e9c05893f41c8",
+          }),
+          runDirection: Object.freeze({
+            functionIndex: 8158,
+            params: Object.freeze(["i32"] as const),
+            results: Object.freeze(["i32"] as const),
+            bodySha256: "469b4be7f9ec7ef2ee7d2b88897bfa7b2fcc65795eb73c3be66c74a430428ee4",
+          }),
+          displayedHealth: Object.freeze({
+            functionIndex: 8566,
+            params: Object.freeze(["i32", "i32"] as const),
+            results: Object.freeze([] as const),
+            bodySha256: "a9bd61b8d78b6d905d40aaaf4af79ce219448922ed31109d58825b378e8d3316",
+          }),
+          bossGlow: Object.freeze({
+            functionIndex: 8341,
+            params: Object.freeze(["i32", "i32"] as const),
+            results: Object.freeze([] as const),
+            bodySha256: "d79ba2dacece69464021f2433390b87be796607de6887cc64303b8f02b3562dd",
+          }),
+          questMarker: Object.freeze({
+            functionIndex: 8260,
+            params: Object.freeze(["i32", "i32"] as const),
+            results: Object.freeze([] as const),
+            bodySha256: "fe870a1b40dbb96b03173b7b8cd3fae6d0790976c673cf324763967f3b06a3ea",
           }),
         }),
       }),

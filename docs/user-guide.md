@@ -180,10 +180,11 @@ ranges are on. Hover a visible ring to see its short name. Settings → Maps
 provides the same saved controls. The ranges work without opening the Mission Map.
 
 **Minimap** shows a larger map of nearby characters and walkable terrain in PvE
-areas. Turn it on in **Settings → Maps**. Enemies are red, neutral creatures are
-yellow, other players are blue, allies are green, spirits are purple, and the dead
-are grey outlines. Choose whether it turns with your camera or keeps north up.
-Scroll over it to zoom. A yellow ring marks your target, and a green star or edge
+areas. Turn it on in **Settings → Maps**. You are orange, enemies are red, allies
+and players are green, neutral creatures are blue, and dead enemies are black. The
+point of a mark shows where the character looks. Bosses are larger, and quest
+givers are stars. Choose whether it turns with your camera or keeps north up.
+Scroll over it to zoom, or hold Shift and drag to look around. A yellow border marks your target, and a green star or edge
 arrow marks your active quest. It hides while the World Map is open.
 Select **Adjust position and size** to drag it or pull its corner.
 Select its lock when you are done. It does not hide the game's Compass; you can

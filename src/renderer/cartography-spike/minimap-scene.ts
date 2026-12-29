@@ -1,6 +1,10 @@
 /**
  * Projects nearby agents, range rings, and walkable ground into one minimap.
  * It is pure geometry: the overlay owns drawing, placement, and settings.
+ *
+ * Colors, sizes, shapes and markers follow GWToolbox++ `AgentRenderer.cpp`,
+ * `SymbolsRenderer.cpp` and `RangeRenderer.cpp` under its MIT License. See
+ * THIRD-PARTY-NOTICES.md.
  */
 import {
   COMPASS_RANGE_INDICATORS,
@@ -20,8 +24,9 @@ export type MinimapDot = Readonly<{
   y: number;
   radius: number;
   color: string;
-  /** A dead agent is an outline, so its state does not depend on color. */
-  hollow: boolean;
+  shape: "tear" | "star" | "square";
+  /** Clockwise from right on the screen: where the agent looks. */
+  angle: number;
   /** The player's current target. */
   target: boolean;
 }>;
@@ -36,27 +41,61 @@ export type MinimapScene = Readonly<{
   radius: number;
   /** Maps ground image pixels to minimap pixels. */
   ground: MaskTransform | null;
-  rings: readonly Readonly<{ radius: number; color: string; opacity: number }>[];
+  rings: readonly Readonly<{ x: number; y: number; radius: number; color: string; opacity: number }>[];
+  /** Areas of spirits, stronger toward the edge. */
+  areas: readonly Readonly<{ x: number; y: number; radius: number; color: string }>[];
   dots: readonly MinimapDot[];
   objective: MinimapObjective | null;
+  /** Half the length of the cross in the middle while the view is away from the player. */
+  cross: number | null;
+  /** The point of the edge to the north. */
+  north: Readonly<{ x: number; y: number; angle: number }>;
 }>;
 
-const COLORS = Object.freeze({
-  enemy: "#ff4f45",
-  neutral: "#ffd35a",
-  player: "#6db7ff",
-  ally: "#5fdc6d",
-  spirit: "#c79bff",
-  minion: "#2f9c57",
-  npc: "#a9d8a0",
-  dead: "#9aa09b",
+/** Colors and sizes are the GWToolbox++ defaults. A size is a radius in world units. */
+const LOOKS = Object.freeze({
+  dead: ["#320000", 100],
+  gadget: ["#0000c8", 50],
+  item: ["#0000f0", 25],
+  minion: ["#008060", 50],
+  spirit: ["#608000", 100],
+  npc: ["#99ff99", 100],
+  ally: ["#00b300", 100],
+  neutral: ["#0000dc", 100],
+  enemy: ["#f00000", 100],
+} as const);
+const HURT_ENEMY = "#a00000";
+const DEAD_FRIEND = "#00640064";
+const SELF = "#ff8000";
+const DEAD_SELF = "#ff800064";
+const BOSS_SIZE = 125;
+/** Far zooms keep a character visible at 2.5 pixels and an item at 1.5 pixels. */
+const MIN_PIXELS_PER_UNIT = 0.025;
+const MIN_RADIUS = 1.5;
+const COMPASS_UNITS = 5_000;
+const EARSHOT_UNITS = 1_012;
+const AREA_UNITS = 3_500;
+const CROSS_UNITS = 150;
+const RETURN_DELAY_MS = 1_000;
+const AREA_COLORS = Object.freeze({
+  "edge-of-extinction": "#00ff00", "quickening-zephyr": "#0000ff", winnowing: "#00ffff",
 });
-/** Later entries draw above earlier ones, so an enemy is never hidden by an ally. */
-const LAYERS = ["dead", "npc", "minion", "ally", "spirit", "player", "neutral", "enemy"] as const;
+/** Later layers draw above earlier ones: enemies cover allies, and players cover both. */
+const LAYERS = Object.keys(LOOKS) as (keyof typeof LOOKS)[];
+const TARGET_LAYER = LAYERS.length;
+const PLAYER_LAYER = TARGET_LAYER + 1;
 
-function layerOf(agent: NearbyAgent): (typeof LAYERS)[number] {
-  if (agent.dead) return "dead";
-  return agent.player && agent.side === "ally" ? "player" : agent.side;
+function lookOf(agent: NearbyAgent): Readonly<{ layer: number; color: string; units: number }> {
+  if (agent.dead) {
+    const friend = agent.kind !== "enemy" && agent.kind !== "neutral";
+    return { layer: 0, color: friend ? DEAD_FRIEND : LOOKS.dead[0], units: LOOKS.dead[1] };
+  }
+  const [color, units] = LOOKS[agent.kind];
+  return {
+    layer: agent.player ? PLAYER_LAYER : LAYERS.indexOf(agent.kind),
+    color: agent.kind === "enemy" && agent.hurt ? HURT_ENEMY : color,
+    units: agent.boss ? BOSS_SIZE : units,
+  };
 }
 
 export function projectMinimap(input: Readonly<{
@@ -65,7 +104,9 @@ export function projectMinimap(input: Readonly<{
   range: number;
   /** Screen-up as a world direction. */
   direction: MinimapDirection;
-  player: Readonly<{ x: number; y: number }>;
+  player: Readonly<{ x: number; y: number; facing: MinimapDirection; dead: boolean }>;
+  /** World units from the player to the middle of the view. */
+  pan: Readonly<{ x: number; y: number }>;
   agents: readonly NearbyAgent[];
   targetId: number | null;
   objective: Readonly<{ x: number; y: number }> | null;
@@ -74,35 +115,52 @@ export function projectMinimap(input: Readonly<{
   ground: MinimapGroundPlace | null;
 }>): MinimapScene | null {
   const length = Math.hypot(input.direction.x, input.direction.y);
-  if (![input.size, input.range, length, input.player.x, input.player.y].every(Number.isFinite)
+  if (![input.size, input.range, length, input.player.x, input.player.y, input.pan.x, input.pan.y].every(Number.isFinite)
     || input.size <= 0 || input.range <= 0 || length === 0) return null;
   const center = input.size / 2;
   const radius = center;
   const scale = radius / input.range;
   const sin = input.direction.x / length;
   const cos = input.direction.y / length;
-  const dotRadius = Math.min(6, Math.max(2.5, input.size / 90));
+  const pixelsPerUnit = Math.max(scale, MIN_PIXELS_PER_UNIT);
 
   /** Pixels from the center; `down` grows toward the bottom of the screen. */
   const place = (point: Readonly<{ x: number; y: number }>) => {
-    const east = (point.x - input.player.x) * scale;
-    const north = (point.y - input.player.y) * scale;
+    const east = (point.x - input.player.x - input.pan.x) * scale;
+    const north = (point.y - input.player.y - input.pan.y) * scale;
     return { right: cos * east - sin * north, down: -sin * east - cos * north };
   };
 
-  const dots = input.agents.flatMap((agent) => {
+  const self = place(input.player);
+  const selfX = center + self.right;
+  const selfY = center + self.down;
+  const angleOf = ({ x, y }: MinimapDirection) => Math.atan2(-sin * x - cos * y, cos * x - sin * y);
+
+  const visible = input.agents.flatMap((agent) => {
     const { right, down } = place(agent);
-    if (Math.hypot(right, down) > radius) return [];
-    const layer = layerOf(agent);
-    return [{ layer: LAYERS.indexOf(layer), dot: Object.freeze({
-      x: center + right,
-      y: center + down,
-      radius: layer === "enemy" ? dotRadius * 1.25 : dotRadius,
-      color: COLORS[layer],
-      hollow: agent.dead,
-      target: agent.id === input.targetId,
-    }) }];
+    return Math.hypot(right, down) > radius ? [] : [{ agent, x: center + right, y: center + down }];
+  });
+  const dots = visible.map(({ agent, x, y }) => {
+    const { layer, color, units } = lookOf(agent);
+    const target = agent.id === input.targetId;
+    return { layer: target ? Math.max(layer, TARGET_LAYER) : layer, dot: Object.freeze({
+      x, y, color, target,
+      radius: Math.max(MIN_RADIUS, units * pixelsPerUnit),
+      shape: agent.kind === "item" || agent.kind === "gadget" ? "square" as const
+        : agent.quest && !agent.dead ? "star" as const : "tear" as const,
+      angle: angleOf(agent.facing),
+    }) };
   }).sort((left, right) => left.layer - right.layer).map(({ dot }) => dot);
+  dots.push(Object.freeze({
+    x: selfX, y: selfY, radius: LOOKS.ally[1] * pixelsPerUnit, color: input.player.dead ? DEAD_SELF : SELF,
+    shape: "tear", angle: angleOf(input.player.facing), target: false,
+  }));
+
+  const areas = input.agents.flatMap((agent) => {
+    if (agent.spirit === null || agent.dead) return [];
+    const { right, down } = place(agent);
+    return [Object.freeze({ x: center + right, y: center + down, radius: AREA_UNITS * scale, color: AREA_COLORS[agent.spirit] })];
+  });
 
   let ground: MaskTransform | null = null;
   if (input.ground !== null) {
@@ -118,16 +176,52 @@ export function projectMinimap(input: Readonly<{
   if (input.objective !== null) {
     const { right, down } = place(input.objective);
     const distance = Math.hypot(right, down);
-    const edge = radius * 0.92;
+    const edge = radius * 0.95;
     objective = Object.freeze(distance <= edge
       ? { x: center + right, y: center + down, angle: null }
       : { x: center + right / distance * edge, y: center + down / distance * edge, angle: Math.atan2(right, -down) });
   }
 
+  const ring = (x: number, y: number, units: number, color: string, opacity: number) =>
+    Object.freeze({ x, y, radius: units * scale, color, opacity });
   const rings = input.ranges.flatMap(({ id, opacity }) => {
     const range = COMPASS_RANGE_INDICATORS.find((candidate) => candidate.id === id);
     if (range === undefined || range.units > input.range) return [];
-    return [Object.freeze({ radius: range.units * scale, color: compassRangeColor(range, input.theme), opacity: opacity / 100 })];
+    return [ring(selfX, selfY, range.units, compassRangeColor(range, input.theme), opacity / 100)];
   });
-  return Object.freeze({ center, radius, ground, rings: Object.freeze(rings), dots: Object.freeze(dots), objective });
+  if (input.range > COMPASS_UNITS) rings.push(ring(selfX, selfY, COMPASS_UNITS, "#666611", 1));
+  // Enemies in this ring notice a character who resurrects the dead ally.
+  const fallen = visible.find(({ agent }) => agent.id === input.targetId && agent.kind === "ally" && agent.dead);
+  if (fallen !== undefined) rings.push(ring(fallen.x, fallen.y, EARSHOT_UNITS, "#d6d6d6", 0.4));
+
+  return Object.freeze({
+    center, radius, ground, rings: Object.freeze(rings), areas: Object.freeze(areas), dots: Object.freeze(dots), objective,
+    cross: input.pan.x === 0 && input.pan.y === 0 ? null : CROSS_UNITS * scale,
+    north: Object.freeze({ x: center - sin * radius, y: center - cos * radius, angle: Math.atan2(-sin, cos) }),
+  });
+}
+
+type Pan = Readonly<{ x: number; y: number }>;
+
+/** Moves the view so the grabbed place stays under the pointer. */
+export function panAfterDrag(pan: Pan, drag: Readonly<{
+  direction: MinimapDirection; unitsPerPixel: number; right: number; down: number;
+}>): Pan {
+  const length = Math.hypot(drag.direction.x, drag.direction.y);
+  const sin = drag.direction.x / length;
+  const cos = drag.direction.y / length;
+  return Object.freeze({
+    x: pan.x - (cos * drag.right - sin * drag.down) * drag.unitsPerPixel,
+    y: pan.y + (sin * drag.right + cos * drag.down) * drag.unitsPerPixel,
+  });
+}
+
+/** One frame of the way back to a player who moves again, as GWToolbox++ does it. */
+export function returnPan(pan: Pan, sinceDragMs: number, playerMoves: boolean): Pan {
+  const distance = Math.hypot(pan.x, pan.y);
+  if (distance === 0 || !playerMoves || sinceDragMs <= RETURN_DELAY_MS) return pan;
+  const step = Math.min((sinceDragMs - RETURN_DELAY_MS) * 0.5, 500);
+  if (step >= distance) return Object.freeze({ x: 0, y: 0 });
+  const left = 1 - step / distance;
+  return Object.freeze({ x: pan.x * left, y: pan.y * left });
 }

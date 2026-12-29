@@ -5,7 +5,7 @@ import { closeOffline, launchOffline } from "./fixtures.mjs";
 
 type OverlayModule = typeof import("../../src/renderer/cartography-spike/minimap-overlay.js");
 type Content = Parameters<ReturnType<OverlayModule["createMinimapOverlay"]>["update"]>[0];
-declare global { interface Window { minimapShown: boolean; gameWheels: number } }
+declare global { interface Window { minimapShown: boolean; gameWheels: number; gamePresses: number } }
 
 async function showMinimap(page: Page) {
   await expect(page.locator("#loading-label")).toHaveText("Game data could not be prepared.");
@@ -20,10 +20,11 @@ async function showMinimap(page: Page) {
       settings = await window.gwNative.settings.set({ minimapPlacement: placement, minimapRange: range });
     });
     const content: Content = {
-      direction: { x: 0, y: 1 }, player: { x: 0, y: 0 }, ranges: [], targetId: 2, objective: { x: -40_000, y: 0 }, theme: "color",
+      direction: { x: 0, y: 1 }, player: { x: 0, y: 0, facing: { x: 0, y: 1 }, dead: false }, ranges: [], targetId: 2, objective: { x: -40_000, y: 0 }, theme: "color",
       // Ground north of the player, with a slanted west side.
       corners: Float32Array.of(-4_000, 5_000, 5_000, -1_000, 5_000, 0),
-      agents: [{ id: 2, x: 2_500, y: 0, side: "enemy", dead: false, player: false }],
+      agents: [{ id: 2, x: 2_500, y: 0, facing: { x: 1, y: 0 }, kind: "enemy", dead: false, player: false,
+        boss: false, quest: false, hurt: false, spirit: null }],
     };
     window.minimapShown = true;
     const frame = () => {
@@ -61,13 +62,16 @@ test("the minimap moves, resizes, zooms, locks and stays in place", async () => 
     });
     expect(await hit()).toBe(false);
     // 2,500 units east with a 5,000 range is half the radius to the right.
-    expect(await color(page, 0.75, 0.5)).toEqual([255, 79, 69]);
+    const [red, green] = await color(page, 0.75, 0.5);
+    expect([red! > 220, green! < 40]).toEqual([true, true]);
+    // Its yellow target border follows the point of the tear to the east.
+    expect(await color(page, 0.773, 0.5)).toEqual([255, 255, 0]);
     // 2,000 units north, the slanted side is 2,200 units west: 0.28 of the width.
     expect(await color(page, 0.27, 0.3)).not.toEqual([153, 153, 153]);
     expect(await color(page, 0.29, 0.3)).toEqual([153, 153, 153]);
     expect(await color(page, 0.6, 0.6)).not.toEqual([153, 153, 153]);
     // The far objective to the west is an arrow at the left edge.
-    expect(await color(page, 0.04, 0.5)).toEqual([46, 230, 74]);
+    expect(await color(page, 0.02, 0.5)).toEqual([34, 239, 34]);
 
     await page.evaluate(() => (window as unknown as { minimapUnlock(): Promise<void> }).minimapUnlock());
     const lock = root.getByRole("button", { name: "Lock minimap" });
@@ -125,6 +129,26 @@ test("the minimap moves, resizes, zooms, locks and stays in place", async () => 
     await page.mouse.wheel(0, 100);
     await expect.poll(() => page.evaluate(() => window.gameWheels)).toBe(1);
     expect(await range()).toBe(6_700);
+
+    // Shift-drag shows ground outside the range; the game does not get that press.
+    await page.evaluate(() => {
+      window.gamePresses = 0;
+      document.getElementById("canvas")!.addEventListener("mousedown", () => { window.gamePresses += 1; });
+    });
+    const enemyAt = async (x: number) => { const [red, green] = await color(page, x, 0.5); return red! > 200 && green! < 60; };
+    const enemy = 0.5 + 2_500 / 6_700 / 2;
+    await expect.poll(() => enemyAt(enemy)).toBe(true);
+    await page.mouse.move(resized.x + 185, resized.y + 100);
+    await page.keyboard.down("Shift");
+    await page.mouse.down();
+    await page.mouse.move(resized.x + 185 - 74, resized.y + 100);
+    await page.mouse.up();
+    await page.keyboard.up("Shift");
+    await expect.poll(() => enemyAt(enemy - 74 / 370)).toBe(true);
+    expect(await page.evaluate(() => window.gamePresses)).toBe(0);
+    await page.mouse.down();
+    await page.mouse.up();
+    expect(await page.evaluate(() => window.gamePresses)).toBe(1);
 
     await page.evaluate(() => { window.minimapShown = false; });
     await expect(root).toBeHidden();

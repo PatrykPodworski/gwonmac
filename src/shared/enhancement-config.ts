@@ -138,6 +138,10 @@ export interface EnhancementLayout {
   agentAllegiance: number;
   worldActiveQuest: number;
   worldQuestLog: number;
+  /** Cosine, then sine, of the direction the agent faces. */
+  agentFacing: number;
+  agentHealth: number;
+  agentTraits: number;
 }
 
 export type EnhancementPlayRegionLayout = Pick<EnhancementLayout,
@@ -188,6 +192,7 @@ export type EnhancementProgressLayout = Pick<EnhancementLayout,
 export type EnhancementAgentLayout = Pick<EnhancementLayout,
   | "agentStatus" | "agentLoginNumber" | "agentAllegiance"
   | "worldActiveQuest" | "worldQuestLog"
+  | "agentFacing" | "agentHealth" | "agentTraits"
 >;
 export type EnhancementSkillSlotGeometryLayout = Pick<EnhancementLayout,
   | "frameArray" | "frameCount" | "frameBytes" | "frameChildOffsetId"
@@ -408,7 +413,8 @@ export const ENHANCEMENT_CONFIG_FIELDS = Object.freeze([
     "titleProps", "titlePoints", "areaInfoThumbnail", "areaInfoX", "areaInfoY",
     "areaInfoName", "areaInfoIcon",
   ),
-  ...agents("agentStatus", "agentLoginNumber", "agentAllegiance", "worldActiveQuest", "worldQuestLog"),
+  ...agents("agentStatus", "agentLoginNumber", "agentAllegiance", "worldActiveQuest", "worldQuestLog",
+    "agentFacing", "agentHealth", "agentTraits"),
 ] as const satisfies readonly ConfigField[]);
 
 export const ENHANCEMENT_LAYOUT_FIELDS = Object.freeze(

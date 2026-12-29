@@ -6,10 +6,10 @@ import { readCompanionAgents } from "../../src/renderer/companion-agent-snapshot
 import { clearMinimapAgents, readMinimapAgents, updateMinimapAgents } from "../../src/renderer/minimap-agent-state.ts";
 
 const POINTER = 64;
-type Fields = Partial<{ sequence: number; magic: number; flags: number; mapId: number; count: number; state: number; x: number; objectiveX: number }>;
+type Fields = Partial<{ sequence: number; magic: number; flags: number; mapId: number; count: number; state: number; x: number; objectiveX: number; facingX: number }>;
 
 function publication(fields: Fields = {}): ArrayBuffer {
-  const { sequence = 4, magic = 0x4147_5747, flags = 1, mapId = 81, count = 1, state = 3, x = 12.5, objectiveX = 30 } = fields;
+  const { sequence = 4, magic = 0x4147_5747, flags = 1, mapId = 81, count = 1, state = 3, x = 12.5, objectiveX = 30, facingX = -0.5 } = fields;
   const buffer = new ArrayBuffer(POINTER + COMPANION_ABI.agents.bytes);
   const view = new DataView(buffer, POINTER);
   view.setUint32(0, magic, true);
@@ -23,18 +23,31 @@ function publication(fields: Fields = {}): ArrayBuffer {
   view.setFloat32(28, -200, true);
   view.setFloat32(32, objectiveX, true);
   view.setFloat32(36, 40, true);
-  view.setUint32(40, 7, true);
-  view.setUint32(44, state, true);
-  view.setFloat32(48, x, true);
-  view.setFloat32(52, -3, true);
+  view.setUint32(40, 1 << 8, true);
+  view.setFloat32(44, 0, true);
+  view.setFloat32(48, -1, true);
+  view.setUint32(52, 7, true);
+  view.setUint32(56, state, true);
+  view.setFloat32(60, x, true);
+  view.setFloat32(64, -3, true);
+  view.setFloat32(68, facingX, true);
+  view.setFloat32(72, 0.5, true);
   return buffer;
 }
 
 test("a complete publication decodes the player and each agent", () => {
-  assert.deepEqual(readCompanionAgents(publication({ flags: 5, state: 1 | 1 << 8 | 1 << 9 }), POINTER), {
-    status: "ready", sequence: 4, mapId: 81, player: { x: 100, y: -200 }, objective: null, truncated: true,
-    agents: [{ id: 7, x: 12.5, y: -3, side: "ally", dead: true, player: true }],
+  assert.deepEqual(readCompanionAgents(publication({ flags: 5, state: 1 | 1 << 8 | 1 << 9 | 1 << 10 | 2 << 16 }), POINTER), {
+    status: "ready", sequence: 4, mapId: 81, player: { x: 100, y: -200, facing: { x: 0, y: -1 }, dead: true }, objective: null, truncated: true,
+    agents: [{
+      id: 7, x: 12.5, y: -3, facing: { x: -0.5, y: 0.5 }, kind: "ally",
+      dead: true, player: true, boss: true, quest: false, hurt: false, spirit: "quickening-zephyr",
+    }],
   });
+  const kindOf = (state: number) => {
+    const decoded = readCompanionAgents(publication({ state }), POINTER);
+    return decoded.status === "ready" && decoded.agents[0]?.kind;
+  };
+  assert.deepEqual([kindOf(3), kindOf(7), kindOf(8)], ["enemy", "item", "gadget"]);
 });
 
 test("the objective is read only when the kernel marks it", () => {
@@ -50,7 +63,10 @@ test("a torn, foreign or invalid publication shows no agent", () => {
     ["unknown flag", { flags: 17 }, "snapshot"],
     ["too many agents", { count: 257 }, "snapshot"],
     ["ready without a map", { mapId: 0 }, "snapshot"],
-    ["unknown side", { state: 7 }, "snapshot"],
+    ["unknown kind", { state: 9 }, "snapshot"],
+    ["unknown spirit", { state: 4 | 4 << 16 }, "snapshot"],
+    ["unknown state bit", { state: 3 | 1 << 13 }, "snapshot"],
+    ["facing is not a number", { facingX: Number.NaN }, "snapshot"],
     ["position is not a number", { x: Number.NaN }, "snapshot"],
     ["map loading", { flags: 2 }, "loading"],
     ["PvP or no player", { flags: 0 }, "unavailable"],

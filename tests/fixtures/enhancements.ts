@@ -706,6 +706,9 @@ export async function createKernel(
     agentAllegiance: 0x1b5,
     worldActiveQuest: 0x528,
     worldQuestLog: 0x52c,
+    agentFacing: 0x50,
+    agentHealth: 0x134,
+    agentTraits: 0x15c,
   } as const)) {
     setConfigField(
       config,

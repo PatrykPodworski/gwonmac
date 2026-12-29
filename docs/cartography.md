@@ -230,27 +230,42 @@ spacing, idle visibility, and outward-facing placement.
 ## Minimap
 
 The minimap is a separate, optional PvE window on top of the game. It is off by
-default. It shows living and dead agents around the player, walkable terrain, and
-the selected Compass ranges. **Rotation** follows the camera or keeps north up.
+default. It shows characters, items, and gadgets around the player, walkable
+ground, and the selected Compass ranges. It follows the look of the GWToolbox++
+minimap. **Rotation** follows the camera or keeps north up.
 **Range** is the distance from the player to the edge, from 1,500 to 25,000 units.
 
-The current target has a yellow ring. The active quest has a star, or an arrow at
+The current target has a yellow border. The active quest has a star, or an arrow at
 the edge when it is outside the range. The minimap hides while the World Map is
 open.
 
-Scroll over the circle to zoom. The game does not receive that scroll. A locked
-minimap passes every click to the game. **Adjust position and size** unlocks it:
+Scroll over the circle to zoom. The game does not receive that scroll. Hold
+Shift and drag to look at other ground. The view returns when the player moves. A
+locked minimap passes every other click to the game. **Adjust position and size** unlocks it:
 drag to move, pull the corner to resize, then select the lock. The box keeps its distance from the nearest corner of the game window.
 
-The companion kernel publishes at most 256 living-type agents with a position, a
-side, a dead bit, and a player flag. It never publishes a name, a health value, or
-a pointer. It publishes only in PvE with a known player. A map load, a PvP map, a
-torn publication, or 500 ms without an update hides the minimap. Side, login
-number, dead bit, active quest, and quest log are proved from four official
-functions; a changed function withdraws only `agentObservation`.
+The companion kernel publishes at most 256 agents, characters first. Each has a
+position, a facing, a kind, and state bits: dead, player, boss, quest giver, and
+90% health or less. Three area spirits have a number. It never publishes a name, a
+health value, or a pointer. It publishes only in PvE with a known player. A map load, a PvP map, a
+torn publication, or 500 ms without an update hides the minimap. The fields
+are proved from eight official functions; a changed function withdraws only
+`agentObservation`.
 
-Dead agents are outlines. Enemies draw above all other dots. The side of a dead
-agent is not shown, because live play has not confirmed that it stays correct.
+| Mark | Meaning |
+| --- | --- |
+| Orange, with a point | You, and the direction you look |
+| Red, dark red | Enemy, enemy at 90% health or less |
+| Large | Boss |
+| Green, light green, star | Ally or player, other character, quest giver |
+| Olive, small teal, blue | Spirit or pet, minion, neutral creature |
+| Black, faint green | Dead enemy, dead friend |
+| Small blue squares | Items and gadgets |
+| Large colored circle | Edge of Extinction, Quickening Zephyr, or Winnowing |
+| Orange arrow at the edge | North |
+
+A ring of 5,000 units shows the Compass edge when the range is larger. A dead ally
+as the target has a ring that shows which enemies can notice a resurrection.
 
 The minimap does not hide the native Compass. Hide the Compass in the game's
 interface settings. The camera direction still updates while it is hidden. The
@@ -261,7 +276,8 @@ The ground is one image for each map, drawn from the pathing trapezoids that the
 reachability kernel copies. Slanted walls therefore have no steps.
 
 `cartography-spike/minimap-scene.ts` owns the geometry,
-`cartography-spike/minimap-ground.ts` owns the ground image, and
+`cartography-spike/minimap-ground.ts` owns the ground image,
+`cartography-spike/minimap-paint.ts` paints the scene, and
 `cartography-spike/minimap-overlay.ts` owns the window.
 
 ## Safety and lifecycle

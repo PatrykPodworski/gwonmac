@@ -1,13 +1,10 @@
 /**
- * Proves the fields the minimap reader copies: side, login number and dead bit
- * of a living agent, and the active quest.
+ * Proves the fields the minimap reader copies: side, login number, state bits,
+ * facing and health of a living agent, and the active quest.
  *
- * Four official functions use these fields with known meaning. One returns
- * the side. One selects a name color from the side and the login number. One
- * applies a new status and asserts on the name of its dead bit. One selects the
- * active quest. The field
- * offsets stay inside each reviewed fingerprint, so only calls and static
- * addresses can move. A changed function withdraws the minimap agents only.
+ * Eight official functions use these fields with known meaning. Each role below
+ * names its own. The field offsets stay inside each reviewed fingerprint, so
+ * only calls and static addresses can move. A changed function withdraws the minimap agents only.
  */
 import { EvidenceError } from "./wasm-evidence-error.js";
 import type { ModuleShape } from "./enhancement-evidence-types.js";
@@ -61,12 +58,40 @@ const SET_ACTIVE_QUEST_ROLE = semanticRole(307,
     spans("function-index", [300], "active-quest.assert"),
   ), ["i32"], []);
 
+/** Selects a run animation from the angle between the velocity and the facing. */
+const RUN_DIRECTION_ROLE = semanticRole(511,
+  "537a1f84c949355b140f6a971169346b84f13bac578c6ea5a32895b4d507c6d1",
+  inOrder(
+    spans("immutable-data", [254, 287, 308, 367, 373], "run-direction.animations"),
+    spans("function-index", [458, 474, 493], "run-direction.call"),
+  ), ["i32"], ["i32"]);
+
+/** Copies health for display: zero for a dead agent, else clamped from 0 to 1. */
+const DISPLAYED_HEALTH_ROLE = semanticRole(218,
+  "778f4cd79c19d0a4da9e59e8f71dcaeca4669e90599668a626a27f8cd32506b7",
+  inOrder(
+    spans("immutable-data", [12, 18], "displayed-health.text"),
+    spans("function-index", [27, 38, 212], "displayed-health.call"),
+  ), ["i32", "i32"], []);
+
+/** Sets the boss bits, then gives the model a colored glow. */
+const BOSS_GLOW_ROLE = semanticRole(149,
+  "dc8fe5fbc0d15c48d3a2016ffb3138b19989a0eb9bb35ccb15386bb61a6b345e",
+  inOrder(spans("function-index", [41, 120, 132], "boss-glow.call")), ["i32", "i32"], []);
+
+/** Puts the quest icon above an agent, then sets its quest bit. */
+const QUEST_MARKER_ROLE = semanticRole(254,
+  "9809de2f0bb6349ce55809189bb5818d1ced715e84f7f95b51f95f7e3902d307",
+  inOrder(spans("function-index", [27, 37, 77, 183, 214, 237], "quest-marker.call")), ["i32", "i32"], []);
+
 const ROLES = Object.freeze({ side: SIDE_ROLE, nameColor: NAME_COLOR_ROLE, deadStatus: DEAD_STATUS_ROLE,
-  setActiveQuest: SET_ACTIVE_QUEST_ROLE });
-/** The offsets inside the fingerprints. The kernel owns bit `0x10` and the quest record. */
+  setActiveQuest: SET_ACTIVE_QUEST_ROLE, runDirection: RUN_DIRECTION_ROLE,
+  displayedHealth: DISPLAYED_HEALTH_ROLE, bossGlow: BOSS_GLOW_ROLE, questMarker: QUEST_MARKER_ROLE });
+/** The offsets inside the fingerprints. The kernel owns the state bits and the quest record. */
 const LAYOUT: Proof["layout"] = Object.freeze({
   agentStatus: 0x13c, agentLoginNumber: 0x184, agentAllegiance: 0x1b5,
   worldActiveQuest: 0x528, worldQuestLog: 0x52c,
+  agentFacing: 0x50, agentHealth: 0x134, agentTraits: 0x15c,
 });
 
 function agree(offsets: readonly number[], expected: number): number {
@@ -89,11 +114,17 @@ export function deriveAgentObservation(module: ModuleShape): Proof | null {
   const color = functionBody(module, located.nameColor.functionIndex);
   const dead = functionBody(module, located.deadStatus.functionIndex);
   const quest = functionBody(module, located.setActiveQuest.functionIndex);
+  const run = functionBody(module, located.runDirection.functionIndex);
+  const health = functionBody(module, located.displayedHealth.functionIndex);
+  const boss = functionBody(module, located.bossGlow.functionIndex);
+  const marker = functionBody(module, located.questMarker.functionIndex);
   const assertion = soleValue(valuesForRole(dead, DEAD_STATUS_ROLE), "dead-status.assertion");
   if (staticCStringHash(module, assertion) !== DEAD_ASSERTION_SHA256) return null;
   return Object.freeze({
     layout: Object.freeze({
-      agentStatus: agree([35, 71, 88].map((at) => unsignedOperand(dead, at)), LAYOUT.agentStatus),
+      agentStatus: agree([
+        ...[35, 71, 88].map((at) => unsignedOperand(dead, at)), unsignedOperand(health, 65),
+      ], LAYOUT.agentStatus),
       agentLoginNumber: agree([90, 136].map((at) => unsignedOperand(color, at)), LAYOUT.agentLoginNumber),
       agentAllegiance: agree([
         unsignedOperand(side, 23), unsignedOperand(color, 58), unsignedOperand(color, 361),
@@ -103,6 +134,11 @@ export function deriveAgentObservation(module: ModuleShape): Proof | null {
       worldQuestLog: agree([
         unsignedOperand(quest, 40), unsignedOperand(quest, 48) - 8,
       ], LAYOUT.worldQuestLog),
+      agentFacing: agree([unsignedOperand(run, 78), unsignedOperand(run, 103) - 4], LAYOUT.agentFacing),
+      agentHealth: agree([unsignedOperand(health, 122)], LAYOUT.agentHealth),
+      agentTraits: agree([
+        unsignedOperand(boss, 26), unsignedOperand(boss, 34), unsignedOperand(marker, 225), unsignedOperand(marker, 232),
+      ], LAYOUT.agentTraits),
     }),
     accessors: located,
   });
@@ -119,11 +155,7 @@ export function isAgentObservationProof(value: unknown): value is Proof {
   const { layout, accessors } = value as Proof;
   if (!layout || !accessors || !hasExactKeys(layout, Object.keys(LAYOUT))
     || !hasExactKeys(accessors, Object.keys(ROLES))
-    || layout.agentStatus !== LAYOUT.agentStatus
-    || layout.agentLoginNumber !== LAYOUT.agentLoginNumber
-    || layout.agentAllegiance !== LAYOUT.agentAllegiance
-    || layout.worldActiveQuest !== LAYOUT.worldActiveQuest
-    || layout.worldQuestLog !== LAYOUT.worldQuestLog) return false;
+    || (Object.keys(LAYOUT) as (keyof typeof LAYOUT)[]).some((field) => layout[field] !== LAYOUT[field])) return false;
   return (Object.keys(ROLES) as (keyof Accessors)[]).every((name) => {
     const accessor = accessors[name];
     return accessor !== null && typeof accessor === "object"

@@ -1,19 +1,23 @@
 /** Checks minimap geometry against hand-computed screen positions. */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { projectMinimap } from "../../src/renderer/cartography-spike/minimap-scene.js";
+import { panAfterDrag, projectMinimap, returnPan } from "../../src/renderer/cartography-spike/minimap-scene.js";
 import type { NearbyAgent } from "../../src/renderer/companion-agent-snapshot.js";
 
 const agent = (value: Partial<NearbyAgent>): NearbyAgent =>
-  ({ id: 1, x: 0, y: 0, side: "enemy", dead: false, player: false, ...value });
+  ({ id: 1, x: 0, y: 0, facing: { x: 1, y: 0 }, kind: "enemy", dead: false, player: false,
+    boss: false, quest: false, hurt: false, spirit: null, ...value });
+const player = { x: 5_000, y: -3_000, facing: { x: 0, y: 1 }, dead: false };
 type Input = Parameters<typeof projectMinimap>[0];
 /** 200 px wide with a 1,000 unit radius: 10 world units per pixel. */
 const scene = (value: Partial<Input>) => projectMinimap({
-  size: 200, range: 1_000, direction: { x: 0, y: 1 }, player: { x: 5_000, y: -3_000 },
-  agents: [], targetId: null, objective: null, ranges: [], theme: "color", ground: null, ...value,
+  size: 200, range: 1_000, direction: { x: 0, y: 1 }, player,
+  pan: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, ranges: [], theme: "color", ground: null, ...value,
 })!;
+/** The last dot is always the player. */
+const dotsOf = (value: Partial<Input>) => scene(value).dots.slice(0, -1);
 const place = (value: Partial<Input>) =>
-  scene(value).dots.map(({ x, y }) => [Math.round(x), Math.round(y)]);
+  dotsOf(value).map(({ x, y }) => [Math.round(x), Math.round(y)]);
 
 test("north up puts an agent to the north above the player", () => {
   assert.deepEqual(place({ agents: [agent({ x: 5_000, y: -2_500 })] }), [[100, 50]]);
@@ -32,14 +36,58 @@ test("an agent outside the range is not drawn", () => {
   assert.equal(place({ agents, range: 2_000 }).length, 3);
 });
 
-test("enemies draw last and the dead draw first as outlines", () => {
+test("each kind has its GWToolbox++ color and layer, and players cover enemies", () => {
   const at = { x: 5_000, y: -3_000 };
-  const { dots } = scene({ agents: [
-    agent({ ...at }), agent({ ...at, dead: true }), agent({ ...at, side: "ally", player: true }), agent({ ...at, side: "npc" }),
+  const dots = dotsOf({ agents: [
+    agent({ ...at, kind: "ally", player: true }), agent(at), agent({ ...at, hurt: true }), agent({ ...at, kind: "ally" }),
+    agent({ ...at, kind: "npc" }), agent({ ...at, kind: "item" }), agent({ ...at, kind: "gadget" }),
+    agent({ ...at, dead: true, hurt: true }), agent({ ...at, kind: "ally", player: true, dead: true }),
   ] });
-  assert.deepEqual(dots.map(({ color, hollow }) => [color, hollow]), [
-    ["#9aa09b", true], ["#a9d8a0", false], ["#6db7ff", false], ["#ff4f45", false],
+  assert.deepEqual(dots.map(({ color, shape }) => [color, shape]), [
+    ["#320000", "tear"], ["#00640064", "tear"], ["#0000c8", "square"], ["#0000f0", "square"], ["#99ff99", "tear"],
+    ["#00b300", "tear"], ["#f00000", "tear"], ["#a00000", "tear"], ["#00b300", "tear"],
   ]);
+});
+
+test("a boss is larger, a quest giver is a star, and both shrink with the zoom to a limit", () => {
+  const agents = [agent({ x: 5_100, y: -3_000 }), agent({ x: 5_200, y: -3_000, boss: true }),
+    agent({ x: 5_300, y: -3_000, kind: "npc", quest: true }), agent({ x: 5_400, y: -3_000, kind: "item" })];
+  const looks = (range: number) => dotsOf({ agents, range }).sort((left, right) => left.x - right.x)
+    .map(({ radius, shape }) => [radius, shape]);
+  assert.deepEqual(looks(1_000), [[10, "tear"], [12.5, "tear"], [10, "star"], [2.5, "square"]]);
+  assert.deepEqual(looks(25_000), [[2.5, "tear"], [3.125, "tear"], [2.5, "star"], [1.5, "square"]]);
+});
+
+test("an agent and the player look the right way after the map turns", () => {
+  const looks = (direction: Input["direction"]) => scene({ direction, agents: [agent({ x: 5_100, y: -3_000 })] })
+    .dots.map(({ angle, color }) => [Math.round(angle * 180 / Math.PI) + 0, color]);
+  // The agent looks east and the player looks north. Zero is right and -90 is up.
+  assert.deepEqual(looks({ x: 0, y: 1 }), [[0, "#f00000"], [-90, "#ff8000"]]);
+  const turned = looks({ x: 1, y: 0 });
+  assert.deepEqual([turned[0]![0], Math.abs(turned[1]![0] as number)], [-90, 180]);
+});
+
+test("the north marker sits on the edge to the north", () => {
+  const north = (direction: Input["direction"]) => {
+    const { x, y, angle } = scene({ direction }).north;
+    return [x, y, angle * 180 / Math.PI].map((value) => Math.round(value) + 0);
+  };
+  assert.deepEqual(north({ x: 0, y: 1 }), [100, 0, 0]);
+  assert.deepEqual(north({ x: 1, y: 0 }), [0, 100, -90]);
+});
+
+test("a living area spirit shows its area even from outside the range", () => {
+  const spirit = agent({ x: 7_000, y: -3_000, spirit: "winnowing" });
+  assert.deepEqual(scene({ agents: [spirit, agent({ ...spirit, dead: true }), agent({})] }).areas,
+    [{ x: 300, y: 100, radius: 350, color: "#00ffff" }]);
+});
+
+test("the Compass edge shows at far zoom and a dead ally target shows who may notice", () => {
+  const fallen = agent({ id: 8, x: 5_500, y: -3_000, kind: "ally", dead: true });
+  assert.deepEqual(scene({ range: 10_000 }).rings, [{ x: 100, y: 100, radius: 50, color: "#666611", opacity: 1 }]);
+  assert.deepEqual(scene({ agents: [fallen], targetId: 8 }).rings,
+    [{ x: 150, y: 100, radius: 101.2, color: "#d6d6d6", opacity: 0.4 }]);
+  assert.deepEqual(scene({ agents: [{ ...fallen, dead: false }], targetId: 8 }).rings, []);
 });
 
 test("the ground and agents share one position in both rotations", () => {
@@ -51,41 +99,69 @@ test("the ground and agents share one position in both rotations", () => {
     const result = scene({ direction, ground, agents: [agent({ x: 5_480, y: -3_480 })] });
     const t = result.ground!;
     assert.deepEqual([Math.round(t.a * 70 + t.c * 60 + t.e), Math.round(t.b * 70 + t.d * 60 + t.f)], expected);
-    assert.deepEqual(result.dots.map(({ x, y }) => [Math.round(x), Math.round(y)]), [expected]);
+    const { x, y } = result.dots[0]!;
+    assert.deepEqual([Math.round(x), Math.round(y)], expected);
   }
 });
 
 test("only the current target is marked", () => {
   const agents = [agent({ id: 4, x: 5_100, y: -3_000 }), agent({ id: 9, x: 5_200, y: -3_000 })];
-  assert.deepEqual(scene({ agents, targetId: 9 }).dots.map(({ x, target }) => [x, target]), [[110, false], [120, true]]);
-  assert.deepEqual(scene({ agents }).dots.map(({ target }) => target), [false, false]);
+  assert.deepEqual(dotsOf({ agents, targetId: 9 }).map(({ x, target }) => [x, target]), [[110, false], [120, true]]);
+  assert.deepEqual(dotsOf({ agents }).map(({ target }) => target), [false, false]);
 });
 
 test("a near objective has its place and a far one points from the edge", () => {
   assert.deepEqual(scene({ objective: { x: 5_500, y: -3_000 } }).objective, { x: 150, y: 100, angle: null });
   const far = scene({ objective: { x: 5_000, y: -30_000 } }).objective!;
-  assert.deepEqual([Math.round(far.x), Math.round(far.y), Math.round(Math.abs(far.angle!) * 100)], [100, 192, 314]);
+  assert.deepEqual([Math.round(far.x), Math.round(far.y), Math.round(Math.abs(far.angle!) * 100)], [100, 195, 314]);
   assert.equal(scene({}).objective, null);
 });
 
 test("the edge arrow matches a live Compass reading", () => {
   // 2026-12-29: the native arrow stood at (0.76, -0.65) from the Compass center.
   const { x, y } = projectMinimap({
-    size: 200, range: 5_000, direction: { x: -0.75199, y: -0.65561 }, player: { x: 9_248, y: 12_379 },
-    objective: { x: -23_172, y: 17_315 }, targetId: null, agents: [], ranges: [], theme: "color", ground: null,
+    size: 200, range: 5_000, direction: { x: -0.75199, y: -0.65561 }, player: { ...player, x: 9_248, y: 12_379 },
+    pan: { x: 0, y: 0 }, objective: { x: -23_172, y: 17_315 }, targetId: null, agents: [], ranges: [], theme: "color", ground: null,
   })!.objective!;
-  assert.deepEqual([Math.round((x - 100) / 0.92), Math.round((y - 100) / 0.92)], [76, -65]);
+  assert.deepEqual([Math.round((x - 100) / 0.95), Math.round((y - 100) / 0.95)], [76, -65]);
 });
 
 test("range rings scale with the minimap and leave when they no longer fit", () => {
   const ranges = [{ id: "earshot", opacity: 50 }, { id: "spirit", opacity: 100 }] as const;
   assert.deepEqual(scene({ ranges, range: 2_530 }).rings, [
-    { radius: 40, color: "#E69F00", opacity: 0.5 }, { radius: 2_512 * 100 / 2_530, color: "#009E73", opacity: 1 },
+    { x: 100, y: 100, radius: 40, color: "#E69F00", opacity: 0.5 },
+    { x: 100, y: 100, radius: 2_512 * 100 / 2_530, color: "#009E73", opacity: 1 },
   ]);
   assert.deepEqual(scene({ ranges, range: 2_000 }).rings.map(({ color }) => color), ["#E69F00"]);
 });
 
 test("invalid geometry draws nothing", () => {
-  assert.equal(projectMinimap({ size: 200, range: 1_000, direction: { x: 0, y: 0 }, player: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, ranges: [], theme: "color", ground: null }), null);
-  assert.equal(scene({}).dots.length, 0);
+  assert.equal(projectMinimap({ size: 200, range: 1_000, direction: { x: 0, y: 0 }, player, pan: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, ranges: [], theme: "color", ground: null }), null);
+  assert.deepEqual(dotsOf({}), []);
+});
+
+test("a panned minimap moves the player, their rings and the agents together", () => {
+  const panned = scene({ pan: { x: 500, y: 0 }, range: 1_000, ranges: [{ id: "earshot", opacity: 100 }],
+    agents: [agent({ x: 5_500, y: -3_000 })] });
+  assert.deepEqual(panned.dots.map(({ x, y }) => [x, y]), [[100, 100], [50, 100]]);
+  assert.deepEqual(scene({ pan: { x: 500, y: 0 }, range: 2_000, ranges: [{ id: "earshot", opacity: 100 }] })
+    .rings.map(({ x, y }) => [x, y]), [[75, 100]]);
+  assert.deepEqual([panned.cross, scene({}).cross], [15, null]);
+});
+
+test("a drag keeps the grabbed place under the pointer in both rotations", () => {
+  const drag = (direction: Input["direction"]) => {
+    const { x, y } = panAfterDrag({ x: 10, y: 20 }, { direction, unitsPerPixel: 10, right: 30, down: 5 });
+    return [Math.round(x), Math.round(y)];
+  };
+  assert.deepEqual(drag({ x: 0, y: 1 }), [-290, 70]);
+  assert.deepEqual(drag({ x: 1, y: 0 }), [60, 320]);
+});
+
+test("the view waits one second, then returns to a moving player faster and faster", () => {
+  const pan = { x: 300, y: -400 };
+  assert.deepEqual(returnPan(pan, 1_000, true), pan);
+  assert.deepEqual(returnPan(pan, 5_000, false), pan);
+  assert.deepEqual(returnPan(pan, 1_100, true), { x: 270, y: -360 });
+  assert.deepEqual(returnPan(pan, 9_000, true), { x: 0, y: 0 });
 });

@@ -99,6 +99,20 @@ The session used a scratch reader. `pnpm recon:agents` did not start capturing.
 It waits for `window.gwCompanionState`, but the `cartography-probe` scenario
 uses the `none` program, which does not publish that state.
 
+## Facing, health, boss, and quest giver
+
+GWCA supplied the hypotheses. These functions in the current client support them:
+
+| Offset | Meaning | Evidence |
+| --- | --- | --- |
+| `0x50`, `0x54` | Cosine and sine of the facing | `8158` multiplies them with the velocity and selects one of eight run animations. |
+| `0x134` | Health from 0 to 1 | `8566` copies it for display, clamped, and writes 0 for a dead agent. |
+| `0x15c`, bit `0x400` | Boss | `8341` sets `0xc00`, then gives the model a colored glow. |
+| `0x15c`, bit `0x2` | Quest giver | `8260` puts an icon above the agent, then sets the bit. `8261` clears both. |
+
+Not confirmed live: each of these fields, the item type `0x400`, the gadget type
+`0x200`, and the creature numbers 2926, 2927, and 2937 of the area spirits.
+
 ## Active quest
 
 Function `9157` stores the active quest identifier, finds its record in the quest

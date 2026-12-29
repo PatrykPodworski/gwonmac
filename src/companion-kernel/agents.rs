@@ -1,6 +1,6 @@
-//! Bounded publication of the living agents around the current player, for the
-//! minimap, and of the active quest marker. It publishes positions and the
-//! certified side, dead bit and player flag, never a name, a pointer or a health value.
+//! Bounded publication of the agents around the current player, for the
+//! minimap, and of the active quest marker. It publishes positions, facing and
+//! certified state bits, never a name, a pointer or a health value.
 //!
 //! Agents are published only in PvE with a known player, so a loading screen
 //! or a PvP map withdraws every one of them. A table header that contradicts
@@ -16,7 +16,16 @@ static mut POINTER: u32 = 0;
 static mut SEQUENCE: u32 = 0;
 
 const LIVING_AGENT_TYPE: u32 = 0xdb;
+const ITEM_AGENT_TYPE: u32 = 0x400;
+const GADGET_AGENT_TYPE: u32 = 0x200;
 const STATUS_DEAD: u32 = 0x10;
+const TRAIT_QUEST: u32 = 0x2;
+const TRAIT_BOSS: u32 = 0x400;
+/// GWToolbox++ darkens an enemy at or below this share of its health.
+const HURT_HEALTH: f32 = 0.9;
+/// Creature numbers of the spirits whose area GWToolbox++ draws by default:
+/// Edge of Extinction, Quickening Zephyr and Winnowing.
+const AREA_SPIRITS: [u32; 3] = [2_927, 2_937, 2_926];
 
 /// One quest-log record. The proved "set active quest" function searches the
 /// log with this stride and tests both marker coordinates for infinity.
@@ -36,7 +45,13 @@ struct Table {
 }
 
 unsafe fn table(layout: Layout) -> Option<Table> {
-    if layout.agent_status == 0 || layout.agent_login_number == 0 || layout.agent_allegiance == 0 {
+    if layout.agent_status == 0
+        || layout.agent_login_number == 0
+        || layout.agent_allegiance == 0
+        || layout.agent_facing == 0
+        || layout.agent_health == 0
+        || layout.agent_traits == 0
+    {
         return None;
     }
     let buffer = unsafe { read_u32(layout.agent_array) }?;
@@ -53,6 +68,10 @@ unsafe fn table(layout: Layout) -> Option<Table> {
         layout.agent_status,
         layout.agent_login_number,
         layout.agent_allegiance & !3,
+        checked_add(layout.agent_facing, 4)?,
+        layout.agent_health,
+        layout.agent_traits,
+        layout.agent_player_number & !3,
     ]
     .into_iter()
     .max()?;
@@ -62,19 +81,41 @@ unsafe fn table(layout: Layout) -> Option<Table> {
 unsafe fn read_agent(layout: Layout, table: &Table, id: u32) -> Option<AgentRecord> {
     let address = indexed(table.buffer, id, 4).and_then(|at| unsafe { pointer(at, table.record_bytes) })?;
     let word = |field: u32| offset(address, field).and_then(|at| unsafe { read_u32(at) });
-    if word(layout.agent_id)? != id || word(layout.agent_type)? != LIVING_AGENT_TYPE {
+    let float = |field: u32| offset(address, field).and_then(|at| unsafe { read_f32(at) });
+    if word(layout.agent_id)? != id {
         return None;
     }
-    let x = unsafe { read_f32(offset(address, layout.agent_x)?)? };
-    let y = unsafe { read_f32(offset(address, layout.agent_y)?)? };
-    // The side is one byte. Its aligned word stays inside the proved record.
-    let allegiance = word(layout.agent_allegiance & !3)? >> ((layout.agent_allegiance & 3) * 8) & 0xff;
-    if !finite_position(x) || !finite_position(y) || !(1..=6).contains(&allegiance) {
+    let x = float(layout.agent_x)?;
+    let y = float(layout.agent_y)?;
+    let facing = [float(layout.agent_facing)?, float(checked_add(layout.agent_facing, 4)?)?];
+    if !finite_position(x) || !finite_position(y) || !facing.iter().all(|part| (-1.01..=1.01).contains(part)) {
         return None;
     }
-    let dead = if word(layout.agent_status)? & STATUS_DEAD != 0 { AGENT_DEAD } else { 0 };
-    let player = if word(layout.agent_login_number)? != 0 { AGENT_PLAYER } else { 0 };
-    Some(AgentRecord { id, state: allegiance | dead | player, x, y })
+    let state = match word(layout.agent_type)? {
+        // Only a living record has the fields below.
+        LIVING_AGENT_TYPE => {
+            // The side is one byte. Its aligned word stays inside the proved record.
+            let side = word(layout.agent_allegiance & !3)? >> ((layout.agent_allegiance & 3) * 8) & 0xff;
+            if !(1..=6).contains(&side) {
+                return None;
+            }
+            let traits = word(layout.agent_traits)?;
+            let player = word(layout.agent_login_number)? != 0;
+            let bit = |set: bool, value: u32| if set { value } else { 0 };
+            let creature = word(layout.agent_player_number & !3)? >> ((layout.agent_player_number & 3) * 8) & 0xffff;
+            let spirit = AREA_SPIRITS.iter().position(|known| !player && *known == creature);
+            side | bit(word(layout.agent_status)? & STATUS_DEAD != 0, AGENT_DEAD)
+                | bit(player, AGENT_PLAYER)
+                | bit(traits & TRAIT_BOSS != 0, AGENT_BOSS)
+                | bit(traits & TRAIT_QUEST != 0, AGENT_QUEST)
+                | bit(float(layout.agent_health)? <= HURT_HEALTH, AGENT_HURT)
+                | spirit.map_or(0, |index| (index as u32 + 1) << AGENT_SPIRIT_SHIFT)
+        },
+        ITEM_AGENT_TYPE => AGENT_ITEM,
+        GADGET_AGENT_TYPE => AGENT_GADGET,
+        _ => return None,
+    };
+    Some(AgentRecord { id, state, x, y, facing })
 }
 
 /// The marker of the active quest. An infinite coordinate means the quest has
@@ -121,23 +162,33 @@ unsafe fn publish(flags: u32, map_id: u32, source: Option<Source>) {
     let mut count = 0;
     let mut position = (0.0, 0.0);
     let mut marker = (0.0, 0.0);
+    let mut player_state = 0;
+    let mut facing = [0.0, 0.0];
     if let Some(Source { layout, table, player, objective }) = source {
         if let Some(objective) = objective {
             flags |= FLAG_AGENTS_OBJECTIVE;
             marker = objective;
         }
         position = (player.x, player.y);
-        for id in 1..table.size {
-            if id == player.id {
-                continue;
+        player_state = player.state;
+        facing = player.facing;
+        // Characters come first, so a pile of items cannot push out an enemy.
+        for living in [true, false] {
+            for id in 1..table.size {
+                if id == player.id {
+                    continue;
+                }
+                let Some(agent) = (unsafe { read_agent(layout, &table, id) }) else { continue };
+                if (agent.state & 0xff < AGENT_ITEM) != living {
+                    continue;
+                }
+                if count >= AGENT_RECORDS {
+                    flags |= FLAG_AGENTS_TRUNCATED;
+                    break;
+                }
+                unsafe { write_volatile(addr_of_mut!((*target).agents[count]), agent) };
+                count += 1;
             }
-            let Some(agent) = (unsafe { read_agent(layout, &table, id) }) else { continue };
-            if count == AGENT_RECORDS {
-                flags |= FLAG_AGENTS_TRUNCATED;
-                break;
-            }
-            unsafe { write_volatile(addr_of_mut!((*target).agents[count]), agent) };
-            count += 1;
         }
     }
     unsafe {
@@ -150,6 +201,8 @@ unsafe fn publish(flags: u32, map_id: u32, source: Option<Source>) {
         write_volatile(addr_of_mut!((*target).player_y), position.1);
         write_volatile(addr_of_mut!((*target).objective_x), marker.0);
         write_volatile(addr_of_mut!((*target).objective_y), marker.1);
+        write_volatile(addr_of_mut!((*target).player_state), player_state);
+        write_volatile(addr_of_mut!((*target).player_facing), facing);
         write_volatile(addr_of_mut!((*target).sequence), next);
         SEQUENCE = next;
     }

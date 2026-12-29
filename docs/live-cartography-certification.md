@@ -42,12 +42,15 @@ Enable **Minimap** in Settings → Maps. Compare it with the native Compass.
 | Stand in an outpost | Dots match the Compass. Terrain matches the ground around you. |
 | Turn the camera | The map turns with the Compass. **North up** keeps it still. |
 | Walk along a wall | Your dot stays on walkable terrain at the wall. |
-| Meet and kill enemies | Red dots become grey outlines. |
+| Meet and kill enemies | Red marks darken when hurt and turn black when dead. |
+| Turn your character | The point of your mark follows. |
+| Meet a boss, a quest giver, a chest, a dropped item | A larger mark, a star, and small blue squares. |
+| Shift-drag, then walk | The view moves, then returns after one second. The game gets no click. |
 | Change map, enter PvP | The minimap disappears at once and shows no old dots. |
 | Hide the native Compass | The minimap still turns with the camera. |
 | Click through a locked minimap | The game receives the click. |
 | Scroll over a locked minimap | The minimap zooms. The game camera does not. |
-| Select a target | A yellow ring marks the same agent. |
+| Select a target | A yellow border marks the same agent. |
 | Follow an active quest | The arrow agrees with the Compass. It becomes a star near the objective. |
 | Open the World Map | The minimap hides, and returns when the World Map closes. |
 

@@ -13,6 +13,7 @@ const AGENT_TABLE = 0x28_0000;
 type Agent = Readonly<{
   id: number; x: number; y: number; allegiance: number;
   status?: number; login?: number; type?: number; self?: boolean;
+  model?: number; facing?: readonly [number, number]; health?: number; traits?: number;
 }>;
 
 function installAgents(view: DataView, agents: readonly Agent[], slots: number, buffer = AGENT_TABLE) {
@@ -27,7 +28,11 @@ function installAgents(view: DataView, agents: readonly Agent[], slots: number, 
     view.setFloat32(at + 0x74, agent.x, true);
     view.setFloat32(at + 0x78, agent.y, true);
     view.setUint32(at + 0x9c, agent.type ?? 0xdb, true);
-    view.setUint16(at + 0xf4, agent.self ? 42 : 0, true);
+    view.setFloat32(at + 0x50, agent.facing?.[0] ?? 1, true);
+    view.setFloat32(at + 0x54, agent.facing?.[1] ?? 0, true);
+    view.setFloat32(at + 0x134, agent.health ?? 1, true);
+    view.setUint32(at + 0x15c, agent.traits ?? 0, true);
+    view.setUint16(at + 0xf4, agent.self ? 42 : agent.model ?? 0, true);
     view.setUint16(at + 0xf6, agent.self ? 0x3000 : 0x2000, true);
     view.setUint32(at + 0x13c, agent.status ?? 0, true);
     view.setUint32(at + 0x184, agent.login ?? 0, true);
@@ -58,21 +63,59 @@ test("nearby agents carry their side, life, player flag and position", async () 
   const ready = state();
   assert.equal(ready.status, "ready");
   if (ready.status !== "ready") return;
-  assert.deepEqual({ mapId: ready.mapId, player: ready.player, truncated: ready.truncated },
-    { mapId: 133, player: { x: 100, y: 200 }, truncated: false });
-  assert.deepEqual(ready.agents, [
-    { id: 4, x: 150, y: 260, side: "enemy", dead: false, player: false },
-    { id: 5, x: -20.5, y: 0, side: "enemy", dead: true, player: false },
-    { id: 6, x: 1, y: 2, side: "npc", dead: false, player: false },
-    { id: 7, x: 3, y: 4, side: "ally", dead: false, player: true },
-    { id: 8, x: 5, y: 6, side: "minion", dead: false, player: false },
+  assert.deepEqual({ mapId: ready.mapId, player: [ready.player.x, ready.player.y], truncated: ready.truncated },
+    { mapId: 133, player: [100, 200], truncated: false });
+  assert.deepEqual(ready.agents.map(({ id, x, y, kind, dead, player }) => [id, x, y, kind, dead, player]), [
+    [4, 150, 260, "enemy", false, false],
+    [5, -20.5, 0, "enemy", true, false],
+    [6, 1, 2, "npc", false, false],
+    [7, 3, 4, "ally", false, true],
+    [8, 5, 6, "minion", false, false],
   ]);
 });
 
-test("an item, an unknown side, a moved record and a bad position are skipped", async () => {
+test("facing, boss glow, quest marker, lost health and area spirits are copied", async () => {
+  const { kernel, state } = await fixture([
+    { ...SELF, facing: [0, -1], status: 0x10 },
+    { id: 4, x: 1, y: 1, allegiance: 3, facing: [-0.6, 0.8], traits: 0xc00, health: 0.9 },
+    { id: 5, x: 1, y: 1, allegiance: 6, traits: 0x2, health: 0.91 },
+    { id: 6, x: 1, y: 1, allegiance: 3, model: 2927 },
+    { id: 7, x: 1, y: 1, allegiance: 4, model: 2937 },
+    { id: 8, x: 1, y: 1, allegiance: 4, model: 2926 },
+    { id: 9, x: 1, y: 1, allegiance: 1, model: 2927, login: 5 },
+    { id: 10, x: 1, y: 1, allegiance: 3, facing: [Number.NaN, 0] },
+  ]);
+  kernel.tick();
+  const ready = state();
+  if (ready.status !== "ready") return assert.fail(ready.reason);
+  assert.deepEqual(ready.player, { x: 100, y: 200, facing: { x: 0, y: -1 }, dead: true });
+  assert.deepEqual(ready.agents.map(({ id, boss, quest, hurt, spirit }) => [id, boss, quest, hurt, spirit]), [
+    [4, true, false, true, null], [5, false, true, false, null], [6, false, false, false, "edge-of-extinction"],
+    [7, false, false, false, "quickening-zephyr"], [8, false, false, false, "winnowing"], [9, false, false, false, null],
+  ]);
+  const facing = ready.agents[0]!.facing;
+  assert.deepEqual([facing.x.toFixed(2), facing.y.toFixed(2)], ["-0.60", "0.80"]);
+});
+
+test("items and gadgets follow the characters and never push one out", async () => {
+  const items = Array.from({ length: 254 }, (_, index): Agent => ({ id: index + 10, x: index, y: 0, allegiance: 0, type: 0x400 }));
+  const { kernel, state } = await fixture([
+    SELF, { id: 4, x: 1, y: 2, allegiance: 0, type: 0x200 }, ...items,
+    { id: 300, x: 7, y: 8, allegiance: 3 }, { id: 301, x: 9, y: 8, allegiance: 6 },
+  ], 320);
+  kernel.tick();
+  const ready = state();
+  if (ready.status !== "ready") return assert.fail(ready.reason);
+  assert.deepEqual(ready.agents.slice(0, 4).map(({ id, kind }) => [id, kind]), [
+    [300, "enemy"], [301, "npc"], [4, "gadget"], [10, "item"],
+  ]);
+  assert.deepEqual([ready.agents.length, ready.truncated], [256, true]);
+});
+
+test("an unknown side or type, a moved record and a bad position are skipped", async () => {
   const { kernel, state } = await fixture([
     SELF,
-    { id: 4, x: 1, y: 1, allegiance: 3, type: 0x400 },
+    { id: 4, x: 1, y: 1, allegiance: 3, type: 0x100 },
     { id: 5, x: 1, y: 1, allegiance: 9 },
     { id: 6, x: 1, y: 1, allegiance: 3 },
     { id: 7, x: Number.NaN, y: 1, allegiance: 3 },
