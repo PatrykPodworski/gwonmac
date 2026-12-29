@@ -51,7 +51,8 @@ function session(capabilities: EnhancementCapabilities): ClientSession {
       quickItemMove: selected(capabilities.quickItemMove),
       chatPrint: selected(capabilities.chatPrint),
       progressObservation: selected(capabilities.progressObservation),
-      agentObservation: selected(capabilities.progressObservation),
+      agentObservation: selected(capabilities.agentObservation),
+      minimapActions: selected(capabilities.minimapActions),
     },
   };
   return {
@@ -108,6 +109,7 @@ describe("effective Enhancement capability boundary", () => {
           chatPrint: off,
           progressObservation: off,
           agentObservation: off,
+          minimapActions: off,
         },
       },
     };
@@ -132,6 +134,7 @@ describe("effective Enhancement capability boundary", () => {
       chatPrint: false,
       progressObservation: false,
       agentObservation: false,
+      minimapActions: false,
       playRegionObservation: false,
       preGameControls: false,
       characterSwitchAction: false,

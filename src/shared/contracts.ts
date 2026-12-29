@@ -438,6 +438,7 @@ export interface AppSettings {
   eliteMissionMapMarkers: EliteMissionMapMarkers;
   /** Show a larger map of nearby characters and terrain in PvE. */
   minimapEnabled: boolean;
+  minimapHideCompass: boolean;
   minimapAllQuests: boolean;
   minimapLetters: boolean;
   minimapSkillRanges: boolean;
@@ -654,6 +655,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   eliteSkillsEnabled: true,
   eliteMissionMapMarkers: "saved",
   minimapEnabled: false,
+  minimapHideCompass: true,
   minimapAllQuests: false,
   minimapLetters: true,
   minimapSkillRanges: true,
@@ -895,6 +897,7 @@ export interface ClientCompatibility {
     chatPrint: OptionalFeatureStatus;
     progressObservation: OptionalFeatureStatus;
     agentObservation: OptionalFeatureStatus;
+    minimapActions: OptionalFeatureStatus;
   }>;
 }
 

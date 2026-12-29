@@ -98,6 +98,8 @@ const EARSHOT_UNITS = 1_012;
 const AREA_UNITS = 3_500;
 const CROSS_UNITS = 150;
 const RETURN_DELAY_MS = 1_000;
+/** World units between a Control-click and the character it selects. */
+const SELECT_UNITS = 600;
 const AREA_COLORS = Object.freeze({
   "edge-of-extinction": "#00ff00", "quickening-zephyr": "#0000ff", winnowing: "#00ffff",
 });
@@ -304,6 +306,25 @@ export function panAfterDrag(pan: Pan, drag: Readonly<{
     x: pan.x - (cos * drag.right - sin * drag.down) * drag.unitsPerPixel,
     y: pan.y + (sin * drag.right + cos * drag.down) * drag.unitsPerPixel,
   });
+}
+
+/** The character nearest to a place on the screen, given in pixels from the middle. */
+export function characterAt(view: Readonly<{
+  direction: MinimapDirection; unitsPerPixel: number; right: number; down: number;
+  player: Readonly<{ x: number; y: number }>; pan: Pan;
+}>, agents: readonly NearbyAgent[]): number | null {
+  const moved = panAfterDrag(view.pan, { ...view, right: -view.right, down: -view.down });
+  const x = view.player.x + moved.x;
+  const y = view.player.y + moved.y;
+  let nearest: number | null = null;
+  let distance = SELECT_UNITS;
+  for (const agent of agents) {
+    const away = Math.hypot(agent.x - x, agent.y - y);
+    if (agent.kind === "item" || agent.kind === "gadget" || away >= distance) continue;
+    nearest = agent.id;
+    distance = away;
+  }
+  return nearest;
 }
 
 /** One frame of the way back to a player who moves again, as GWToolbox++ does it. */

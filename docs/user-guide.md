@@ -184,14 +184,14 @@ areas. Turn it on in **Settings → Maps**. You are orange, enemies are red, all
 and players are green, neutral creatures are blue, and dead enemies are black. The
 point of a mark shows where the character looks. Bosses are larger, and quest
 givers are stars. Choose whether it turns with your camera or keeps north up.
-Scroll over it to zoom, or hold Shift and drag to look around. A yellow border marks your target, and a green star or edge
+Scroll over it to zoom, or hold Shift and drag to look around. Hold Control and click a mark to select it as your target. A yellow border marks your target, and a green star or edge
 arrow marks your active quest. **Path to quest** draws the way to it when it is on
 this map. It hides while the World Map is open.
 Purple marks show where Heart of Shadow and similar skills take you. Assign **Mark target**
 to a key to keep a target visible. The minimap can also be square.
 Select **Adjust position and size** to drag it or pull its corner.
-Select its lock when you are done. It does not hide the game's Compass; you can
-hide the Compass in the game's interface settings.
+Select its lock when you are done. The game's Compass is hidden while the minimap is
+on. Turn off **Hide the game Compass** to keep both.
 
 Choose Cartographer, Synthwave, or Monochrome. Custom styles can change colors,
 line widths, patterns, unseen-cell markers, and inspection ranges. A normal

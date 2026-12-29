@@ -41,6 +41,7 @@ function generation(wasmPath: string, size: number): ClientGeneration {
         chatPrint: { status: "off" },
         progressObservation: { status: "off" },
         agentObservation: { status: "off" },
+        minimapActions: { status: "off" },
       },
     },
     extendedMemory: supported

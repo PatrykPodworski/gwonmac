@@ -38,6 +38,7 @@ const NONE: EnhancementCapabilities = Object.freeze({
     chatPrint: false,
     progressObservation: false,
     agentObservation: false,
+    minimapActions: false,
   playRegionObservation: false,
     preGameControls: false,
     characterSwitchAction: false,
@@ -64,6 +65,7 @@ const ALL: EnhancementCapabilities = Object.freeze({
     chatPrint: false,
     progressObservation: false,
     agentObservation: false,
+    minimapActions: false,
   playRegionObservation: true,
   preGameControls: true,
   characterSwitchAction: true,
@@ -112,6 +114,7 @@ const STORAGE: EnhancementCapabilities = Object.freeze({
     chatPrint: false,
     progressObservation: false,
     agentObservation: false,
+    minimapActions: false,
 });
 const PARTY_TEAM: EnhancementCapabilities = Object.freeze({
   ...NONE,
@@ -145,6 +148,7 @@ const COOLDOWN: EnhancementCapabilities = Object.freeze({
     chatPrint: false,
     progressObservation: false,
     agentObservation: false,
+    minimapActions: false,
 });
 const PROVED_FILE = Object.freeze({
   status: "proved" as const,
@@ -543,6 +547,7 @@ describe("local client verification boundary", () => {
       playRegionObservation: true,
       progressObservation: true,
       agentObservation: true,
+      minimapActions: true,
     });
     const proved = localFeatureVerdictsForBuild("a".repeat(64), requested, baseline);
     assert.equal(proved.agentObservation.status, "proved");

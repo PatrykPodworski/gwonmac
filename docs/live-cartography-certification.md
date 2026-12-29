@@ -47,7 +47,10 @@ Enable **Minimap** in Settings → Maps. Compare it with the native Compass.
 | Meet a boss, a quest giver, a chest, a dropped item | A larger mark, a star, and small blue squares. |
 | Shift-drag, then walk | The view moves, then returns after one second. The game gets no click. |
 | Change map, enter PvP | The minimap disappears at once and shows no old dots. |
-| Hide the native Compass | The minimap still turns with the camera. |
+| Turn on the minimap | The game's Compass disappears. The minimap still turns with the camera. |
+| Turn off **Hide the game Compass**, or the minimap | The Compass comes back at its old place. |
+| Enter a PvP area | The Compass comes back. In the next PvE area it hides again. |
+| Control-click an enemy, an ally, and empty ground | The nearest character becomes the target. Empty ground changes nothing. The game gets no click. |
 | Click through a locked minimap | The game receives the click. |
 | Scroll over a locked minimap | The minimap zooms. The game camera does not. |
 | Select a target | A yellow border marks the same agent. |

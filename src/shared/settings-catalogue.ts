@@ -95,6 +95,7 @@ export const SETTINGS: readonly SettingEntry[] = [
   { id: "minimapSkillRanges", section: "maps", label: "Skill ranges", detail: "Show where Heart of Shadow and Shadow Walk take you.", keywords: "minimap shadow step heart of shadow vipers defense range" },
   { id: "minimapLetters", section: "maps", label: "Compass letters", detail: "Show N, E, S and W at the edge of the minimap.", keywords: "minimap compass north east south west letters" },
   { id: "minimapAllQuests", section: "maps", label: "All quests", detail: "Mark every quest of your log on the minimap.", keywords: "minimap compass quest log markers stars" },
+  { id: "minimapHideCompass", section: "maps", label: "Hide the game Compass", detail: "Hides the Compass window of the game while the minimap is on", keywords: "minimap compass hide window original" },
   { id: "minimapRotation", section: "maps", label: "Rotation", detail: "Turn the minimap with your camera, or keep north up.", keywords: "minimap compass north camera turn" },
   { id: "minimapShape", section: "maps", label: "Shape", detail: "Use a round or a square minimap.", keywords: "minimap compass circle square round" },
   { id: "minimapRange", section: "maps", label: "Range", detail: "Distance the minimap shows.", keywords: "minimap compass zoom distance" },

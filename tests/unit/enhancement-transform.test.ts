@@ -62,6 +62,7 @@ const PARTY_ONLY: EnhancementCapabilities = Object.freeze({
     chatPrint: false,
     progressObservation: false,
     agentObservation: false,
+    minimapActions: false,
 });
 
 const EFFECT_ONLY: EnhancementCapabilities = Object.freeze({
@@ -88,6 +89,7 @@ const EFFECT_ONLY: EnhancementCapabilities = Object.freeze({
     chatPrint: false,
     progressObservation: false,
     agentObservation: false,
+    minimapActions: false,
 });
 
 describe("targeted Enhancement WebAssembly transform", () => {
@@ -355,6 +357,7 @@ describe("targeted Enhancement WebAssembly transform", () => {
     chatPrint: false,
     progressObservation: false,
     agentObservation: false,
+    minimapActions: false,
         },
       ),
       /capability profile is not certified/,

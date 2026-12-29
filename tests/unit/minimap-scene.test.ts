@@ -1,7 +1,7 @@
 /** Checks minimap geometry against hand-computed screen positions. */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { panAfterDrag, projectMinimap, returnPan } from "../../src/renderer/cartography-spike/minimap-scene.js";
+import { characterAt, panAfterDrag, projectMinimap, returnPan } from "../../src/renderer/cartography-spike/minimap-scene.js";
 import type { NearbyAgent } from "../../src/renderer/companion-agent-snapshot.js";
 
 const agent = (value: Partial<NearbyAgent>): NearbyAgent =>
@@ -163,6 +163,16 @@ test("a drag keeps the grabbed place under the pointer in both rotations", () =>
   };
   assert.deepEqual(drag({ x: 0, y: 1 }), [-290, 70]);
   assert.deepEqual(drag({ x: 1, y: 0 }), [60, 320]);
+});
+
+test("a place on the screen gives the nearest character within 600 units", () => {
+  const view = { direction: { x: 1, y: 0 }, unitsPerPixel: 10, right: 0, down: -50, player, pan: { x: 0, y: 100 } };
+  // East is up, so 50 pixels up is 500 units east; the view is 100 units north of the player.
+  const far = agent({ id: 4, x: 5_500, y: -2_301 });
+  assert.equal(characterAt(view, [far]), 4);
+  assert.equal(characterAt(view, [far, agent({ id: 5, x: 5_600, y: -2_900 }),
+    agent({ id: 6, x: 5_500, y: -2_900, kind: "item" })]), 5);
+  assert.equal(characterAt(view, [agent({ x: 5_500, y: -2_300 })]), null);
 });
 
 test("the view waits one second, then returns to a moving player faster and faster", () => {

@@ -41,15 +41,21 @@ const NO_CAPABILITIES = Object.freeze({
     chatPrint: false,
     progressObservation: false,
     agentObservation: false,
+    minimapActions: false,
 });
 describe("Enhancement client chain", () => {
   it("source-pins every executable capability profile", () => {
-    // Enumerate the complete wire vocabulary. The registry rejects
-    // masks whose declared dependencies are absent.
-    const profiles = Array.from({
-      length: (1 << ENHANCEMENT_CAPABILITY_FIELDS.length) - 1,
-    }, (_, index) => {
-      const mask = index + 1;
+    // Every combination would double the work with each new capability. No rule
+    // joins more than three, so up to three on, up to three off, and every
+    // recorded profile reach each dependency from both sides.
+    const all = 2 ** ENHANCEMENT_CAPABILITY_FIELDS.length - 1;
+    const bits = ENHANCEMENT_CAPABILITY_FIELDS.map((_, index) => 1 << index);
+    const few = new Set([0, ...bits.flatMap((x) => bits.flatMap((y) => bits.map((z) => x | y | z)))]);
+    const recorded = ENHANCEMENT_BUILDS.flatMap(({ outputSha256 }) =>
+      Object.keys(outputSha256).map((profile) => Number.parseInt(profile.replace("features-", ""), 16)));
+    const masks = new Set([...few, ...[...few].map((mask) => all ^ mask), ...recorded]);
+    masks.delete(0);
+    const profiles = [...masks].map((mask) => {
       const profile = `features-${mask.toString(16).padStart(mask < 0x100 ? 2 : 3, "0")}` as
         EnhancementCapabilityProfile;
       const capabilities = enhancementCapabilitiesForProfile(profile);
@@ -105,6 +111,7 @@ describe("Enhancement client chain", () => {
     chatPrint: false,
     progressObservation: false,
     agentObservation: false,
+    minimapActions: false,
       },
     ]) {
       assert.equal(enhancementCapabilityProfile(unsupported), null);

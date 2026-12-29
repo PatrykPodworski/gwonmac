@@ -446,6 +446,7 @@ const candidateSettingsDomains = Array.from(
       eliteSkillsEnabled: cycle(booleanValues, index + 1),
       eliteMissionMapMarkers: cycle(ELITE_MISSION_MAP_MARKERS, index),
       minimapEnabled: cycle(booleanValues, index),
+      minimapHideCompass: cycle(booleanValues, index + 1),
       minimapAllQuests: cycle(booleanValues, index + 1),
       minimapLetters: cycle(booleanValues, index + 1),
       minimapSkillRanges: cycle(booleanValues, index + 1),

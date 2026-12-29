@@ -491,6 +491,10 @@ export class ClientRuntime {
           requested.agentObservation, effective.agentObservation,
           supported.agentObservation, preparationFailed,
         ),
+        minimapActions: optionalFeatureStatus(
+          requested.minimapActions, effective.minimapActions,
+          supported.minimapActions, preparationFailed,
+        ),
         alcoholObservation: optionalFeatureStatus(requested.alcoholObservation, effective.alcoholObservation, supported.alcoholObservation, preparationFailed),
         nativeHudRendering: optionalFeatureStatus(
           requested.nativeHudRendering, effective.nativeHudRendering,

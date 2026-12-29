@@ -72,6 +72,7 @@ describe("settings", () => {
       eliteSkillsEnabled: true,
       eliteMissionMapMarkers: "saved",
       minimapEnabled: false,
+      minimapHideCompass: true,
       minimapAllQuests: false,
       minimapLetters: true,
       minimapSkillRanges: true,
@@ -136,16 +137,17 @@ describe("settings", () => {
   it("defaults the minimap off for existing settings and validates its choices", () => {
     const defaults = parseSettings({ cartographyEnabled: true });
     assert.deepEqual(
-      [defaults.minimapEnabled, defaults.minimapAllQuests, defaults.minimapLetters, defaults.minimapSkillRanges, defaults.minimapQuestPath, defaults.minimapRotation, defaults.minimapShape, defaults.minimapRange, defaults.minimapPlacement],
-      [false, false, true, true, true, "camera", "circle", 5000, { corner: "top-right", x: 8, y: 8, size: 320, locked: true }],
+      [defaults.minimapEnabled, defaults.minimapHideCompass, defaults.minimapAllQuests, defaults.minimapLetters, defaults.minimapSkillRanges, defaults.minimapQuestPath, defaults.minimapRotation, defaults.minimapShape, defaults.minimapRange, defaults.minimapPlacement],
+      [false, true, false, true, true, true, "camera", "circle", 5000, { corner: "top-right", x: 8, y: 8, size: 320, locked: true }],
     );
     const patch = {
-      minimapEnabled: true, minimapAllQuests: true, minimapLetters: false, minimapSkillRanges: false, minimapQuestPath: false, minimapRotation: "north", minimapShape: "square", minimapRange: 25_000,
+      minimapEnabled: true, minimapHideCompass: false, minimapAllQuests: true, minimapLetters: false, minimapSkillRanges: false, minimapQuestPath: false, minimapRotation: "north", minimapShape: "square", minimapRange: 25_000,
       minimapPlacement: { corner: "bottom-left", x: 0, y: 12.5, size: 800, locked: false },
     };
     assert.deepEqual(parseSettingsPatch(patch), patch);
     for (const bad of [
       { minimapEnabled: "true" },
+      { minimapHideCompass: 1 },
       { minimapAllQuests: 1 },
       { minimapLetters: 1 },
       { minimapSkillRanges: 1 },
@@ -257,6 +259,7 @@ describe("settings", () => {
       eliteSkillsEnabled: true,
       eliteMissionMapMarkers: "saved",
       minimapEnabled: false,
+      minimapHideCompass: true,
       minimapAllQuests: false,
       minimapLetters: true,
       minimapSkillRanges: true,
@@ -746,6 +749,7 @@ describe("settings", () => {
       "memoryWarningPosition",
       "minimapAllQuests",
       "minimapEnabled",
+      "minimapHideCompass",
       "minimapLetters",
       "minimapPlacement",
       "minimapQuestPath",
@@ -883,6 +887,7 @@ describe("settings", () => {
       eliteSkillsEnabled: true,
       eliteMissionMapMarkers: "saved",
       minimapEnabled: false,
+      minimapHideCompass: true,
       minimapAllQuests: false,
       minimapLetters: true,
       minimapSkillRanges: true,

@@ -4,6 +4,9 @@
  */
 import { concat } from "../core/wasm-binary.js";
 import { partyInviteEnqueue, whisperConfigure, whisperEnqueue, whisperDrain } from "./enhancement-whisper-transform.js";
+import {
+  minimapCompassEnqueue, minimapConfigure, minimapDrain, minimapSelectEnqueue,
+} from "./enhancement-minimap-transform.js";
 import { resignConfigure, resignEnqueue, resignExecute, resignDrain } from "./enhancement-resign-transform.js";
 import { chatPrintConfigure, chatPrintDrain, chatPrintEnqueue } from "./enhancement-chat-print-transform.js";
 import {
@@ -96,6 +99,8 @@ export function featureExportNames(
       ? ["enhancement_configure_whispers", "enhancement_send_whisper", "enhancement_send_party_invite"]
       : []),
     ...(capabilities.resignAction ? ["enhancement_configure_resign", "enhancement_resign"] : []),
+    ...(capabilities.minimapActions
+      ? ["enhancement_configure_minimap", "enhancement_select_target", "enhancement_show_compass"] : []),
     ...(capabilities.chatPrint ? ["enhancement_configure_chat_print", "enhancement_print_chat"] : []),
     ...(capabilities.chatAliases
       ? ["enhancement_configure_trade_toggle", "enhancement_take_trade_toggle"]
@@ -121,6 +126,7 @@ export type TransformTypeIndices = Readonly<{
   whisperEnqueue: number | null;
   resignConfigure: number | null;
   resignEnqueue: number | null;
+  minimapAction: number | null;
   chatPrintConfigure: number | null;
   chatPrintEnqueue: number | null;
   tradeConfigure: number | null;
@@ -143,6 +149,8 @@ export type TransformGlobalIndices = Readonly<{
   whisperPointer: number;
   whisperEnabled: number;
   resignEnabled: number;
+  minimapEnabled: number;
+  minimapTarget: number;
   chatPrintPointer: number;
   chatPrintEnabled: number;
   tradeEnabled: number;
@@ -308,6 +316,16 @@ export function applyFeatureContributions(
         resignEnqueue(globalIndices.commandPending, globalIndices.resignEnabled)) },
     );
   }
+  const minimapGlobals = { pending: globalIndices.commandPending,
+    enabled: globalIndices.minimapEnabled, target: globalIndices.minimapTarget };
+  if (capabilities.minimapActions) {
+    const type = required(typeIndices.minimapAction, "minimap action type");
+    addedFunctionExports.push(
+      { name: "enhancement_configure_minimap", index: appendFunction(type, minimapConfigure(minimapGlobals)) },
+      { name: "enhancement_select_target", index: appendFunction(type, minimapSelectEnqueue(minimapGlobals)) },
+      { name: "enhancement_show_compass", index: appendFunction(type, minimapCompassEnqueue(minimapGlobals)) },
+    );
+  }
   if (capabilities.chatPrint) {
     addedFunctionExports.push(
       { name: "enhancement_configure_chat_print", index: appendFunction(
@@ -395,6 +413,11 @@ export function applyFeatureContributions(
       concat(
         resignExecuteIndex === null ? new Uint8Array()
           : resignDrain(globalIndices.commandPending, globalIndices.resignEnabled, resignExecuteIndex),
+        capabilities.minimapActions ? minimapDrain(minimapGlobals, {
+          findAgent: resolution.minimapActions.findAgent.functionIndex,
+          selectTarget: resolution.minimapActions.selectTarget.functionIndex,
+          setWindowVisible: resolution.minimapActions.setWindowVisible.functionIndex,
+        }) : new Uint8Array(),
         capabilities.whisperChat ? whisperDrain(globalIndices.commandPending,
           globalIndices.whisperPointer, globalIndices.whisperEnabled, resolution.whisperChat.functionIndex,
           { hookGlobal: globalIndices.whisperHook, dispatchType: typeIndices.whisperDispatch })

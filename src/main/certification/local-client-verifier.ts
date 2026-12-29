@@ -19,6 +19,7 @@
 import { deriveAlcoholObservation } from "./enhancement-alcohol-proof.js";
 import { deriveNativeHudRendering, provesNativeHudRendering } from "./native-hud-transform.js";
 import { deriveWhisperChat } from "./enhancement-whisper-proof.js";
+import { deriveMinimapActions } from "./enhancement-minimap-proof.js";
 import { deriveResignAction } from "./enhancement-resign-proof.js";
 import { deriveChatPrint } from "./enhancement-chat-filter-proof.js";
 import { deriveProgressObservation } from "./enhancement-progress-proof.js";
@@ -652,7 +653,7 @@ function deriveEnhancementBuild(
     : null;
   const includePreGame = requestedCapabilities.preGameControls
     && preGameControls !== null;
-  const wantsLocal = requestedCapabilities.whisperChat || requestedCapabilities.resignAction || requestedCapabilities.chatPrint || requestedCapabilities.partyObservation
+  const wantsLocal = requestedCapabilities.whisperChat || requestedCapabilities.resignAction || requestedCapabilities.minimapActions || requestedCapabilities.chatPrint || requestedCapabilities.partyObservation
     || requestedCapabilities.teamApply
     || requestedCapabilities.travelAction
     || requestedCapabilities.xunlaiAction
@@ -746,6 +747,10 @@ function deriveEnhancementBuild(
     ? deriveResignAction(context.moduleView()) : null;
   const includeResign = resignAction !== null && includePlayRegion
     && locatedLocal?.gameThread != null;
+  const minimapActions = requestedCapabilities.minimapActions
+    ? deriveMinimapActions(context.moduleView()) : null;
+  const includeMinimapActions = minimapActions !== null && includePlayRegion
+    && locatedLocal?.gameThread != null;
   const includeEffectIcons = requestedCapabilities.effectIconGeometry
     && includePlayRegion
     && includePlayerEffects
@@ -782,6 +787,8 @@ function deriveEnhancementBuild(
       ? { whisperChat: changedFeature("whisperChat", "whisper.native-chat-path") } : {}),
     ...(requestedCapabilities.resignAction && !includeResign
       ? { resignAction: changedFeature("resignAction", "resign.native-chat-path") } : {}),
+    ...(requestedCapabilities.minimapActions && !includeMinimapActions
+      ? { minimapActions: changedFeature("minimapActions", "minimap.native-commands") } : {}),
     ...(requestedCapabilities.progressObservation && !includeProgress
       ? { progressObservation: changedFeature("progressObservation", "progress.field-accessors") } : {}),
     ...(requestedCapabilities.agentObservation && !includeAgents
@@ -841,7 +848,7 @@ function deriveEnhancementBuild(
   });
   const localContributes = includeParty || includeTeam || includeTravel
     || includeXunlai || includeAliases || includeChatFiltering
-    || includeCharacterSwitch || includeQuickItemMove || includePlayerEffects || includeResign;
+    || includeCharacterSwitch || includeQuickItemMove || includePlayerEffects || includeResign || includeMinimapActions;
   const source = includeCursor
     ? locatedCursor
     : includePlayRegion
@@ -963,10 +970,11 @@ function deriveEnhancementBuild(
     ...(localContributes ? { uiDispatcher: locatedLocal!.uiDispatcher! } : {}),
     ...(includeWhispers ? { whisperChat: whisperChat! } : {}),
     ...(includeResign ? { resignAction: resignAction! } : {}),
+    ...(includeMinimapActions ? { minimapActions: minimapActions! } : {}),
     ...(includeChatPrint ? { chatPrint: chatPrint! } : {}),
     ...(includeProgress ? { progressObservation: progressObservation! } : {}),
     ...(includeAgents ? { agentObservation: agentObservation! } : {}),
-    ...(includeWhispers || includeResign || includeChatPrint || includeTeam || includeTravel || includeXunlai || includeCharacterSwitch
+    ...(includeWhispers || includeResign || includeMinimapActions || includeChatPrint || includeTeam || includeTravel || includeXunlai || includeCharacterSwitch
       ? { gameThread: locatedLocal!.gameThread! }
       : {}),
     ...(includeTravel ? { travelAction: locatedLocal!.travelAction! } : {}),
@@ -1012,6 +1020,7 @@ function deriveEnhancementBuild(
     chatPrint: includeChatPrint,
     progressObservation: includeProgress,
     agentObservation: includeAgents,
+    minimapActions: includeMinimapActions,
   });
   const effective = intersectEnhancementCapabilities(requestedCapabilities, maximum);
   const profile = enhancementCapabilityProfile(effective);

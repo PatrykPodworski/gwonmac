@@ -36,6 +36,7 @@ import type { createNativeCompassRangesLayer } from "./native-compass-ranges-lay
 import type { NativeMapGraphicsLayer } from "./native-map-graphics-layer.js";
 import type { NativeCompassTerrainLayer } from "./native-compass-terrain-layer.js";
 import { readMinimapAgents, readMinimapPlayerSkills } from "../minimap-agent-state.js";
+import { selectMinimapTarget } from "../minimap-actions.js";
 import { createMinimapOverlay } from "./minimap-overlay.js";
 import { createMarkedTargets, createReturnPlace, hasEscapeSkill } from "./minimap-player-skills.js";
 import { createQuestRoute } from "./minimap-route.js";
@@ -158,7 +159,7 @@ export function mountCartographyOverlay(options: Readonly<{
     });
     cleanup.push(() => compassRangeControls.dispose());
     const minimap = createMinimapOverlay(options.parent, options.canvas, ({ placement, range }) =>
-      options.persist({ minimapPlacement: placement, minimapRange: range }));
+      options.persist({ minimapPlacement: placement, minimapRange: range }), selectMinimapTarget);
     cleanup.push(() => minimap.dispose());
     let minimapDirection: MinimapDirection = MINIMAP_NORTH;
     let previewGridOpacity: number | null = null;

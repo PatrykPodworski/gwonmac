@@ -42,6 +42,7 @@ import { createWhisperSession } from "../shared/whisper-session.js";
 import { createHubPeople } from "./hub-people.js";
 import { createPartyInvite, type PartyInvite } from "./party-invite.js";
 import { createWhisperSurface } from "./whisper-surface.js";
+import { installMinimapActions } from "./minimap-actions.js";
 import { installResignCommand } from "./resign.js";
 import type { StorageInstallation } from "./enhancement-storage-installation.js";
 import type { TravelInstallation } from "./enhancement-travel-installation.js";
@@ -304,7 +305,8 @@ export async function prepareToolsCompanionExtension(
       const session = activateTools({ mapExports: exports, context, capabilities, program, foundation, observeState,
         skills, slots, cooldowns, playerEffects, effectIcons, alcohol, progress, agents, enqueue, traceReader, teamCommands, storage,
         travel, configureTrade, takeTrade, configureChatFilters, friendPointer,
-        resignExports: capabilities.resignAction ? exports : null, whispers, chatPrint,
+        resignExports: capabilities.resignAction ? exports : null,
+        minimapExports: capabilities.minimapActions ? exports : null, whispers, chatPrint,
         quickItemMove, quickItemMovePointer });
       activated = true;
       return session;
@@ -349,6 +351,7 @@ type ToolsInput = Readonly<{
   traceReader: ProfessionCommandTraceReader | null;
   teamCommands: typeof TeamCommandsModule | null;
   resignExports: WebAssembly.Exports | null;
+  minimapExports: WebAssembly.Exports | null;
   whispers: WhisperInstallation;
   chatPrint: ChatPrintInstallation;
   storage: StorageInstallation | null;
@@ -377,6 +380,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
   let whisperSurface: ReturnType<typeof createWhisperSurface> | null = null;
   let whisperCharacter: string | null = null;
   const resign = input.resignExports ? installResignCommand(input.resignExports) : null;
+  const minimapActions = input.minimapExports ? installMinimapActions(input.minimapExports) : null;
   let activeFriendPointer = input.friendPointer;
   let activeQuickItemMovePointer = input.quickItemMovePointer;
   const { memory, core, kernel, playRegions } = context;
@@ -509,6 +513,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
       () => { unsubscribeAlcohol?.(); unsubscribeAlcoholGeometry?.(); alcoholOverlay?.dispose(); alcoholOverlay = null; },
       () => hud?.dispose(),
       () => { resign?.dispose(); },
+      () => { minimapActions?.dispose(); },
       () => { partyInvite?.dispose(); partyInvite = null; },
       () => { hubPeople?.dispose(); hubPeople = null; },
       () => { whispers.setEnabled(false); unsubscribeWhispers(); whisperSurface?.dispose(); whisperSurface = null; whisperSession.dispose(); },
@@ -687,6 +692,12 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
     effectOverlay?.setEnabled(policy().effectTimers && effectIconsActive());
     syncObservers();
     resign?.update(policy().resign);
+    // Without agent facts there is no minimap to replace the Compass.
+    const { gwonmacTools, cartographyEnabled, minimapEnabled, minimapHideCompass } = snapshot().settings;
+    const hideCompass = capabilities.agentObservation && gwonmacTools && cartographyEnabled
+      && minimapEnabled && minimapHideCompass;
+    minimapActions?.update(agentsWanted(), hideCompass && playRegion() === "unknown" ? null
+      : hideCompass && playRegion() === "pve");
     const region = snapshot().playRegionState;
     if (region.status === "ready" && region.characterKey !== null) {
       if (whisperCharacter !== null && whisperCharacter !== region.characterKey) {
@@ -765,6 +776,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
         { poll: () => { if (progress.active) progress.sink?.update(readProgress(memory.buffer, progress.pointer)); }, enabled: () => progress.active },
         { poll: () => { if (agents.active) agents.sink?.update(readCompanionAgents(memory.buffer, agents.pointer)); }, enabled: () => agents.active },
         { poll: () => whispers.poll(), enabled: () => true },
+        ...(minimapActions === null ? [] : [{ poll: () => minimapActions.poll(), enabled: () => true }]),
         { poll: () => chatPrint.poll(), enabled: () => chatPrint.enabled },
         ...(activeFriendPointer === 0 ? [] : [{ poll: pollFriends, enabled: () => true }]),
         ...(travel === null ? [] : [{

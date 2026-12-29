@@ -438,6 +438,33 @@ export interface KnownEnhancementBuild {
     results: readonly [];
     bodySha256: string;
   }>;
+  /** Native functions behind the minimap commands; see enhancement-minimap-proof.ts. */
+  minimapActions?: Readonly<{
+    findAgent: Readonly<{
+      functionIndex: number;
+      params: readonly ["i32"];
+      results: readonly ["i32"];
+      bodySha256: string;
+    }>;
+    selectTarget: Readonly<{
+      functionIndex: number;
+      params: readonly ["i32"];
+      results: readonly [];
+      bodySha256: string;
+    }>;
+    selector: Readonly<{
+      functionIndex: number;
+      params: readonly ["i32", "i32"];
+      results: readonly [];
+      bodySha256: string;
+    }>;
+    setWindowVisible: Readonly<{
+      functionIndex: number;
+      params: readonly ["i32", "i32"];
+      results: readonly [];
+      bodySha256: string;
+    }>;
+  }>;
   /** Narrow whisper authority shares the exact native sender proof. */
   whisperChat?: KnownEnhancementBuild["resignAction"];
   chatAliases?: Readonly<{
@@ -737,6 +764,7 @@ export function supportedEnhancementCapabilities(
     whisperChat: playRegionObservation && gameThread && build.uiDispatcher !== undefined
       && build.chatFiltering !== undefined && build.whisperChat !== undefined,
     resignAction: playRegionObservation && gameThread && build.resignAction !== undefined,
+    minimapActions: playRegionObservation && gameThread && build.minimapActions !== undefined,
     chatPrint: playRegionObservation && gameThread && build.uiDispatcher !== undefined
       && build.chatFiltering !== undefined && build.chatPrint !== undefined,
     progressObservation: playRegionObservation && observationBase

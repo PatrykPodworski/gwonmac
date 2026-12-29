@@ -250,7 +250,8 @@ nearest reachable ground is more than 1,500 units from the objective, for exampl
 it is on another map. After a failed search it waits ten seconds.
 
 Scroll over the circle to zoom. The game does not receive that scroll. Hold
-Shift and drag to look at other ground. The view returns when the player moves. A
+Shift and drag to look at other ground. The view returns when the player moves. Hold
+Control and click to select the nearest character within 600 units of that place. A
 locked minimap passes every other click to the game. **Adjust position and size** unlocks it:
 drag to move, pull the corner to resize, then select the lock. The box keeps its distance from the nearest corner of the game window.
 
@@ -289,10 +290,20 @@ observation. The minimap turns the latter on for this.
 The **Mark target** shortcut gives the current target a yellow mark, or clears it. It has no default key.
 Marks end when the map changes.
 
-The minimap does not hide the native Compass. Hide the Compass in the game's
-interface settings. The camera direction still updates while it is hidden. The
-Compass ranges then stay available on the minimap, but the round controls beside
+**Hide the game Compass** hides the native Compass while the minimap is on. It is on by
+default. It uses the game's own window preference, the same one as in the interface
+settings of the game. The Compass comes back when the minimap turns off or a PvP area
+starts. If the game closes first, the Compass stays hidden: turn the minimap on
+and off, or use the interface settings of the game. The camera direction still updates while the Compass is hidden. The
+Compass ranges stay available on the minimap, but the round controls beside
 the Compass disappear. Use Settings → Maps instead.
+
+The two commands, select a target and hide or show the Compass, form the capability
+`minimapActions`. They wait in the shared mailbox and run on the game thread. A select
+runs only when the agent still exists. The renderer gives an agent number or a yes/no;
+the window number is fixed in the transform. The commands need a known PvE area, except that the
+Compass can always be shown again. Four exact official functions prove them; a changed
+function withdraws only `minimapActions`, and the minimap continues without them.
 
 The ground is one image for each map, drawn from the pathing trapezoids that the
 reachability kernel copies. Slanted walls therefore have no steps.
@@ -301,7 +312,8 @@ reachability kernel copies. Slanted walls therefore have no steps.
 `cartography-spike/minimap-ground.ts` owns the ground image,
 `cartography-spike/minimap-route.ts` finds the path to the quest,
 `cartography-spike/minimap-player-skills.ts` owns skill marks and marked targets,
-`cartography-spike/minimap-paint.ts` paints the scene, and
+`cartography-spike/minimap-paint.ts` paints the scene,
+`minimap-actions.ts` owns the two commands, and
 `cartography-spike/minimap-overlay.ts` owns the window.
 
 ## Safety and lifecycle

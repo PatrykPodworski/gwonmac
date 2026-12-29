@@ -319,6 +319,7 @@ export function parseSettings(raw: unknown): AppSettings {
     "compassRangeSpiritExtendedEnabled",
     "eliteSkillsEnabled",
     "minimapEnabled",
+    "minimapHideCompass",
     "minimapAllQuests",
     "minimapLetters",
     "minimapSkillRanges",

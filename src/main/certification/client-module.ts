@@ -224,6 +224,8 @@ function enhancementCache(
     xunlaiAction: capabilities.xunlaiAction,
     chatAliases: capabilities.chatAliases,
     resignAction: capabilities.resignAction,
+    agentObservation: capabilities.agentObservation,
+    minimapActions: capabilities.minimapActions,
     whisperChat: capabilities.whisperChat,
     alcoholObservation: capabilities.alcoholObservation,
     skillSlotGeometry: capabilities.skillSlotGeometry,

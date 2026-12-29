@@ -65,7 +65,7 @@ describe("launcher presentation state", () => {
   });
   it("validates the minimap settings", () => {
     const patch = {
-      minimapEnabled: true, minimapAllQuests: true, minimapLetters: false, minimapSkillRanges: false, minimapQuestPath: false, minimapRotation: "north", minimapShape: "square", minimapRange: 2_000,
+      minimapEnabled: true, minimapHideCompass: false, minimapAllQuests: true, minimapLetters: false, minimapSkillRanges: false, minimapQuestPath: false, minimapRotation: "north", minimapShape: "square", minimapRange: 2_000,
       minimapPlacement: { corner: "top-right", x: 8, y: 8, size: 400, locked: false },
     };
     assert.deepEqual(parseLauncherSettingsPatch(patch), patch);

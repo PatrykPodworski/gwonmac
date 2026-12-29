@@ -5,7 +5,7 @@ import { closeOffline, launchOffline } from "./fixtures.mjs";
 
 type OverlayModule = typeof import("../../src/renderer/cartography-spike/minimap-overlay.js");
 type Content = Parameters<ReturnType<OverlayModule["createMinimapOverlay"]>["update"]>[0];
-declare global { interface Window { minimapShown: boolean; minimapSquare: boolean; gameWheels: number; gamePresses: number } }
+declare global { interface Window { minimapShown: boolean; minimapSquare: boolean; gameWheels: number; gamePresses: number; selected: number[] } }
 
 async function showMinimap(page: Page) {
   await expect(page.locator("#loading-label")).toHaveText("Game data could not be prepared.");
@@ -18,7 +18,7 @@ async function showMinimap(page: Page) {
     const overlay = createMinimapOverlay(document.body, canvas, async ({ placement, range }) => {
       await new Promise((resolve) => setTimeout(resolve, 80));
       settings = await window.gwNative.settings.set({ minimapPlacement: placement, minimapRange: range });
-    });
+    }, (agentId) => { window.selected.push(agentId); return true; });
     const content: Content = {
       direction: { x: 0, y: 1 }, player: { x: 0, y: 0, facing: { x: 0, y: 1 }, dead: false }, ranges: [], targetId: 2, objective: { x: -40_000, y: 0 },
       route: [{ x: 0, y: 0 }, { x: 0, y: -2_500 }, { x: -40_000, y: -2_500 }], theme: "color",
@@ -30,6 +30,7 @@ async function showMinimap(page: Page) {
     };
     window.minimapShown = true;
     window.minimapSquare = false;
+    window.selected = [];
     const frame = () => {
       overlay.update(window.minimapShown ? { ...content, shape: window.minimapSquare ? "square" : "circle" } : null, { placement: settings.minimapPlacement, range: settings.minimapRange });
       requestAnimationFrame(frame);
@@ -157,6 +158,18 @@ test("the minimap moves, resizes, zooms, locks and stays in place", async () => 
     await page.mouse.down();
     await page.mouse.up();
     expect(await page.evaluate(() => window.gamePresses)).toBe(1);
+
+    // Control-click selects the enemy beside the pointer; the game does not get that press.
+    const enemyX = resized.x + 370 * (enemy - 74 / 370);
+    await page.keyboard.down("Control");
+    await page.mouse.move(resized.x + 60, resized.y + 185);
+    await page.mouse.down();
+    expect(await page.evaluate(() => window.selected)).toEqual([]);
+    await page.mouse.move(enemyX + 8, resized.y + 185);
+    await page.mouse.move(enemyX + 4, resized.y + 185);
+    await page.mouse.up();
+    await page.keyboard.up("Control");
+    expect(await page.evaluate(() => [window.selected, window.gamePresses])).toEqual([[2], 1]);
 
     // A square minimap keeps the scroll in its corner.
     await page.evaluate(() => { window.minimapSquare = true; window.gameWheels = 0; });

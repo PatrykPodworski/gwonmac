@@ -1,7 +1,8 @@
 /**
  * Owns the minimap window: its saved box, zoom, and positioning mode.
  * A locked minimap passes clicks to the game. It keeps the scroll wheel, for
- * zoom, and a drag with Shift, which moves the view away from the player. Geometry lives in the scene.
+ * zoom, a drag with Shift, which moves the view away from the player, and a
+ * press with Control, which selects a character. Geometry lives in the scene.
  */
 import { captureCornerPosition, restoreCornerPosition } from "../../shared/corner-position.js";
 import type { CompassRangeTheme } from "../../shared/compass-ranges.js";
@@ -18,7 +19,7 @@ import { createNonActivatingSurface } from "../non-activating-surface.js";
 import type { CompassRangeSelection } from "./compass-range-layer.js";
 import { createMinimapGround, type MinimapGround } from "./minimap-ground.js";
 import { paintMinimap } from "./minimap-paint.js";
-import { panAfterDrag, projectMinimap, returnPan, type MinimapDirection } from "./minimap-scene.js";
+import { characterAt, panAfterDrag, projectMinimap, returnPan, type MinimapDirection } from "./minimap-scene.js";
 
 const GROUND = "#999999";
 const NO_PAN: Readonly<{ x: number; y: number }> = Object.freeze({ x: 0, y: 0 });
@@ -72,6 +73,8 @@ export function createMinimapOverlay(
   parent: HTMLElement,
   gameCanvas: HTMLCanvasElement,
   save: (choices: MinimapChoices) => Promise<unknown>,
+  /** False when the game cannot take the request now. */
+  selectTarget: (agentId: number) => boolean,
 ): MinimapOverlay {
   const document = parent.ownerDocument;
   const view = document.defaultView;
@@ -110,6 +113,8 @@ export function createMinimapOverlay(
   let pan = NO_PAN;
   let panning: Readonly<{ pointer: number; x: number; y: number }> | null = null;
   let lastPan = 0;
+  let selecting: Readonly<{ pointer: number; agentId: number | null }> | null = null;
+  let agents: readonly NearbyAgent[] = [];
   let lastPlayer = NO_PAN;
   let direction: MinimapDirection = NO_PAN;
   let shape: MinimapShape = "circle";
@@ -230,6 +235,35 @@ export function createMinimapOverlay(
     }, WHEEL_SAVE_MS);
   };
   const keepFromGame = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
+  const selectAt = (event: PointerEvent) => {
+    const box = root.getBoundingClientRect();
+    const agentId = characterAt({
+      direction, unitsPerPixel: (current()?.range ?? 0) / (box.width / 2), player: lastPlayer, pan,
+      right: event.clientX - box.left - box.width / 2, down: event.clientY - box.top - box.height / 2,
+    }, agents);
+    const before = selecting?.agentId ?? null;
+    const asked = agentId !== null && agentId !== before && selectTarget(agentId);
+    selecting = { pointer: event.pointerId, agentId: asked ? agentId : before };
+  };
+  /** macOS can report a press with Control as the right button. */
+  const startSelect = (event: PointerEvent) => {
+    if (!event.ctrlKey || event.shiftKey || !event.isPrimary || (event.button !== 0 && event.button !== 2)
+      || panning !== null || !isOver(event)) return;
+    keepFromGame(event);
+    selecting = null;
+    selectAt(event);
+  };
+  const moveSelect = (event: PointerEvent) => {
+    if (selecting?.pointer !== event.pointerId) return;
+    keepFromGame(event);
+    if (isOver(event)) selectAt(event);
+  };
+  const endSelect = (event: PointerEvent) => {
+    if (selecting?.pointer !== event.pointerId) return;
+    keepFromGame(event);
+    selecting = null;
+  };
+  const keepMenu = (event: MouseEvent) => { if (event.ctrlKey && isOver(event)) keepFromGame(event); };
   const startPan = (event: PointerEvent) => {
     if (!event.shiftKey || !event.isPrimary || event.button !== 0 || panning !== null || !isOver(event)) return;
     // A cancelled press sends no mouse events, so the game sees no click.
@@ -252,8 +286,9 @@ export function createMinimapOverlay(
     keepFromGame(event);
     panning = null;
   };
-  const panListeners = [
+  const pointerListeners = [
     ["pointerdown", startPan], ["pointermove", movePan], ["pointerup", endPan], ["pointercancel", endPan],
+    ["pointerdown", startSelect], ["pointermove", moveSelect], ["pointerup", endSelect], ["pointercancel", endSelect],
   ] as const;
   move.addEventListener("keydown", (event) => {
     if (event.key === "Enter") { event.preventDefault(); lockPosition(); return; }
@@ -282,7 +317,8 @@ export function createMinimapOverlay(
   view.addEventListener("keydown", cancelOnEscape, true);
   view.addEventListener("blur", cancelDrag);
   view.addEventListener("wheel", zoom, { capture: true, passive: false });
-  for (const [name, listener] of panListeners) view.addEventListener(name, listener, true);
+  for (const [name, listener] of pointerListeners) view.addEventListener(name, listener, true);
+  view.addEventListener("contextmenu", keepMenu, true);
 
   const hide = () => {
     endDrag(false);
@@ -290,6 +326,8 @@ export function createMinimapOverlay(
     root.hidden = true;
     pan = NO_PAN;
     panning = null;
+    selecting = null;
+    agents = [];
   };
   return Object.freeze({
     update(content, next) {
@@ -306,6 +344,7 @@ export function createMinimapOverlay(
         groundSource = content.corners;
       }
       direction = content.direction;
+      agents = content.agents;
       shape = content.shape;
       const now = view.performance.now();
       const playerMoves = content.player.x !== lastPlayer.x || content.player.y !== lastPlayer.y;
@@ -331,7 +370,8 @@ export function createMinimapOverlay(
       view.removeEventListener("keydown", cancelOnEscape, true);
       view.removeEventListener("blur", cancelDrag);
       view.removeEventListener("wheel", zoom, true);
-      for (const [name, listener] of panListeners) view.removeEventListener(name, listener, true);
+      for (const [name, listener] of pointerListeners) view.removeEventListener(name, listener, true);
+      view.removeEventListener("contextmenu", keepMenu, true);
       surface.dispose();
       root.remove();
     },

@@ -39,6 +39,7 @@ const CORE_CAPABILITIES = Object.freeze({
     chatPrint: false,
     progressObservation: false,
     agentObservation: false,
+    minimapActions: false,
   playRegionObservation: true,
   preGameControls: true,
   characterSwitchAction: true,

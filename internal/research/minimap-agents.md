@@ -16,7 +16,7 @@ enemies, allies, NPCs, and dead agents apart?
 | Publishing cost | **Feasible** | Measure the production reader in a crowded outpost. |
 | No stale agents | **Feasible by design** | Refusal tests and a live map change. |
 | Direction with a hidden Compass | **Supported live** | Repeat with the production command. |
-| Hide the native Compass | **Open** | Find and certify the native call. |
+| Hide the native Compass | **Built, not run live** | Confirm the window number and the return of the Compass. |
 
 ## Input and sources
 
@@ -134,8 +134,17 @@ measured at the same direction.
 
 ## Hiding the native Compass
 
-GWToolbox++ hides the Compass frame with a native frame-visibility call. gwonmac
-has no such command. A hidden Compass has these consequences here:
+GWToolbox++ hides the Compass with `SetWindowVisible(WindowID_Compass, false)`. In the
+9e50 client this is function 10814 `(window, visible)`. It writes the visible bit of
+the window preference, marks the preferences as changed, and sends UI message
+0x10000144. An equal value changes nothing. The number 7 for the Compass comes from
+GWCA `UIMgr.h`; it is not proved in the client. The live check must confirm it.
+
+The game selects a manual target with function 7357 `(agent)`, which calls the selector 7329
+`(manual, automatic)` with the current automatic target. The selector stops the game when
+the agent is gone, so the command first asks function 8382 for the agent record.
+
+A hidden Compass has these consequences here:
 
 - The transform copies the camera direction from the native CompassMap update.
   In the live session this update continued while the frame was hidden.
@@ -145,8 +154,7 @@ has no such command. A hidden Compass has these consequences here:
 
 ## Next questions
 
-1. Which native call hides and restores the frame, and does the player's saved
-   window layout stay unchanged?
+1. Does the Compass keep its saved position after it is hidden and shown again?
 2. Which agents have allegiance 2 and 4 in live play?
 3. Does the dead bit clear after a resurrection?
 4. Does any outpost exceed 256 living agents? The largest observed count is 102.

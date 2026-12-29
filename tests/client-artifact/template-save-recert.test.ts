@@ -208,6 +208,7 @@ test("the template-save verifier makes a fail-closed decision for a real client"
     chatPrint: false,
     progressObservation: false,
     agentObservation: false,
+    minimapActions: false,
   });
   const verifyFeatureMutation = (candidate: Uint8Array) =>
     verifyLocalClientBytes(candidate, withoutCharacterSwitch);
@@ -235,6 +236,7 @@ test("the template-save verifier makes a fail-closed decision for a real client"
     chatPrint: true,
     progressObservation: true,
     agentObservation: true,
+    minimapActions: true,
   } satisfies EnhancementCapabilities);
   // If this is a statically shipped build, the shape locator must still
   // reproduce that record exactly. Unknown builds are intentionally decided
@@ -380,6 +382,7 @@ test("the template-save verifier makes a fail-closed decision for a real client"
     chatPrint: false,
     progressObservation: false,
     agentObservation: false,
+    minimapActions: false,
   } satisfies EnhancementCapabilities);
   assert.deepEqual(addressDecision.reasons, []);
   const addressTemplateBuild = addressDecision.templateSaveBuild;
@@ -412,6 +415,7 @@ test("the template-save verifier makes a fail-closed decision for a real client"
     chatPrint: false,
     progressObservation: false,
     agentObservation: false,
+    minimapActions: false,
   } satisfies EnhancementCapabilities);
 
   const areaInfo = playRegionLocation.playRegionLayout.areaInfo;
