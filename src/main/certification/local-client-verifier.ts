@@ -653,7 +653,7 @@ function deriveEnhancementBuild(
     : null;
   const includePreGame = requestedCapabilities.preGameControls
     && preGameControls !== null;
-  const wantsLocal = requestedCapabilities.whisperChat || requestedCapabilities.resignAction || requestedCapabilities.minimapActions || requestedCapabilities.chatPrint || requestedCapabilities.partyObservation
+  const wantsLocal = requestedCapabilities.whisperChat || requestedCapabilities.resignAction || requestedCapabilities.minimapActions || requestedCapabilities.agentObservation || requestedCapabilities.chatPrint || requestedCapabilities.partyObservation
     || requestedCapabilities.teamApply
     || requestedCapabilities.travelAction
     || requestedCapabilities.xunlaiAction
@@ -742,7 +742,8 @@ function deriveEnhancementBuild(
   // Display-only: a changed reader withdraws only agentObservation.
   const agentObservation = requestedCapabilities.agentObservation
     ? isolatedProof(() => deriveAgentObservation(context.moduleView())) : null;
-  const includeAgents = agentObservation !== null && includePlayRegion && observationLocated;
+  const includeAgents = agentObservation !== null && includePlayRegion && observationLocated
+    && locatedLocal?.uiDispatcher != null;
   const resignAction = requestedCapabilities.resignAction
     ? deriveResignAction(context.moduleView()) : null;
   const includeResign = resignAction !== null && includePlayRegion
@@ -848,7 +849,7 @@ function deriveEnhancementBuild(
   });
   const localContributes = includeParty || includeTeam || includeTravel
     || includeXunlai || includeAliases || includeChatFiltering
-    || includeCharacterSwitch || includeQuickItemMove || includePlayerEffects || includeResign || includeMinimapActions;
+    || includeCharacterSwitch || includeQuickItemMove || includePlayerEffects || includeResign || includeMinimapActions || includeAgents;
   const source = includeCursor
     ? locatedCursor
     : includePlayRegion

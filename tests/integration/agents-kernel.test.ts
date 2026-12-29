@@ -239,3 +239,35 @@ test("a crowd beyond the limit is cut and marked", async () => {
   if (ready.status !== "ready") return;
   assert.deepEqual([ready.agents.length, ready.truncated, ready.agents.at(-1)?.id], [256, true, 265]);
 });
+
+test("pings and drawings are copied when the game announces them", async () => {
+  const { kernel, state } = await fixture([SELF]);
+  const payload = 0x2a_0000;
+  const points = payload + 0x100;
+  const announce = (message: number, words: readonly number[]) => {
+    words.forEach((word, index) => kernel.view.setInt32(payload + index * 4, word, true));
+    kernel.uiEvent(message, payload, 0);
+  };
+  const marks = () => {
+    kernel.tick();
+    const ready = state();
+    return ready.status === "ready" ? ready.marks : assert.fail(ready.reason);
+  };
+  [10, -20, 11, -21].forEach((word, index) => kernel.view.setInt32(points + index * 4, word, true));
+  announce(0x1000_009e, [7, 3, 2, points]);
+  announce(0x1000_009f, [1, 2, 0x00ff_8800, 0]);
+  const drawing = { id: 1, player: 7, session: 3, points: [{ x: 960, y: -1_920 }, { x: 1_056, y: -2_016 }] };
+  const ping = { id: 2, player: null, session: 0x00ff_8800, points: [{ x: 96, y: 192 }] };
+  assert.deepEqual(marks(), [drawing, ping]);
+  // Another message, no player, no points, too many points, and a list outside memory.
+  announce(0x1000_009d, [7, 3, 2, points]);
+  announce(0x1000_009e, [0, 3, 2, points]);
+  announce(0x1000_009e, [7, 3, 0, points]);
+  announce(0x1000_009e, [7, 3, 17, points]);
+  announce(0x1000_009e, [7, 3, 2, 0x7fff_fff0]);
+  assert.deepEqual(marks(), [drawing, ping]);
+  kernel.view.setUint32(ADDRESSES.areaInfo + 133 * 0x7c + 0x10, 1, true);
+  announce(0x1000_009e, [7, 3, 2, points]);
+  kernel.view.setUint32(ADDRESSES.areaInfo + 133 * 0x7c + 0x10, 0, true);
+  assert.deepEqual(marks(), [drawing, ping], "nothing is copied in PvP");
+});

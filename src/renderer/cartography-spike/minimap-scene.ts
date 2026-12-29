@@ -16,6 +16,7 @@ import type { NearbyAgent } from "../companion-agent-snapshot.js";
 import type { CompassRangeSelection } from "./compass-range-layer.js";
 import type { MaskTransform } from "./map-projections.js";
 import type { MinimapGroundPlace } from "./minimap-ground.js";
+import type { MinimapMarks } from "./minimap-marks.js";
 
 export type MinimapDirection = Readonly<{ x: number; y: number }>;
 export const MINIMAP_NORTH: MinimapDirection = Object.freeze({ x: 0, y: 1 });
@@ -49,6 +50,8 @@ export type MinimapScene = Readonly<{
   /** Areas of spirits, stronger toward the edge. */
   areas: readonly Readonly<{ x: number; y: number; radius: number; color: string }>[];
   dots: readonly MinimapDot[];
+  /** `wave` goes from 0 to 1 while the ring grows to `reach`. */
+  pings: readonly Readonly<{ x: number; y: number; size: number; reach: number; wave: number; color: string }>[];
   /** The way to the objective, from the player. */
   route: readonly Readonly<{ x: number; y: number }>[];
   objective: MinimapObjective | null;
@@ -100,6 +103,9 @@ const CROSS_UNITS = 150;
 const RETURN_DELAY_MS = 1_000;
 /** World units between a Control-click and the character it selects. */
 const SELECT_UNITS = 600;
+const PING_UNITS = 192;
+const PING_REACH_UNITS = 1_000;
+const DRAWING = "#ffffff";
 const AREA_COLORS = Object.freeze({
   "edge-of-extinction": "#00ff00", "quickening-zephyr": "#0000ff", winnowing: "#00ffff",
 });
@@ -151,6 +157,7 @@ export function projectMinimap(input: Readonly<{
   escape: boolean;
   /** Where a shadow step returns the player. */
   returnPlace: Readonly<{ x: number; y: number }> | null;
+  marks: MinimapMarks;
 }>): MinimapScene | null {
   const length = Math.hypot(input.direction.x, input.direction.y);
   if (![input.size, input.range, length, input.player.x, input.player.y, input.pan.x, input.pan.y].every(Number.isFinite)
@@ -262,6 +269,15 @@ export function projectMinimap(input: Readonly<{
       if (distance > 0 && distance < CAST_UNITS) line(away(260), away(460), ESCAPE, 1);
     }
   }
+  for (const { from, to, opacity } of input.marks.strokes) line(place(from), place(to), DRAWING, opacity);
+  // The ring grows twice as fast in the first second. A ping outside the range stays at the edge.
+  const pings = input.marks.pings.map(({ x, y, ageMs, color }) => {
+    const mark = questMark({ x, y });
+    return Object.freeze({
+      x: mark.x, y: mark.y, color, size: Math.max(MIN_RADIUS * 2, PING_UNITS * scale), reach: PING_REACH_UNITS * scale,
+      wave: (ageMs < 1_000 ? ageMs * 2 : ageMs) % 1_000 / 1_000,
+    });
+  });
   if (input.returnPlace !== null) {
     const { right, down } = place(input.returnPlace);
     rings.push(ring(center + right, center + down, EARSHOT_UNITS, RETURN, RETURN_OPACITY));
@@ -287,6 +303,7 @@ export function projectMinimap(input: Readonly<{
   return Object.freeze({
     shape: input.shape, lines: Object.freeze(lines), letters: Object.freeze(letters),
     center, radius, ground, rings: Object.freeze(rings), areas: Object.freeze(areas), dots: Object.freeze(dots),
+    pings: Object.freeze(pings),
     route: Object.freeze(route), objective, quests: Object.freeze([...others.values()].map(questMark)),
     cross: input.pan.x === 0 && input.pan.y === 0 ? null : CROSS_UNITS * scale,
     north: Object.freeze({ ...edgeOf(0, 1, 0), angle: Math.atan2(-sin, cos) }),

@@ -529,6 +529,8 @@ export interface KnownEnhancementBuild {
       targetFilter: AgentFieldAccessor;
       classRecord: AgentFieldAccessor;
       profession: AgentFieldAccessor;
+      compassDraw: AgentFieldAccessor;
+      compassPing: AgentFieldAccessor;
     }>;
   }>;
   /**
@@ -769,7 +771,7 @@ export function supportedEnhancementCapabilities(
       && build.chatFiltering !== undefined && build.chatPrint !== undefined,
     progressObservation: playRegionObservation && observationBase
       && build.progressObservation !== undefined,
-    agentObservation: playRegionObservation && observationBase
+    agentObservation: playRegionObservation && observationBase && build.uiDispatcher !== undefined
       && build.agentObservation !== undefined,
   });
   // Evidence locators decide only what they proved. The shared registry owns

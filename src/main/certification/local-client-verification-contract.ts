@@ -242,7 +242,7 @@ export interface LocalFeatureCertificateMap {
   readonly progressObservation: Readonly<{ core: EnhancementProofCore }>
     & RequiredBuildFact<"playRegionObservation" | "observationBase" | "progressObservation">;
   readonly agentObservation: Readonly<{ core: EnhancementProofCore }>
-    & RequiredBuildFact<"playRegionObservation" | "observationBase" | "agentObservation">;
+    & RequiredBuildFact<"playRegionObservation" | "observationBase" | "uiDispatcher" | "agentObservation">;
   readonly chatAliases: Readonly<{ core: EnhancementProofCore }>
     & RequiredBuildFact<"uiDispatcher" | "chatAliases">;
   readonly skillSlotGeometry: Readonly<{ core: EnhancementProofCore }>
@@ -508,9 +508,9 @@ export function localFeatureVerdictsForBuild(
     : null;
   const agentObservation = effective?.agentObservation && core !== null
       && build?.playRegionObservation !== undefined && build.observationBase !== undefined
-      && build.agentObservation !== undefined
+      && build.uiDispatcher !== undefined && build.agentObservation !== undefined
     ? Object.freeze({ core, playRegionObservation: build.playRegionObservation,
-        observationBase: build.observationBase, agentObservation: build.agentObservation })
+        observationBase: build.observationBase, uiDispatcher: build.uiDispatcher, agentObservation: build.agentObservation })
     : null;
   const chatAliases = effective?.chatAliases && core !== null
       && build?.uiDispatcher !== undefined

@@ -160,7 +160,7 @@ test("the capability registry is the ordered wire vocabulary", () => {
     { id: "nativeHudRendering", requiresAll: [], requiresAny: ["skillSlotGeometry", "effectIconGeometry"], configOwners: [], hooks: [] },
     { id: "chatPrint", requiresAll: ["playRegionObservation", "chatFiltering"], requiresAny: [], configOwners: [], hooks: [] },
     { id: "progressObservation", requiresAll: ["playRegionObservation"], requiresAny: [], configOwners: ["observation", "progress"], hooks: [] },
-    { id: "agentObservation", requiresAll: ["playRegionObservation"], requiresAny: [], configOwners: ["observation", "agents"], hooks: [] },
+    { id: "agentObservation", requiresAll: ["playRegionObservation"], requiresAny: [], configOwners: ["observation", "agents"], hooks: ["ui"] },
     { id: "minimapActions", requiresAll: ["playRegionObservation"], requiresAny: [], configOwners: [], hooks: [] },
   ]);
   assert.deepEqual(
@@ -217,7 +217,8 @@ test("dependency pruning is derived from capability contracts", () => {
       ui: contract.id === "partyObservation"
         || contract.id === "playerEffectObservation"
         || contract.id === "whisperChat"
-        || contract.id === "alcoholObservation",
+        || contract.id === "alcoholObservation"
+        || contract.id === "agentObservation",
     }, contract.id);
   }
 });

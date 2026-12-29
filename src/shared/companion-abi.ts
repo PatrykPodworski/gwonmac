@@ -18,7 +18,7 @@ export const COMPANION_ABI = Object.freeze({
   characterList: Object.freeze({ abi: 2, bytes: 4_632, slots: 64, nameUnits: 20 }),
   alcohol: Object.freeze({ abi: 1, bytes: 32 }),
   progress: Object.freeze({ abi: 1, bytes: 18_616, missionSets: 4, titles: 3, areaRows: 900, areaWords: 5 }),
-  agents: Object.freeze({ abi: 1, bytes: 7_480, records: 256 }),
+  agents: Object.freeze({ abi: 1, bytes: 9_788, records: 256 }),
   playerEffects: Object.freeze({ abi: 1, bytes: 1_572, records: 64 }),
   effectIcons: Object.freeze({ abi: 2, bytes: 1_340, records: 64 }),
 });

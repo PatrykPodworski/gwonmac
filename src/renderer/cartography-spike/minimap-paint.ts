@@ -159,6 +159,17 @@ export function paintMinimap(
   };
   for (const quest of scene.quests) paintQuest(quest, OTHER_QUEST);
   if (scene.objective !== null) paintQuest(scene.objective, QUEST);
+  context.lineWidth = 2;
+  for (const { x, y, size, reach, wave, color } of scene.pings) {
+    context.fillStyle = `${color}68`;
+    circle(x, y, size);
+    context.fill();
+    context.strokeStyle = color;
+    context.globalAlpha = now === null ? 1 : 1 - wave;
+    circle(x, y, Math.max(size, reach * (now === null ? 0.5 : wave)));
+    context.stroke();
+  }
+  context.globalAlpha = 1;
   context.font = "bold 13px sans-serif";
   context.textAlign = "center";
   context.textBaseline = "middle";

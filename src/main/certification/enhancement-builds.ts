@@ -2800,6 +2800,18 @@ const REVIEWED_BUILDS: readonly KnownEnhancementBuild[] =
             results: Object.freeze(["i32"] as const),
             bodySha256: "f3a7095a195088c85055e854d7891297b2559679b98092bc83ecf6e9975e34ec",
           }),
+          compassDraw: Object.freeze({
+            functionIndex: 9002,
+            params: Object.freeze(["i32", "i32", "i32", "i32"] as const),
+            results: Object.freeze([] as const),
+            bodySha256: "c3a0f59464499942f53fc6653815a8883ec1083eeea172871a9b2474882171ed",
+          }),
+          compassPing: Object.freeze({
+            functionIndex: 9003,
+            params: Object.freeze(["i32", "i32", "i32"] as const),
+            results: Object.freeze([] as const),
+            bodySha256: "e919bcb8af990c4a3fe57cb3437d9fb9b43004b6915302273cdb1228628e52de",
+          }),
         }),
       }),
       // The producer's `chat.valid-message` call (TextValidateCoded). Local chat

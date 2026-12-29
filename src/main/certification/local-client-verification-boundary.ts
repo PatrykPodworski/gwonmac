@@ -756,7 +756,7 @@ function isAutomaticSemanticBuild(
       && isDeepStrictEqual(build.progressObservation!.layout, baseline.progressObservation.layout)
       && isDeepStrictEqual(withoutIndices(build.progressObservation!.accessors),
         withoutIndices(baseline.progressObservation.accessors))))) return false;
-  if (build.agentObservation !== undefined && (!build.playRegionObservation || !build.observationBase
+  if (build.agentObservation !== undefined && (!build.playRegionObservation || !build.observationBase || !build.uiDispatcher
     || !isAgentObservationProof(build.agentObservation))) return false;
   if (build.quickItemMove !== undefined && !ENHANCEMENT_BUILDS.some(baseline =>
     baseline.sha256 === build.sha256

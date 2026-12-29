@@ -12,7 +12,7 @@ type Input = Parameters<typeof projectMinimap>[0];
 /** 200 px wide with a 1,000 unit radius: 10 world units per pixel. */
 const scene = (value: Partial<Input>) => projectMinimap({
   size: 200, range: 1_000, direction: { x: 0, y: 1 }, player,
-  pan: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, route: null, quests: [], ranges: [], theme: "color", ground: null, shape: "circle", letters: false, marked: new Set(), escape: false, returnPlace: null, ...value,
+  pan: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, route: null, quests: [], ranges: [], theme: "color", ground: null, shape: "circle", letters: false, marked: new Set(), escape: false, returnPlace: null, marks: { pings: [], strokes: [] }, ...value,
 })!;
 /** The last dot is always the player. */
 const dotsOf = (value: Partial<Input>) => scene(value).dots.slice(0, -1);
@@ -128,7 +128,7 @@ test("the edge arrow matches a live Compass reading", () => {
   // 2026-12-29: the native arrow stood at (0.76, -0.65) from the Compass center.
   const { x, y } = projectMinimap({
     size: 200, range: 5_000, direction: { x: -0.75199, y: -0.65561 }, player: { ...player, x: 9_248, y: 12_379 },
-    pan: { x: 0, y: 0 }, objective: { x: -23_172, y: 17_315 }, targetId: null, route: null, quests: [], agents: [], ranges: [], theme: "color", ground: null, shape: "circle", letters: false, marked: new Set(), escape: false, returnPlace: null,
+    pan: { x: 0, y: 0 }, objective: { x: -23_172, y: 17_315 }, targetId: null, route: null, quests: [], agents: [], ranges: [], theme: "color", ground: null, shape: "circle", letters: false, marked: new Set(), escape: false, returnPlace: null, marks: { pings: [], strokes: [] },
   })!.objective!;
   assert.deepEqual([Math.round((x - 100) / 0.95), Math.round((y - 100) / 0.95)], [76, -65]);
 });
@@ -143,7 +143,7 @@ test("range rings scale with the minimap and leave when they no longer fit", () 
 });
 
 test("invalid geometry draws nothing", () => {
-  assert.equal(projectMinimap({ size: 200, range: 1_000, direction: { x: 0, y: 0 }, player, pan: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, route: null, quests: [], ranges: [], theme: "color", ground: null, shape: "circle", letters: false, marked: new Set(), escape: false, returnPlace: null }), null);
+  assert.equal(projectMinimap({ size: 200, range: 1_000, direction: { x: 0, y: 0 }, player, pan: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, route: null, quests: [], ranges: [], theme: "color", ground: null, shape: "circle", letters: false, marked: new Set(), escape: false, returnPlace: null, marks: { pings: [], strokes: [] } }), null);
   assert.deepEqual(dotsOf({}), []);
 });
 
@@ -173,6 +173,16 @@ test("a place on the screen gives the nearest character within 600 units", () =>
   assert.equal(characterAt(view, [far, agent({ id: 5, x: 5_600, y: -2_900 }),
     agent({ id: 6, x: 5_500, y: -2_900, kind: "item" })]), 5);
   assert.equal(characterAt(view, [agent({ x: 5_500, y: -2_300 })]), null);
+});
+
+test("a drawing follows the ground, and a far ping stays at the edge with a growing ring", () => {
+  const { lines, pings } = scene({ marks: {
+    strokes: [{ from: { x: 5_000, y: -3_000 }, to: { x: 5_500, y: -3_000 }, opacity: 0.5 }],
+    pings: [{ x: 9_000, y: -3_000, ageMs: 250, color: "#ff0000" }, { x: 5_000, y: -3_000, ageMs: 1_250, color: "#00ff00" }],
+  } });
+  assert.deepEqual(lines, [{ x1: 100, y1: 100, x2: 150, y2: 100, color: "#ffffff", opacity: 0.5 }]);
+  assert.deepEqual(pings.map(({ x, y, reach, wave, color }) => [x, y, reach, wave, color]),
+    [[195, 100, 100, 0.5, "#ff0000"], [100, 100, 100, 0.25, "#00ff00"]]);
 });
 
 test("the view waits one second, then returns to a moving player faster and faster", () => {

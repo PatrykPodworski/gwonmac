@@ -1004,6 +1004,9 @@ pub unsafe extern "C" fn companion_dispatch(kind: u32, a: u32, b: u32, c: u32, d
                 if ACTIVE_FEATURES & FEATURE_PLAYER_EFFECT_OBSERVATION != 0 {
                     player_effects::observe_ui(layout, a);
                 }
+                if ACTIVE_FEATURES & FEATURE_AGENT_OBSERVATION != 0 {
+                    agents::observe_ui(layout, a, b);
+                }
             }
         }
         DISPATCH_WHISPER_SEND_GATE => {

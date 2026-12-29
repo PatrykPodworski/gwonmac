@@ -1,6 +1,6 @@
 //! Bounded publication of the agents around the current player, for the
-//! minimap, and of the quest markers. It publishes positions, facing and
-//! certified state bits, never a name, a pointer or a health value.
+//! minimap, of the quest markers, and of pings and drawings on the Compass. It
+//! publishes positions, facing and certified state bits, never a name, a pointer or a health value.
 //!
 //! Agents are published only in PvE with a known player, so a loading screen
 //! or a PvP map withdraws every one of them. A table header that contradicts
@@ -27,8 +27,6 @@ const HURT_HEALTH: f32 = 0.9;
 /// Edge of Extinction, Quickening Zephyr and Winnowing.
 const AREA_SPIRITS: [u32; 3] = [2_927, 2_937, 2_926];
 
-/// One quest-log record. The proved "set active quest" function searches the
-/// log with this stride and tests both marker coordinates for infinity.
 /// One class record of a non-player character, and the tag of its number.
 const CLASS_BYTES: u32 = 0x30;
 const CLASS_FLAGS: u32 = 0x10;
@@ -38,9 +36,16 @@ const CLASS_TAG: u32 = 0x2000_0000;
 const CLASS_HIDDEN: u32 = 0x1_0000;
 const PROFESSIONS: u32 = 10;
 
+/// One quest-log record. The proved "set active quest" function searches the
+/// log with this stride and tests both marker coordinates for infinity.
 const QUEST_BYTES: u32 = 0x34;
 const QUEST_MARKER: u32 = 0x18;
 const MAX_QUESTS: u32 = 1_024;
+
+/// UI messages of the two proved senders. A drawing carries its player,
+/// session, point count and point list; a ping carries one point and a color.
+const COMPASS_DRAW: u32 = 0x1000_009e;
+const COMPASS_PING: u32 = 0x1000_009f;
 
 unsafe fn snapshot() -> *mut AgentSnapshot {
     unsafe { POINTER as *mut AgentSnapshot }
@@ -273,6 +278,52 @@ pub(crate) unsafe fn initialize(pointer: u32) {
         SEQUENCE = 0;
         publish(0, 0, None);
     }
+}
+
+/// Copies one ping or drawing before the game's message ends.
+pub(crate) unsafe fn observe_ui(layout: Layout, message: u32, payload: u32) {
+    if message != COMPASS_DRAW && message != COMPASS_PING {
+        return;
+    }
+    if !matches!(unsafe { resolve_game(layout) }, GameState::Ready { play_region: PLAY_REGION_PVE, .. }) {
+        return;
+    }
+    let _ = unsafe { copy_mark(message, payload) };
+}
+
+unsafe fn copy_mark(message: u32, payload: u32) -> Option<()> {
+    let word = |index: u32| indexed(payload, index, 4).and_then(|at| unsafe { read_u32(at) });
+    let (player, session, count, points) = if message == COMPASS_DRAW {
+        (word(0)?, word(1)?, word(2)?, word(3)?)
+    } else {
+        (0, word(2)?, 1, payload)
+    };
+    if count == 0 || count > MARK_POINTS as u32 || (message == COMPASS_DRAW && player == 0)
+        || points & 3 != 0 || !contains(points, checked_mul(count, 8)?)
+    {
+        return None;
+    }
+    let mut copied = [[0; 2]; MARK_POINTS];
+    for (index, point) in copied.iter_mut().enumerate().take(count as usize) {
+        let axis = |part: u32| indexed(points, index as u32 * 2 + part, 4).and_then(|at| unsafe { read_u32(at) });
+        *point = [axis(0)?, axis(1)?];
+    }
+    let target = unsafe { snapshot() };
+    let id = unsafe { (*target).mark_count }.wrapping_add(1).max(1);
+    let next = unsafe { SEQUENCE }.wrapping_add(2) & !1;
+    unsafe {
+        let slot = addr_of_mut!((*target).marks[(id as usize - 1) % MARK_RECORDS]);
+        write_volatile(addr_of_mut!((*target).sequence), next.wrapping_sub(1));
+        write_volatile(addr_of_mut!((*slot).points), copied);
+        write_volatile(addr_of_mut!((*slot).id), id);
+        write_volatile(addr_of_mut!((*slot).player), player);
+        write_volatile(addr_of_mut!((*slot).session), session);
+        write_volatile(addr_of_mut!((*slot).count), count);
+        write_volatile(addr_of_mut!((*target).mark_count), id);
+        write_volatile(addr_of_mut!((*target).sequence), next);
+        SEQUENCE = next;
+    }
+    Some(())
 }
 
 pub(crate) unsafe fn tick(layout: Layout) {

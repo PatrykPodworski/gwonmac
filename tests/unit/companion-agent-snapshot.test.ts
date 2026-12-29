@@ -6,10 +6,10 @@ import { readCompanionAgents } from "../../src/renderer/companion-agent-snapshot
 import { clearMinimapAgents, readMinimapAgents, updateMinimapAgents } from "../../src/renderer/minimap-agent-state.ts";
 
 const POINTER = 64;
-type Fields = Partial<{ sequence: number; magic: number; flags: number; mapId: number; count: number; state: number; x: number; objectiveX: number; facingX: number; quests: number; questX: number }>;
+type Fields = Partial<{ sequence: number; magic: number; flags: number; mapId: number; count: number; state: number; x: number; objectiveX: number; facingX: number; quests: number; questX: number; marks: number; markX: number; markLength: number }>;
 
 function publication(fields: Fields = {}): ArrayBuffer {
-  const { sequence = 4, magic = 0x4147_5747, flags = 1, mapId = 81, count = 1, state = 3, x = 12.5, objectiveX = 30, facingX = -0.5, quests = 0, questX = 5 } = fields;
+  const { sequence = 4, magic = 0x4147_5747, flags = 1, mapId = 81, count = 1, state = 3, x = 12.5, objectiveX = 30, facingX = -0.5, quests = 0, questX = 5, marks = 0, markX = 2, markLength = 2 } = fields;
   const buffer = new ArrayBuffer(POINTER + COMPANION_ABI.agents.bytes);
   const view = new DataView(buffer, POINTER);
   view.setUint32(0, magic, true);
@@ -36,6 +36,11 @@ function publication(fields: Fields = {}): ArrayBuffer {
   view.setFloat32(328, facingX, true);
   view.setFloat32(332, 0.5, true);
   view.setUint32(336, 1_234, true);
+  view.setUint32(7_480, marks, true);
+  for (let id = Math.max(1, marks - 15); id <= marks; id += 1) {
+    const at = 7_484 + (id - 1) % 16 * 144;
+    [id, id % 2 * 9, 3, markLength, markX, -1, 4, 5].forEach((word, index) => view.setInt32(at + index * 4, word, true));
+  }
   return buffer;
 }
 
@@ -46,12 +51,28 @@ test("a complete publication decodes the player and each agent", () => {
       id: 7, x: 12.5, y: -3, facing: { x: -0.5, y: 0.5 }, kind: "ally",
       dead: true, player: true, boss: true, quest: false, hurt: false, spirit: "quickening-zephyr", profession: 6, model: 1_234,
     }],
+    marks: [],
   });
   const kindOf = (state: number) => {
     const decoded = readCompanionAgents(publication({ state }), POINTER);
     return decoded.status === "ready" && decoded.agents[0]?.kind;
   };
   assert.deepEqual([kindOf(3), kindOf(7), kindOf(8)], ["enemy", "item", "gadget"]);
+});
+
+test("marks come in order, also after the ring starts again, and a bad drawing is skipped", () => {
+  const marksOf = (fields: Fields) => {
+    const decoded = readCompanionAgents(publication(fields), POINTER);
+    return decoded.status === "ready" ? decoded.marks : decoded.reason;
+  };
+  assert.deepEqual(marksOf({ marks: 2 }), [
+    { id: 1, player: 9, session: 3, points: [{ x: 192, y: -96 }, { x: 384, y: 480 }] },
+    { id: 2, player: null, session: 3, points: [{ x: 192, y: -96 }, { x: 384, y: 480 }] },
+  ]);
+  const ring = marksOf({ marks: 20 });
+  assert.deepEqual(typeof ring !== "string" && ring.map(({ id }) => id), [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+  assert.deepEqual(marksOf({ marks: 1, markX: 2_000_000_000 }), []);
+  assert.equal(marksOf({ marks: 1, markLength: 17 }), "snapshot");
 });
 
 test("the objective is read only when the kernel marks it", () => {

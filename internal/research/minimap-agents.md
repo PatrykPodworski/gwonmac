@@ -152,6 +152,16 @@ A hidden Compass has these consequences here:
   They disappear when its frame is not visible.
 - Compass terrain and ranges draw inside the Compass, so they disappear too.
 
+- The hero flag buttons belong to the Compass window. They also disappear.
+
+## Pings and drawings
+
+The game announces a drawing with UI message 0x1000009e `(player, session, count, points)` and
+its own ping with 0x1000009f `(point, color, muted)`. Functions 9002 and 9003 send them. One step
+of a point is 96 world units in GWToolbox++; the live check must confirm this scale. A drawing with
+one point in a new session is a ping. A call on an agent is a packet without a UI message, so it is
+not covered.
+
 ## Next questions
 
 1. Does the Compass keep its saved position after it is hidden and shown again?

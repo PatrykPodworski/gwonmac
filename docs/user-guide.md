@@ -191,7 +191,8 @@ Purple marks show where Heart of Shadow and similar skills take you. Assign **Ma
 to a key to keep a target visible. The minimap can also be square.
 Select **Adjust position and size** to drag it or pull its corner.
 Select its lock when you are done. The game's Compass is hidden while the minimap is
-on. Turn off **Hide the game Compass** to keep both.
+on. Turn off **Hide the game Compass** to keep both. The minimap shows the pings and drawings of
+your party, but you need the Compass to make your own or to place hero flags.
 
 Choose Cartographer, Synthwave, or Monochrome. Custom styles can change colors,
 line widths, patterns, unseen-cell markers, and inspection ranges. A normal

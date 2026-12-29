@@ -15,6 +15,9 @@ const KNOWN_FLAGS = FLAGS.ready | FLAGS.loading | FLAGS.truncated | FLAGS.object
 const QUEST_LIMIT = 32;
 const RECORDS_AT = 312;
 const RECORD_BYTES = 28;
+const MARKS = Object.freeze({ count: 7_480, slots: 7_484, limit: 16, bytes: 144, points: 16 });
+/** World units of one step on the Compass, as GWToolbox++ uses it. */
+const MARK_UNITS = 96;
 const STATE = Object.freeze({ dead: 1 << 8, player: 1 << 9, boss: 1 << 10, quest: 1 << 11, hurt: 1 << 12 });
 const SPIRIT_SHIFT = 16;
 const PROFESSION_SHIFT = 24;
@@ -46,6 +49,15 @@ export type NearbyAgent = Readonly<{
   /** The creature number; zero for a player or a thing. */
   model: number;
 }>;
+/** One ping, or a part of one drawing, on the Compass. */
+export type CompassMark = Readonly<{
+  /** Grows with each mark. */
+  id: number;
+  /** Null for a ping of the game itself. */
+  player: number | null;
+  session: number;
+  points: readonly Direction[];
+}>;
 export type NearbyAgentState =
   | Readonly<{ status: "waiting"; reason: "loading" | "unavailable" | "snapshot" }>
   | Readonly<{
@@ -60,6 +72,7 @@ export type NearbyAgentState =
       /** The map holds more agents than one publication can carry. */
       truncated: boolean;
       agents: readonly NearbyAgent[];
+      marks: readonly CompassMark[];
     }>;
 
 const waiting = (reason: Extract<NearbyAgentState, { status: "waiting" }>["reason"]): NearbyAgentState =>
@@ -116,10 +129,24 @@ export function readCompanionAgents(buffer: ArrayBuffer, pointer: number): Nearb
       quest: (state & STATE.quest) !== 0, hurt: (state & STATE.hurt) !== 0,
     }));
   }
+  const newest = view.getUint32(MARKS.count, true);
+  const marks: CompassMark[] = [];
+  for (let id = Math.max(1, newest - MARKS.limit + 1); id <= newest; id += 1) {
+    const at = MARKS.slots + (id - 1) % MARKS.limit * MARKS.bytes;
+    const length = view.getUint32(at + 12, true);
+    if (view.getUint32(at, true) !== id || length === 0 || length > MARKS.points) return waiting("snapshot");
+    const points = Array.from({ length }, (_, index) => Object.freeze({
+      x: view.getInt32(at + 16 + index * 8, true) * MARK_UNITS, y: view.getInt32(at + 20 + index * 8, true) * MARK_UNITS,
+    }));
+    // Other players choose these points, so one bad drawing must not hide the minimap.
+    if (!points.every(({ x, y }) => validPosition(x) && validPosition(y))) continue;
+    const player = view.getUint32(at + 4, true);
+    marks.push(Object.freeze({ id, player: player === 0 ? null : player, session: view.getUint32(at + 8, true), points: Object.freeze(points) }));
+  }
   if (view.getUint32(8, true) !== sequence) return waiting("snapshot");
   return Object.freeze({
     status: "ready", sequence, mapId, player, objective, quests: Object.freeze(quests),
-    truncated: (flags & FLAGS.truncated) !== 0, agents: Object.freeze(agents),
+    truncated: (flags & FLAGS.truncated) !== 0, agents: Object.freeze(agents), marks: Object.freeze(marks),
   });
 }
 

@@ -1,8 +1,9 @@
 /**
  * Proves the fields the minimap reader copies: side, login number, state bits,
- * facing, health and class of a living agent, and the quest log.
+ * facing, health and class of a living agent, the quest log, and the messages
+ * that carry pings and drawings.
  *
- * Eleven official functions use these fields with known meaning. Each role below
+ * Thirteen official functions use these fields with known meaning. Each role below
  * names its own. The field offsets stay inside each reviewed fingerprint, so
  * only calls and static addresses can move. A changed function withdraws the minimap agents only.
  */
@@ -102,10 +103,21 @@ const PROFESSION_ROLE = semanticRole(57,
   "edd387c1cc595ece24b1d17f4d903896074849d914d824ce08ebfd81f4f84384",
   inOrder(spans("function-index", [28], "profession.class")), ["i32", "i32"], ["i32"]);
 
+/** Sends UI message 0x1000009e with a player, a session, a count and a point list. */
+const COMPASS_DRAW_ROLE = semanticRole(76,
+  "7ff2846c27fa916d1a8c615a79b09766d541be4770bc6ea7dcc7e57bd3bd5a24",
+  inOrder(spans("function-index", [59], "compass-mark.send")), ["i32", "i32", "i32", "i32"], []);
+
+/** Sends UI message 0x1000009f with one point, a color and a sound switch. */
+const COMPASS_PING_ROLE = semanticRole(79,
+  "7c875b8c3cdfdaf50b65bcd62cde0a7abd68c79c61497936463f29d8534103ac",
+  inOrder(spans("function-index", [62], "compass-mark.send")), ["i32", "i32", "i32"], []);
+
 const ROLES = Object.freeze({ side: SIDE_ROLE, nameColor: NAME_COLOR_ROLE, deadStatus: DEAD_STATUS_ROLE,
   setActiveQuest: SET_ACTIVE_QUEST_ROLE, runDirection: RUN_DIRECTION_ROLE,
   displayedHealth: DISPLAYED_HEALTH_ROLE, bossGlow: BOSS_GLOW_ROLE, questMarker: QUEST_MARKER_ROLE,
-  targetFilter: TARGET_FILTER_ROLE, classRecord: CLASS_RECORD_ROLE, profession: PROFESSION_ROLE });
+  targetFilter: TARGET_FILTER_ROLE, classRecord: CLASS_RECORD_ROLE, profession: PROFESSION_ROLE,
+  compassDraw: COMPASS_DRAW_ROLE, compassPing: COMPASS_PING_ROLE });
 /** The offsets inside the fingerprints. The kernel owns the state bits and the quest record. */
 const LAYOUT: Proof["layout"] = Object.freeze({
   agentStatus: 0x13c, agentLoginNumber: 0x184, agentAllegiance: 0x1b5,
@@ -143,6 +155,9 @@ export function deriveAgentObservation(module: ModuleShape): Proof | null {
   const profession = functionBody(module, located.profession.functionIndex);
   if (soleValue(valuesForRole(filter, TARGET_FILTER_ROLE), "target-filter.class") !== located.classRecord.functionIndex
     || soleValue(valuesForRole(profession, PROFESSION_ROLE), "profession.class") !== located.classRecord.functionIndex) return null;
+  const sender = (name: "compassDraw" | "compassPing") => soleValue(
+    valuesForRole(functionBody(module, located[name].functionIndex), ROLES[name]), "compass-mark.send");
+  if (sender("compassDraw") !== sender("compassPing")) return null;
   const assertion = soleValue(valuesForRole(dead, DEAD_STATUS_ROLE), "dead-status.assertion");
   if (staticCStringHash(module, assertion) !== DEAD_ASSERTION_SHA256) return null;
   return Object.freeze({

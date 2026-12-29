@@ -17,6 +17,7 @@ import {
 import type { NearbyAgent } from "../companion-agent-snapshot.js";
 import { createNonActivatingSurface } from "../non-activating-surface.js";
 import type { CompassRangeSelection } from "./compass-range-layer.js";
+import type { MinimapMarks } from "./minimap-marks.js";
 import { createMinimapGround, type MinimapGround } from "./minimap-ground.js";
 import { paintMinimap } from "./minimap-paint.js";
 import { characterAt, panAfterDrag, projectMinimap, returnPan, type MinimapDirection } from "./minimap-scene.js";
@@ -44,6 +45,7 @@ export type MinimapContent = Readonly<{
   marked: ReadonlySet<number>;
   escape: boolean;
   returnPlace: Readonly<{ x: number; y: number }> | null;
+  marks: MinimapMarks;
   /** Pathing trapezoids of this map; the same array while the map does not change. */
   corners: Float32Array | null;
 }>;
@@ -353,7 +355,7 @@ export function createMinimapOverlay(
       const scene = projectMinimap({
         size, range: current()!.range, direction: content.direction, player: content.player, pan,
         agents: content.agents, targetId: content.targetId, objective: content.objective, route: content.route, quests: content.quests, ranges: content.ranges, theme: content.theme,
-        ground, shape: content.shape, letters: content.letters, marked: content.marked, escape: content.escape, returnPlace: content.returnPlace,
+        ground, shape: content.shape, letters: content.letters, marked: content.marked, escape: content.escape, returnPlace: content.returnPlace, marks: content.marks,
       });
       if (scene === null) { hide(); return; }
       const dpr = view.devicePixelRatio;

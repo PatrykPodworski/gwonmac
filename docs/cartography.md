@@ -259,10 +259,10 @@ The companion kernel publishes at most 256 agents, characters first. Each has a
 position, a facing, a kind, and state bits: dead, player, boss, quest giver, and
 90% health or less. Three area spirits have a number. A character also has its profession, and a
 non-player its creature number. The kernel skips a character that the game's own target filter hides.
-It also publishes at most 32 markers of other quests. It never publishes a name, a
+It also publishes at most 32 markers of other quests, and the last 16 pings and drawing parts. It never publishes a name, a
 health value, or a pointer. It publishes only in PvE with a known player. A map load, a PvP map, a
 torn publication, or 500 ms without an update hides the minimap. The fields
-are proved from eleven official functions; a changed function withdraws only
+are proved from thirteen official functions; a changed function withdraws only
 `agentObservation`.
 
 | Mark | Meaning |
@@ -286,6 +286,11 @@ shows the direction away from the target. While Shadow Walk or Shadow of Haste i
 shows the place of return, with its earshot ring. The place is the last position before the effect
 started. The skill bar comes from the party observation, and the effects from the player-effect
 observation. The minimap turns the latter on for this.
+
+Pings and drawings of the party on the Compass also show on the minimap. A ping is a red spot with a
+growing ring for three seconds. A drawing is a white line for five seconds. A ping outside the range
+stays at the edge. The kernel copies both from the game's own interface messages, so they also
+arrive while the Compass is hidden. You cannot ping or draw on the minimap: show the Compass for that.
 
 The **Mark target** shortcut gives the current target a yellow mark, or clears it. It has no default key.
 Marks end when the map changes.
@@ -312,6 +317,7 @@ reachability kernel copies. Slanted walls therefore have no steps.
 `cartography-spike/minimap-ground.ts` owns the ground image,
 `cartography-spike/minimap-route.ts` finds the path to the quest,
 `cartography-spike/minimap-player-skills.ts` owns skill marks and marked targets,
+`cartography-spike/minimap-marks.ts` owns the age of pings and drawings,
 `cartography-spike/minimap-paint.ts` paints the scene,
 `minimap-actions.ts` owns the two commands, and
 `cartography-spike/minimap-overlay.ts` owns the window.

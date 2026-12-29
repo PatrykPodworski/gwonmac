@@ -39,6 +39,7 @@ import { readMinimapAgents, readMinimapPlayerSkills } from "../minimap-agent-sta
 import { selectMinimapTarget } from "../minimap-actions.js";
 import { createMinimapOverlay } from "./minimap-overlay.js";
 import { createMarkedTargets, createReturnPlace, hasEscapeSkill } from "./minimap-player-skills.js";
+import { createCompassMarks } from "./minimap-marks.js";
 import { createQuestRoute } from "./minimap-route.js";
 import { MINIMAP_NORTH, type MinimapDirection } from "./minimap-scene.js";
 import {
@@ -162,6 +163,7 @@ export function mountCartographyOverlay(options: Readonly<{
       options.persist({ minimapPlacement: placement, minimapRange: range }), selectMinimapTarget);
     cleanup.push(() => minimap.dispose());
     let minimapDirection: MinimapDirection = MINIMAP_NORTH;
+    const compassMarks = createCompassMarks();
     let previewGridOpacity: number | null = null;
     let previewWalkabilityOpacity: number | null = null;
     const controls = createCartographyOverlayControls({
@@ -716,7 +718,9 @@ export function mountCartographyOverlay(options: Readonly<{
       }
       const instance = state.currentInstance;
       const { effects, skills } = readMinimapPlayerSkills();
+      const marks = compassMarks.update(agents?.mapId ?? null, agents?.marks ?? [], view.performance.now());
       minimap.update(agents === null ? null : {
+        marks,
         direction: settings.minimapRotation === "north" ? MINIMAP_NORTH : minimapDirection,
         player: agents.player,
         agents: agents.agents,

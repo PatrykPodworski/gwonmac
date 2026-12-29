@@ -23,6 +23,7 @@ async function showMinimap(page: Page) {
       direction: { x: 0, y: 1 }, player: { x: 0, y: 0, facing: { x: 0, y: 1 }, dead: false }, ranges: [], targetId: 2, objective: { x: -40_000, y: 0 },
       route: [{ x: 0, y: 0 }, { x: 0, y: -2_500 }, { x: -40_000, y: -2_500 }], theme: "color",
       quests: [], shape: "circle", letters: true, marked: new Set(), escape: false, returnPlace: null,
+      marks: { pings: [], strokes: [{ from: { x: 1_000, y: -3_500 }, to: { x: 3_000, y: -3_500 }, opacity: 1 }] },
       // Ground north of the player, with a slanted west side.
       corners: Float32Array.of(-4_000, 5_000, 5_000, -1_000, 5_000, 0),
       agents: [{ id: 2, x: 2_500, y: 0, facing: { x: 1, y: 0 }, kind: "enemy", dead: false, player: false,
@@ -76,6 +77,10 @@ test("the minimap moves, resizes, zooms, locks and stays in place", async () => 
     expect(await color(page, 0.6, 0.6)).not.toEqual([153, 153, 153]);
     // The far objective to the west is an arrow at the left edge.
     expect(await color(page, 0.02, 0.5)).toEqual([34, 239, 34]);
+
+    // A drawing 3,500 units south, east of the player.
+    expect((await color(page, 0.7, 0.85)).every((channel) => channel > 220)).toBe(true);
+    expect((await color(page, 0.7, 0.88)).every((channel) => channel > 220)).toBe(false);
 
     // The route goes 2,500 units south, then west.
     expect(await color(page, 0.5, 0.65)).toEqual([34, 239, 34]);

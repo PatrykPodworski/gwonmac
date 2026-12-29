@@ -208,13 +208,13 @@ const CAPABILITY_DEFINITIONS = Object.freeze([
     hooks: [],
   },
   {
-    // Display-only: position, side, dead bit and player flag of nearby living
-    // agents for the minimap. It never gains a command export.
+    // Display-only: nearby agents, quest markers, and pings and drawings on the
+    // Compass for the minimap. It never gains a command export.
     id: "agentObservation",
     requiresAll: ["playRegionObservation"],
     requiresAny: [],
     configOwners: ["observation", "agents"],
-    hooks: [],
+    hooks: ["ui"],
   },
   {
     // Two fixed commands: select one agent as the target, and hide or show the

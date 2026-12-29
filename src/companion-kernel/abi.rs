@@ -105,6 +105,8 @@ pub(crate) const FLAG_AGENTS_LOADING: u32 = 1 << 1;
 pub(crate) const FLAG_AGENTS_TRUNCATED: u32 = 1 << 2;
 pub(crate) const FLAG_AGENTS_OBJECTIVE: u32 = 1 << 3;
 pub(crate) const AGENT_RECORDS: usize = 256;
+pub(crate) const MARK_RECORDS: usize = 16;
+pub(crate) const MARK_POINTS: usize = 16;
 pub(crate) const AGENT_DEAD: u32 = 1 << 8;
 pub(crate) const AGENT_PLAYER: u32 = 1 << 9;
 pub(crate) const AGENT_BOSS: u32 = 1 << 10;
@@ -674,6 +676,20 @@ pub(crate) struct AgentSnapshot {
     pub(crate) quest_count: u32,
     pub(crate) quests: [[f32; 2]; QUEST_RECORDS],
     pub(crate) agents: [AgentRecord; AGENT_RECORDS],
+    /// Number of the newest mark; mark `n` is in slot `(n - 1) % MARK_RECORDS`.
+    pub(crate) mark_count: u32,
+    pub(crate) marks: [MarkRecord; MARK_RECORDS],
+}
+
+/// One ping or a part of one drawing on the Compass, in the game's own units.
+/// `player` is zero for a ping of the game, and `session` is then its color.
+#[repr(C)]
+pub(crate) struct MarkRecord {
+    pub(crate) id: u32,
+    pub(crate) player: u32,
+    pub(crate) session: u32,
+    pub(crate) count: u32,
+    pub(crate) points: [[u32; 2]; MARK_POINTS],
 }
 
 #[repr(C)]
@@ -855,7 +871,7 @@ pub(crate) struct PartySnapshot {
 }
 
 const _: [(); 628] = [(); size_of::<Layout>()];
-const _: [(); 7480] = [(); size_of::<AgentSnapshot>()];
+const _: [(); 9788] = [(); size_of::<AgentSnapshot>()];
 const _: [(); 18616] = [(); size_of::<ProgressSnapshot>()];
 const _: [(); 72] = [(); size_of::<CharacterRecord>()];
 const _: [(); 4632] = [(); size_of::<CharacterListSnapshot>()];
