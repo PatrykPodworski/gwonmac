@@ -1,8 +1,8 @@
 # Minimap agent observation
 
-Status: offline research on branch `feat/minimap` for
+Status: offline research and one live session on branch `feat/minimap` for
 [PatrykPodworski/gwonmac#8](https://github.com/PatrykPodworski/gwonmac/issues/8).
-No live check has run. No production reader exists.
+The live session ran on 29 December 2026. No production reader exists.
 
 Question: can gwonmac publish nearby agents for a separate minimap, and tell
 enemies, allies, NPCs, and dead agents apart?
@@ -11,11 +11,12 @@ enemies, allies, NPCs, and dead agents apart?
 
 | Question | Verdict | Remaining gate |
 | --- | --- | --- |
-| Enemy, ally, NPC, spirit or pet, minion | **Feasible** | Live comparison with name colors. |
-| Dead or alive | **Feasible** | Live comparison after a kill and a resurrection. |
+| Enemy, ally, NPC, spirit or pet, minion | **Supported live** | Observe values 2 and 4. |
+| Dead or alive | **Supported live** | Observe a resurrection. |
 | Publishing cost | **Feasible** | Measure the production reader in a crowded outpost. |
 | No stale agents | **Feasible by design** | Refusal tests and a live map change. |
-| Hide the native Compass | **Open** | Prove a direction source that survives hiding. |
+| Direction with a hidden Compass | **Supported live** | Repeat with the production command. |
+| Hide the native Compass | **Open** | Find and certify the native call. |
 
 ## Input and sources
 
@@ -69,23 +70,50 @@ identifier, and an empty result while `resolve_game` reports loading or
 unavailable. Publish only for `PLAY_REGION_PVE`. Refuse the complete result
 when the table header is invalid. Skip one agent when its record is invalid.
 
+## Live session
+
+The operator played. Each capture read the agent table twice, 1.5 seconds
+apart, and saved a screenshot for comparison.
+
+| State | Result |
+| --- | --- |
+| Crowded outpost | 346 slots, 102 living agents: 83 NPCs, 11 players, 8 other allies. The Compass showed the same kinds of dots. They were not matched one by one. |
+| Explorable area, player alone | 1 player and 1 NPC. The screen showed the same. |
+| Enemies in view | 4 enemies. The screen showed 4 red names. |
+| After a kill, with 7 heroes | 7 allies, 4 dead enemies beside the player, 3 minions, 5 living enemies. One living enemy was a hostile spirit. |
+| Compass hidden | The frame reported not visible. `cameraSequence` still advanced about 60 times each second. |
+| Compass hidden, camera turned | The direction changed from 18 to 130 degrees. The player did not move. |
+
+Other observations:
+
+- A hostile spirit has allegiance 3, not 4.
+- Three dead agents near the earlier fight had allegiance 6. Their origin is
+  unknown. Do not derive the side of a dead agent from its allegiance.
+- Four living enemies at 4,400 to 4,600 units were in the table, but no dot was
+  visible on the Compass. Four enemies at 4,000 to 4,300 units did have dots.
+  The drawing limit of the native Compass is not measured.
+- The player hid the Compass in the game's interface settings. This is a player
+  setting. It does not show which native call a command must use.
+
+The session used a scratch reader. `pnpm recon:agents` did not start capturing.
+It waits for `window.gwCompanionState`, but the `cartography-probe` scenario
+uses the `none` program, which does not publish that state.
+
 ## Hiding the native Compass
 
 GWToolbox++ hides the Compass frame with a native frame-visibility call. gwonmac
 has no such command. A hidden Compass has these consequences here:
 
 - The transform copies the camera direction from the native CompassMap update.
-  If that update stops while the frame is hidden, the direction becomes stale.
+  In the live session this update continued while the frame was hidden.
 - The Cartography and Compass-range controls are placed beside the Compass.
   They disappear when its frame is not visible.
 - Compass terrain and ranges draw inside the Compass, so they disappear too.
 
 ## Next questions
 
-1. Does the native CompassMap update continue while its frame is hidden? If it
-   does not, find a certified camera direction that is independent of the
-   Compass.
-2. Which native call hides and restores the frame, and does the player's saved
+1. Which native call hides and restores the frame, and does the player's saved
    window layout stay unchanged?
-3. Do the six allegiance values and the dead bit match the game in live play?
-4. What is the largest number of living agents in a crowded outpost?
+2. Which agents have allegiance 2 and 4 in live play?
+3. Does the dead bit clear after a resurrection?
+4. Does any outpost exceed 256 living agents? The largest observed count is 102.
