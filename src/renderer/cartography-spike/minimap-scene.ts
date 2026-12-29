@@ -1,5 +1,5 @@
 /**
- * Projects nearby agents, range rings, and walkable terrain into one minimap.
+ * Projects nearby agents, range rings, and walkable ground into one minimap.
  * It is pure geometry: the overlay owns drawing, placement, and settings.
  */
 import {
@@ -9,7 +9,8 @@ import {
 } from "../../shared/compass-ranges.js";
 import type { NearbyAgent } from "../companion-agent-snapshot.js";
 import type { CompassRangeSelection } from "./compass-range-layer.js";
-import { GAME_UNITS_PER_MAP_UNIT, type MaskTransform } from "./map-projections.js";
+import type { MaskTransform } from "./map-projections.js";
+import type { MinimapGroundPlace } from "./minimap-ground.js";
 
 export type MinimapDirection = Readonly<{ x: number; y: number }>;
 export const MINIMAP_NORTH: MinimapDirection = Object.freeze({ x: 0, y: 1 });
@@ -33,8 +34,8 @@ export type MinimapObjective = Readonly<{
 export type MinimapScene = Readonly<{
   center: number;
   radius: number;
-  /** Maps terrain raster pixels to minimap pixels. */
-  terrain: MaskTransform | null;
+  /** Maps ground image pixels to minimap pixels. */
+  ground: MaskTransform | null;
   rings: readonly Readonly<{ radius: number; color: string; opacity: number }>[];
   dots: readonly MinimapDot[];
   objective: MinimapObjective | null;
@@ -70,14 +71,7 @@ export function projectMinimap(input: Readonly<{
   objective: Readonly<{ x: number; y: number }> | null;
   ranges: readonly CompassRangeSelection[];
   theme: CompassRangeTheme;
-  terrain: Readonly<{
-    mapLeft: number;
-    mapTop: number;
-    mapUnitsPerPixel: number;
-    /** Map position of the world origin. */
-    anchorX: number;
-    anchorY: number;
-  }> | null;
+  ground: MinimapGroundPlace | null;
 }>): MinimapScene | null {
   const length = Math.hypot(input.direction.x, input.direction.y);
   if (![input.size, input.range, length, input.player.x, input.player.y].every(Number.isFinite)
@@ -110,20 +104,13 @@ export function projectMinimap(input: Readonly<{
     }) }];
   }).sort((left, right) => left.layer - right.layer).map(({ dot }) => dot);
 
-  let terrain: MaskTransform | null = null;
-  if (input.terrain !== null) {
-    const { mapLeft, mapTop, mapUnitsPerPixel, anchorX, anchorY } = input.terrain;
-    const perMapUnit = scale * GAME_UNITS_PER_MAP_UNIT;
-    const a = perMapUnit * cos;
-    const b = -perMapUnit * sin;
-    const left = mapLeft - (anchorX + input.player.x / GAME_UNITS_PER_MAP_UNIT);
-    // Map Y grows to the south and world Y grows to the north.
-    const top = mapTop - (anchorY - input.player.y / GAME_UNITS_PER_MAP_UNIT);
-    terrain = Object.freeze({
-      a: a * mapUnitsPerPixel, b: b * mapUnitsPerPixel,
-      c: -b * mapUnitsPerPixel, d: a * mapUnitsPerPixel,
-      e: center + a * left - b * top,
-      f: center + b * left + a * top,
+  let ground: MaskTransform | null = null;
+  if (input.ground !== null) {
+    const step = scale * input.ground.unitsPerPixel;
+    const { right, down } = place({ x: input.ground.left, y: input.ground.top });
+    // Image rows grow to the south and world Y grows to the north.
+    ground = Object.freeze({
+      a: step * cos, b: -step * sin, c: step * sin, d: step * cos, e: center + right, f: center + down,
     });
   }
 
@@ -142,5 +129,5 @@ export function projectMinimap(input: Readonly<{
     if (range === undefined || range.units > input.range) return [];
     return [Object.freeze({ radius: range.units * scale, color: compassRangeColor(range, input.theme), opacity: opacity / 100 })];
   });
-  return Object.freeze({ center, radius, terrain, rings: Object.freeze(rings), dots: Object.freeze(dots), objective });
+  return Object.freeze({ center, radius, ground, rings: Object.freeze(rings), dots: Object.freeze(dots), objective });
 }

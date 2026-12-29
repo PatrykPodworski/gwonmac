@@ -15,11 +15,13 @@ import {
 import type { NearbyAgent } from "../companion-agent-snapshot.js";
 import { createNonActivatingSurface } from "../non-activating-surface.js";
 import type { CompassRangeSelection } from "./compass-range-layer.js";
+import { createMinimapGround, type MinimapGround } from "./minimap-ground.js";
 import { projectMinimap, type MinimapDirection, type MinimapObjective, type MinimapScene } from "./minimap-scene.js";
-import type { WalkableTerrainSurface } from "./walkable-terrain-surface.js";
 
-const GROUND = "#6f7d70";
-const BACKDROP = "rgb(11 15 14 / 78%)";
+/** Colors of the GWToolbox++ minimap. */
+const GROUND = "#999999";
+const GROUND_SHADOW = "#120808";
+const BACKDROP = "rgb(0 0 0 / 20%)";
 const WHEEL_SAVE_MS = 300;
 /** Range change of one mouse-wheel step, which is 100 pixels of scroll. */
 const WHEEL_ZOOM = 1.15;
@@ -33,7 +35,8 @@ export type MinimapContent = Readonly<{
   objective: Readonly<{ x: number; y: number }> | null;
   ranges: readonly CompassRangeSelection[];
   theme: CompassRangeTheme;
-  terrain: Readonly<{ surface: WalkableTerrainSurface; anchorX: number; anchorY: number }> | null;
+  /** Pathing trapezoids of this map; the same array while the map does not change. */
+  corners: Float32Array | null;
 }>;
 export type MinimapOverlay = Readonly<{
   /** `null` content hides the window. */
@@ -47,22 +50,7 @@ const sameChoices = (left: MinimapChoices, right: MinimapChoices) => left.range 
   && left.placement.y === right.placement.y && left.placement.size === right.placement.size
   && left.placement.locked === right.placement.locked;
 
-/** The walkable raster is a white mask, so it is tinted once per map. */
-function tintGround(document: Document, surface: WalkableTerrainSurface): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
-  canvas.width = surface.canvas.width;
-  canvas.height = surface.canvas.height;
-  const context = canvas.getContext("2d");
-  if (context !== null) {
-    context.fillStyle = GROUND;
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.globalCompositeOperation = "destination-in";
-    context.drawImage(surface.canvas, 0, 0);
-  }
-  return canvas;
-}
-
-function paint(context: CanvasRenderingContext2D, scene: MinimapScene, ground: HTMLCanvasElement | null, dpr: number): void {
+function paint(context: CanvasRenderingContext2D, scene: MinimapScene, ground: MinimapGround | null, dpr: number): void {
   const { center, radius } = scene;
   const circle = (x: number, y: number, size: number) => {
     context.beginPath();
@@ -75,12 +63,15 @@ function paint(context: CanvasRenderingContext2D, scene: MinimapScene, ground: H
   context.clip();
   context.fillStyle = BACKDROP;
   context.fillRect(0, 0, center * 2, center * 2);
-  if (ground !== null && scene.terrain !== null) {
-    const { a, b, c, d, e, f } = scene.terrain;
+  if (ground !== null && scene.ground !== null) {
+    const { a, b, c, d, e, f } = scene.ground;
     context.save();
-    context.globalAlpha = 0.85;
     context.transform(a, b, c, d, e, f);
-    context.drawImage(ground, 0, 0);
+    context.imageSmoothingQuality = "high";
+    // Shadow offsets ignore the transform, so they are in canvas pixels.
+    context.shadowColor = GROUND_SHADOW;
+    context.shadowOffsetY = radius * 0.02 * dpr;
+    context.drawImage(ground.canvas, 0, 0);
     context.restore();
   }
   context.lineWidth = 1.5;
@@ -201,8 +192,8 @@ export function createMinimapOverlay(
     target: HTMLElement; pointer: number; startX: number; startY: number;
     box: DOMRect; before: MinimapChoices | null;
   }> | null = null;
-  let ground: HTMLCanvasElement | null = null;
-  let groundSource: WalkableTerrainSurface | null = null;
+  let ground: MinimapGround | null = null;
+  let groundSource: Float32Array | null = null;
   let disposed = false;
 
   const current = () => draft ?? saved;
@@ -354,19 +345,16 @@ export function createMinimapOverlay(
       }
       const size = content === null ? null : layout();
       if (content === null || size === null || size <= 0 || context === null) { hide(); return; }
+      if (content.corners !== groundSource) {
+        ground = content.corners === null ? null : createMinimapGround(document, content.corners, GROUND);
+        groundSource = content.corners;
+      }
       const scene = projectMinimap({
         size, range: current()!.range, direction: content.direction, player: content.player,
         agents: content.agents, targetId: content.targetId, objective: content.objective, ranges: content.ranges, theme: content.theme,
-        terrain: content.terrain === null ? null : {
-          ...content.terrain.surface, anchorX: content.terrain.anchorX, anchorY: content.terrain.anchorY,
-        },
+        ground,
       });
       if (scene === null) { hide(); return; }
-      const source = content.terrain?.surface ?? null;
-      if (source !== groundSource) {
-        ground = source === null ? null : tintGround(document, source);
-        groundSource = source;
-      }
       const dpr = view.devicePixelRatio;
       const pixels = Math.max(1, Math.round(size * dpr));
       if (canvas.width !== pixels) canvas.width = canvas.height = pixels;

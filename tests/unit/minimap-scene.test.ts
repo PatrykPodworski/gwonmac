@@ -10,7 +10,7 @@ type Input = Parameters<typeof projectMinimap>[0];
 /** 200 px wide with a 1,000 unit radius: 10 world units per pixel. */
 const scene = (value: Partial<Input>) => projectMinimap({
   size: 200, range: 1_000, direction: { x: 0, y: 1 }, player: { x: 5_000, y: -3_000 },
-  agents: [], targetId: null, objective: null, ranges: [], theme: "color", terrain: null, ...value,
+  agents: [], targetId: null, objective: null, ranges: [], theme: "color", ground: null, ...value,
 })!;
 const place = (value: Partial<Input>) =>
   scene(value).dots.map(({ x, y }) => [Math.round(x), Math.round(y)]);
@@ -42,19 +42,15 @@ test("enemies draw last and the dead draw first as outlines", () => {
   ]);
 });
 
-test("terrain and agents share one position in both rotations", () => {
-  // World origin is map (300, 400). World (5480, -3480) is map (357.083, 436.25).
-  const terrain = { mapLeft: 350, mapTop: 430, mapUnitsPerPixel: 0.5, anchorX: 300, anchorY: 400 };
-  const pixelX = (357.0833333 - 350) / 0.5;
-  const pixelY = (436.25 - 430) / 0.5;
+test("the ground and agents share one position in both rotations", () => {
+  // Pixel (70, 60) of a ground image that starts at (4780, -2880) is (5480, -3480).
+  const ground = { left: 4_780, top: -2_880, unitsPerPixel: 10 };
   for (const [direction, expected] of [
     [{ x: 0, y: 1 }, [148, 148]], [{ x: 1, y: 0 }, [148, 52]],
   ] as const) {
-    const result = scene({ direction, terrain, agents: [agent({ x: 5_480, y: -3_480 })] });
-    const t = result.terrain!;
-    assert.deepEqual([
-      Math.round(t.a * pixelX + t.c * pixelY + t.e), Math.round(t.b * pixelX + t.d * pixelY + t.f),
-    ], expected);
+    const result = scene({ direction, ground, agents: [agent({ x: 5_480, y: -3_480 })] });
+    const t = result.ground!;
+    assert.deepEqual([Math.round(t.a * 70 + t.c * 60 + t.e), Math.round(t.b * 70 + t.d * 60 + t.f)], expected);
     assert.deepEqual(result.dots.map(({ x, y }) => [Math.round(x), Math.round(y)]), [expected]);
   }
 });
@@ -76,7 +72,7 @@ test("the edge arrow matches a live Compass reading", () => {
   // 2026-12-29: the native arrow stood at (0.76, -0.65) from the Compass center.
   const { x, y } = projectMinimap({
     size: 200, range: 5_000, direction: { x: -0.75199, y: -0.65561 }, player: { x: 9_248, y: 12_379 },
-    objective: { x: -23_172, y: 17_315 }, targetId: null, agents: [], ranges: [], theme: "color", terrain: null,
+    objective: { x: -23_172, y: 17_315 }, targetId: null, agents: [], ranges: [], theme: "color", ground: null,
   })!.objective!;
   assert.deepEqual([Math.round((x - 100) / 0.92), Math.round((y - 100) / 0.92)], [76, -65]);
 });
@@ -90,6 +86,6 @@ test("range rings scale with the minimap and leave when they no longer fit", () 
 });
 
 test("invalid geometry draws nothing", () => {
-  assert.equal(projectMinimap({ size: 200, range: 1_000, direction: { x: 0, y: 0 }, player: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, ranges: [], theme: "color", terrain: null }), null);
+  assert.equal(projectMinimap({ size: 200, range: 1_000, direction: { x: 0, y: 0 }, player: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, ranges: [], theme: "color", ground: null }), null);
   assert.equal(scene({}).dots.length, 0);
 });

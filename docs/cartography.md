@@ -257,7 +257,11 @@ interface settings. The camera direction still updates while it is hidden. The
 Compass ranges then stay available on the minimap, but the round controls beside
 the Compass disappear. Use Settings → Maps instead.
 
-`cartography-spike/minimap-scene.ts` owns the geometry and
+The ground is one image for each map, drawn from the pathing trapezoids that the
+reachability kernel copies. Slanted walls therefore have no steps.
+
+`cartography-spike/minimap-scene.ts` owns the geometry,
+`cartography-spike/minimap-ground.ts` owns the ground image, and
 `cartography-spike/minimap-overlay.ts` owns the window.
 
 ## Safety and lifecycle

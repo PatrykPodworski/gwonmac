@@ -50,6 +50,8 @@ export type WalkableTerrainRaster = Readonly<{
   width: number;
   height: number;
   words: Uint32Array;
+  /** Six world coordinates for each pathing trapezoid; see `minimap-ground.ts`. */
+  corners: Float32Array;
   readonly [terrainBrand]: true;
 }>;
 

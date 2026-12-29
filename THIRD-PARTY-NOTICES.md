@@ -85,6 +85,12 @@ cell masks converted from GWToolbox++ `CartographyData.h` at commit
 creditable cartography cells without bundling map textures or annotations.
 The source file is distributed by GWToolbox++ under its MIT License.
 
+The minimap in `src/renderer/cartography-spike/minimap-*.ts` is adapted from
+`GWToolboxdll/Widgets/Minimap/` at commit
+`1ce867e5557622408132495b92766ba3e59c1b76`: its ground drawing, colors,
+sizes, shapes, markers, and panning. GWToolbox++ distributes those files under
+its MIT License.
+
 Both grants are included as `COPYING-GWTOOLBOX` and
 `COPYING-GUILDWARSMAPBROWSER` beside the source and in the packaged
 application's Resources directory.

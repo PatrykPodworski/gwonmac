@@ -20,7 +20,9 @@ async function showMinimap(page: Page) {
       settings = await window.gwNative.settings.set({ minimapPlacement: placement, minimapRange: range });
     });
     const content: Content = {
-      direction: { x: 0, y: 1 }, player: { x: 0, y: 0 }, ranges: [], targetId: 2, objective: { x: -40_000, y: 0 }, theme: "color", terrain: null,
+      direction: { x: 0, y: 1 }, player: { x: 0, y: 0 }, ranges: [], targetId: 2, objective: { x: -40_000, y: 0 }, theme: "color",
+      // Ground north of the player, with a slanted west side.
+      corners: Float32Array.of(-4_000, 5_000, 5_000, -1_000, 5_000, 0),
       agents: [{ id: 2, x: 2_500, y: 0, side: "enemy", dead: false, player: false }],
     };
     window.minimapShown = true;
@@ -60,6 +62,10 @@ test("the minimap moves, resizes, zooms, locks and stays in place", async () => 
     expect(await hit()).toBe(false);
     // 2,500 units east with a 5,000 range is half the radius to the right.
     expect(await color(page, 0.75, 0.5)).toEqual([255, 79, 69]);
+    // 2,000 units north, the slanted side is 2,200 units west: 0.28 of the width.
+    expect(await color(page, 0.27, 0.3)).not.toEqual([153, 153, 153]);
+    expect(await color(page, 0.29, 0.3)).toEqual([153, 153, 153]);
+    expect(await color(page, 0.6, 0.6)).not.toEqual([153, 153, 153]);
     // The far objective to the west is an arrow at the left edge.
     expect(await color(page, 0.04, 0.5)).toEqual([46, 230, 74]);
 

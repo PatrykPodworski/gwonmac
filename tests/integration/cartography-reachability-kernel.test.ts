@@ -96,7 +96,7 @@ async function createKernel(layoutId: 1 | 2 | 3 | 4 | 5 = 1): Promise<Kernel> {
   }[layoutId];
   const bytes = await readFile("build/renderer/cartography-reachability-kernel.wasm");
   const module = new WebAssembly.Module(bytes);
-  const memory = new WebAssembly.Memory({ initial: 112 });
+  const memory = new WebAssembly.Memory({ initial: 160 });
   const view = new DataView(memory.buffer);
   const immutable = (value: number) => new WebAssembly.Global(
     { value: "i32", mutable: false }, value,
@@ -285,6 +285,10 @@ describe("Cartography reachability kernel", () => {
       ((terrain[(y * 256 + x) >>> 5]! >>> ((y * 256 + x) & 31)) & 1) === 1;
     assert.equal(terrainBit(64, 80), true);
     assert.equal(terrainBit(144, 80), true);
+    // Corners in world units: top left, top right, top, bottom left, bottom right, bottom.
+    const corners = new Float32Array(kernel.memory.buffer.slice(A.region + 584_776, A.region + 584_776 + 3 * 24));
+    assert.deepEqual([...corners.subarray(12)], [568_320, 571_392, -76_800, 568_320, 571_392, -79_872]);
+    assert.deepEqual([...corners.subarray(0, 3)], [552_960, 556_032, -76_800]);
   });
 
   it("keeps normal reveal credit within one cell of the map boundary", async () => {

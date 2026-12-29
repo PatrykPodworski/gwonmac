@@ -16,7 +16,7 @@
 use core::panic::PanicInfo;
 use core::ptr::{read_volatile, write_volatile};
 
-const ABI: u32 = 3;
+const ABI: u32 = 4;
 const MAGIC: u32 = 0x5257_4347; // GCWR
 const STATUS_READY: u32 = 1;
 const STATUS_INVALID_INPUT: u32 = 2;
@@ -52,7 +52,11 @@ const VISUAL_WORDS: u32 = MAX_VISUAL_RASTER_CELLS / 32;
 // reachable ground and all navmesh ground at continent-cell resolution.
 const REACHABLE_CELL_BITS: u32 = VISUAL_BITS;
 const NAVMESH_CELL_BITS: u32 = REACHABLE_CELL_BITS + CELL_WORDS * 4;
-const REGION_BYTES: u32 = VISUAL_BITS + VISUAL_WORDS * 4;
+// Every pathing trapezoid as six world coordinates, in plane order: top left,
+// top right and top, then bottom left, bottom right and bottom.
+const CORNERS: u32 = VISUAL_BITS + VISUAL_WORDS * 4;
+const CORNER_BYTES: u32 = 24;
+const REGION_BYTES: u32 = CORNERS + MAX_TRAPS * CORNER_BYTES;
 
 const GAME_CONTEXT_SLOT: u32 = 6;
 const MAP_CONTEXT: u32 = 0x14;
@@ -898,7 +902,7 @@ fn positive_ceil(value: f32) -> Option<u32> {
     Some(if value > truncated as f32 { truncated.checked_add(1)? } else { truncated })
 }
 
-/** Rasterize every pathing trapezoid for presentation, independent of reachability. */
+/** Rasterize and copy every pathing trapezoid for presentation, independent of reachability. */
 unsafe fn rasterize_terrain(
     region: u32,
     planes: &[Plane; MAX_PLANES],
@@ -931,11 +935,19 @@ unsafe fn rasterize_terrain(
         fit.ok_or(STATUS_VISUAL_RASTER_LIMIT)?
     };
     unsafe { clear_words(region, VISUAL_BITS, VISUAL_WORDS) };
+    let mut copied = 0_u32;
     for plane_index in 0..plane_count {
       let plane = unsafe { *planes.get_unchecked(plane_index as usize) };
       for trap_index in 0..plane.trap_count {
         let trap = indexed(plane.traps, trap_index, TRAP_BYTES).ok_or(STATUS_LIMIT)?;
         let values = unsafe { trap_values(trap).ok_or(STATUS_UNAVAILABLE)? };
+        // `load_planes` already refused a map with more than MAX_TRAPS.
+        let corners = indexed(add(region, CORNERS).ok_or(STATUS_LIMIT)?, copied, CORNER_BYTES)
+            .ok_or(STATUS_LIMIT)?;
+        for (index, value) in values.into_iter().enumerate() {
+            unsafe { store_f32(corners + index as u32 * 4, value) };
+        }
+        copied += 1;
         let map_x = |game_x: f32| anchor_x + game_x / GAME_UNITS_PER_MAP_UNIT;
         let map_y = |game_y: f32| anchor_y - game_y / GAME_UNITS_PER_MAP_UNIT;
         let min_x = map_x(values[0]).min(map_x(values[1])).min(map_x(values[3])).min(map_x(values[4]));

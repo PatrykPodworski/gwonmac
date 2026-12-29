@@ -210,6 +210,7 @@ export function mountCartographyOverlay(options: Readonly<{
     let knowledgeWrites: Promise<void> = Promise.resolve();
     let terrainKey = "";
     let terrain: WalkableTerrainSurface | null = null;
+    let minimapCorners: Float32Array | null = null;
     let pointerX = Number.NaN;
     let pointerY = Number.NaN;
     let shiftHeld = false;
@@ -441,6 +442,7 @@ export function mountCartographyOverlay(options: Readonly<{
       if (disposition !== "layers") {
         terrainKey = "";
         terrain = null;
+        minimapCorners = null;
         hideAllLayers();
         return;
       }
@@ -500,6 +502,7 @@ export function mountCartographyOverlay(options: Readonly<{
           ? createWalkableTerrainSurface(document, state.currentInstance.walkableTerrain)
           : null;
         terrainKey = terrain === null ? "" : nextTerrainKey;
+        minimapCorners = state.currentInstance.status === "ready" ? state.currentInstance.walkableTerrain.corners : null;
       }
       const isExplored = (x: number, y: number): boolean | null => {
         if (state.continent.status !== "ready") return null;
@@ -702,9 +705,7 @@ export function mountCartographyOverlay(options: Readonly<{
         objective: agents.objective,
         ranges: visibleCompassRanges(settings, (id) => previewRangeOpacity.get(id) ?? null),
         theme: settings.compassRangeTheme,
-        terrain: terrain !== null && instance.status === "ready" && instance.epoch.mapId === agents.mapId
-          ? { surface: terrain, anchorX: instance.worldAnchor.x, anchorY: instance.worldAnchor.y }
-          : null,
+        corners: instance.status === "ready" && instance.epoch.mapId === agents.mapId ? minimapCorners : null,
       }, { placement: settings.minimapPlacement, range: settings.minimapRange });
     };
 
