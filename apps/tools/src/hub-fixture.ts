@@ -46,6 +46,10 @@ import { createWhisperSession } from '../../../src/shared/whisper-session';
 import { watch } from 'vue';
 import { createHubTravel } from './hub-travel';
 import { progressFixture } from './progress-fixture';
+import { inventoryFixture } from './inventory-fixture';
+import { mountInventory } from './inventory-mount';
+// eslint-disable-next-line no-restricted-imports
+import { createInventoryPage } from '../../../src/renderer/inventory-page';
 import { createDemoTravelHost } from './travel-host';
 import { travelDestination } from '../../../src/shared/travel';
 import { estimateMarketRates } from '../../../src/shared/market-rates';
@@ -233,6 +237,16 @@ export function mountHubFixture(target: HTMLElement) {
   // `?travel-load-ms=` attaches Travel late, as the game loads its lazy bundle after the Hub opened.
   const travelLoadMs = Number(params.get('travel-load-ms')) || 0;
   if (travelLoadMs) setTimeout(() => hub.attach(travel.source), travelLoadMs); else hub.attach(travel.source);
+  // `?inventory=` shows saved items ("saved"), saving with none yet ("empty") or saved items with saving off ("off").
+  const inventoryState = params.get('inventory');
+  if (inventoryState) {
+    settings = { ...settings, inventoryEnabled: inventoryState !== 'off' };
+    let document = inventoryFixture(inventoryState === 'empty');
+    createInventoryPage({ hub, load: async () => mountInventory, native: { ...window.gwNative, hubSettings,
+      inventory: { get: async () => document, record: async () => {}, clear: async () => { record('INVENTORY.CLEAR'); document = inventoryFixture(true); },
+        copy: async (text: string) => { target.dataset.copied = text; } },
+    } as Parameters<typeof createInventoryPage>[0]['native'] });
+  }
   let id = 0;
   let failSend = false;
   let sends = 0;

@@ -1,5 +1,5 @@
 /**
- * Strict decoder for the developer-only item reader's kernel publication.
+ * Strict decoder for the item reader's kernel publication.
  *
  * It returns the raw facts of every bag, equipped and storage item, and of the
  * quest log: ids, modifiers and encoded names. It names nothing and judges nothing; text and
@@ -7,15 +7,20 @@
  * as a whole, so a dump is never a partial inventory that looks complete.
  */
 import { COMPANION_ABI } from "../shared/companion-abi.js";
+import type { CharacterSex, ObservedGold } from "../shared/inventory.js";
 import { createCompanionRegionInstallation } from "./companion-region-installation.js";
 
 const ABI = COMPANION_ABI.inventory;
 const MAGIC = 0x5649_5747;
-const FLAGS = Object.freeze({ ready: 1, loading: 2, overflow: 4, quests: 8 });
-const BAGS_AT = 64;
+const FLAGS = Object.freeze({ ready: 1, loading: 2, overflow: 4, quests: 8, appearance: 16, preSearing: 32, gold: 64, accord: 128 });
+/** The lowest bit of the appearance word; armor pictures depend on it. */
+const APPEARANCE_FEMALE = 1;
+const BAGS_AT = 72;
 const ITEMS_AT = BAGS_AT + ABI.bags * 20;
 const QUESTS_AT = ITEMS_AT + ABI.items * 64;
 const QUEST_BYTES = 44;
+/** Magic, ABI and sequence; everything after them is the publication's content. */
+const SEQUENCE_END = 12;
 const POOL_AT = QUESTS_AT + ABI.quests * QUEST_BYTES;
 /** The kernel publishes about once a second; a paused game is not a dead one. */
 const STALE_AFTER_MS = 10_000;
@@ -50,6 +55,14 @@ export type CompanionInventoryState =
   | Readonly<{ status: "waiting"; reason: "unavailable" | "loading" | "snapshot" | "stale" }>
   | Readonly<{
     status: "ready"; sequence: number; mapId: number; instanceType: number; characterKey: string;
+    /** The body shape of the character, or null when the account's record of it could not be read. */
+    sex: CharacterSex | null;
+    /** The character has not gone through the Searing, so it cannot trade or store items. */
+    preSearing: boolean;
+    /** In Melandru's Accord, which has no storage and no trade. Null when the account's record could not be read. */
+    accord: boolean | null;
+    /** Null when the amounts could not be read. The storage amount counts only with its bags loaded. */
+    gold: ObservedGold | null;
     overflow: boolean; itemArraySize: number; rejected: number;
     bags: readonly InventoryBag[]; items: readonly InventoryItem[];
     /** Null when the quest log could not be read. */
@@ -126,9 +139,14 @@ function readQuest(view: DataView, row: number, poolUsed: number): InventoryQues
   return pool.valid ? quest : null;
 }
 
-/** A reader that decodes each publication once, however often it is polled. */
+/**
+ * A reader that decodes each publication once, however often it is polled.
+ * The kernel publishes every second while items rarely change, so an unchanged
+ * body keeps its decoded lists and only the sequence advances.
+ */
 export function createCompanionInventoryReader() {
   let decoded: CompanionInventoryState & { status: "ready" } | null = null;
+  let body: Uint32Array | null = null;
   return function readCompanionInventory(buffer: ArrayBuffer, pointer: number): CompanionInventoryState {
     if (!Number.isInteger(pointer) || pointer <= 0 || pointer % 4 !== 0
       || pointer + ABI.bytes > buffer.byteLength) return waiting("unavailable");
@@ -143,10 +161,15 @@ export function createCompanionInventoryReader() {
       return waiting((flags & FLAGS.loading) !== 0 ? "loading" : "unavailable");
     }
     if (decoded?.sequence === sequence) return decoded;
+    const words = new Uint32Array(buffer, pointer + SEQUENCE_END, (ABI.bytes - SEQUENCE_END) / 4);
+    if (decoded !== null && body !== null && words.every((value, index) => value === body![index])) {
+      decoded = Object.freeze({ ...decoded, sequence });
+      return decoded;
+    }
     const itemCount = word(9);
     const poolUsed = word(10);
     const questCount = word(13);
-    if ((flags & ~(FLAGS.ready | FLAGS.overflow | FLAGS.quests)) !== 0
+    if ((flags & ~(FLAGS.ready | FLAGS.overflow | FLAGS.quests | FLAGS.appearance | FLAGS.preSearing | FLAGS.gold | FLAGS.accord)) !== 0
       || itemCount > ABI.items || questCount > ABI.quests
       || poolUsed > ABI.poolWords || (word(7) === 0 && word(8) === 0)) return waiting("snapshot");
     const items: InventoryItem[] = [];
@@ -164,11 +187,16 @@ export function createCompanionInventoryReader() {
     decoded = Object.freeze({
       status: "ready" as const, sequence, mapId: word(5), instanceType: word(6),
       characterKey: `${hex(word(8))}${hex(word(7))}`,
+      preSearing: (flags & FLAGS.preSearing) !== 0,
+      accord: (flags & FLAGS.appearance) === 0 ? null : (flags & FLAGS.accord) !== 0,
+      gold: (flags & FLAGS.gold) === 0 ? null : Object.freeze({ character: word(16), storage: word(17) }),
+      sex: (flags & FLAGS.appearance) === 0 ? null : (word(15) & APPEARANCE_FEMALE) !== 0 ? "female" as const : "male" as const,
       overflow: (flags & FLAGS.overflow) !== 0, itemArraySize: word(11), rejected: word(12),
       bags: readBags(view), items: Object.freeze(items),
       questLog: (flags & FLAGS.quests) === 0 ? null
         : Object.freeze({ active: word(14) || null, quests: Object.freeze(quests) }),
     });
+    body = words.slice();
     return decoded;
   };
 }
@@ -181,5 +209,7 @@ export function createInventoryObservationInstallation(available: boolean) {
     waiting: waiting("unavailable"),
     stale: waiting("stale"),
     freshness: { staleAfterMs: STALE_AFTER_MS },
+    sameReadyState: (previous, next) => previous.status === "ready" && next.status === "ready"
+      && previous.items === next.items && previous.characterKey === next.characterKey,
   });
 }

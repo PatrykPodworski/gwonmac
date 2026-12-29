@@ -324,6 +324,7 @@ export function parseSettings(raw: unknown): AppSettings {
     "effectTimersEnabled",
     "alcoholTimerEnabled",
     "remindersEnabled",
+    "inventoryEnabled",
     "reminderCons",
     "reminderPcons",
     "reminderAlcohol",

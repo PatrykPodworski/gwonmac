@@ -68,6 +68,14 @@ Current integrated features are:
   always withdraw; clicks on the player's own offer remove that complete offer.
   Partner offers are never changed. The feature has one live Settings switch,
   is off by default, and withdraws during confirmed PvP play.
+- **Inventory**: a read-only record of the current character's bags, equipped
+  items and storage, and one Hub grid for every recorded character of the
+  account. The kernel publishes the item region only while the setting is on.
+  `inventory-recorder.ts` waits until the items settle, then sends one reading;
+  main resolves names and pictures from the game archive and owns the file.
+  A reading in which any bag is not fully loaded is not saved.
+  It moves, sells and changes nothing. Off by default. Command-I and `/inv` open
+  the page. `/inv` and `/trade` share one native gate, with a bit for each page.
 - **Travel**: Command-T or `/tp` opens host-owned destination
   autocomplete and 1–9 shortcuts that select a favourite; only Enter travels. Search filters positively locked maps from
   the current character's bounded unlock set, and Recent persists certified map

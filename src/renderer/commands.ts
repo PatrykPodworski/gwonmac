@@ -114,6 +114,9 @@
         dispatch('gw:storage-open');
         break;
       }
+      case 'inventory.open':
+        if (!dispatch('gw:inventory-open')) return 'unhandled';
+        break;
       case 'travel.toggle': {
         const result: { error?: unknown } = {};
         if (!dispatch('gw:travel-toggle', result)) {

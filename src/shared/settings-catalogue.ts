@@ -63,6 +63,7 @@ const TOOL_KEYWORDS: Partial<Record<GlobalTool, string>> = {
   "chat-filters": "chat filter spam",
   "alcohol-timer": "drunk alcohol timer",
   reminders: "cons pcons alcohol reminder chime",
+  inventory: "items bags storage search characters export",
   "effect-timers": "effects buffs timers",
 };
 

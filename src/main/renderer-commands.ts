@@ -209,6 +209,12 @@ export async function toggleTravel(win: BrowserWindow): Promise<void> {
   }
 }
 
+/** Open the Hub's page of saved items. */
+export async function openInventory(win: BrowserWindow): Promise<void> {
+  await resetGameInput(win);
+  await sendRendererCommand(win, { type: "inventory.open" });
+}
+
 /** Open or close the Core character-switch palette. */
 export async function toggleCharacterSwitch(win: BrowserWindow): Promise<void> {
   await resetGameInput(win);

@@ -13,9 +13,15 @@ const SUMMARY_LENGTH: u32 = 0x04;
 const NAME_OFFSET: u32 = 0x18;
 const UUID_OFFSET: u32 = 0x08;
 const SUMMARY_OFFSET: u32 = 0x40;
+const APPEARANCE_OFFSET: u32 = 0x08;
+const MODES_OFFSET: u32 = 0x1c;
+const MODE_MELANDRUS_ACCORD: u32 = 1 << 17;
 const MAX_SUMMARY_BYTES: u32 = 0x40;
 const MAX_MAP_ID: u32 = 882;
+/// A character not played since an older client keeps its older format number.
+/// Both store these fields in the same places.
 const SUMMARY_FORMAT: u16 = 8;
+const OLDER_SUMMARY_FORMAT: u16 = 6;
 
 static mut SNAPSHOT_PTR: u32 = 0;
 static mut SEQUENCE: u32 = 0;
@@ -94,6 +100,38 @@ unsafe fn publish(
     }
 }
 
+/// What the account's record says of one character.
+pub(crate) struct CharacterTraits {
+    pub(crate) appearance: u32,
+    pub(crate) melandrus_accord: bool,
+}
+
+/// The mode bit follows the GWToolbox++ character record. A live character in
+/// Melandru's Accord has not confirmed it.
+pub(crate) unsafe fn character_traits(layout: Layout, key: u64) -> Option<CharacterTraits> {
+    if layout.character_array_pointer == 0 {
+        return None;
+    }
+    let root = unsafe { read_u32(layout.character_array_pointer) }?;
+    let count = unsafe { read_u32(layout.character_array_count) }?;
+    if root == 0 || root & 3 != 0 || count as usize > CHARACTER_SLOTS
+        || !contains(root, count.saturating_mul(RECORD_BYTES))
+    {
+        return None;
+    }
+    for index in 0..count {
+        let record = indexed(root, index, RECORD_BYTES)?;
+        if unsafe { character_key(record + UUID_OFFSET) } == Some(key) {
+            let summary = record + SUMMARY_OFFSET;
+            return Some(CharacterTraits {
+                appearance: unsafe { read_u32(summary + APPEARANCE_OFFSET) }?,
+                melandrus_accord: unsafe { read_u32(summary + MODES_OFFSET) }? & MODE_MELANDRUS_ACCORD != 0,
+            });
+        }
+    }
+    None
+}
+
 pub(crate) unsafe fn tick(layout: Layout) {
     // All-zero is a valid `CharacterRecord` bit pattern; this avoids embedding
     // a second 3.8-KiB record image in the side module's static footprint.
@@ -164,14 +202,15 @@ pub(crate) unsafe fn tick(layout: Layout) {
         let summary = record + SUMMARY_OFFSET;
         let Some(format) = (unsafe { read_u16(summary) }) else { return };
         let Some(map_id) = (unsafe { read_u16(summary + 2) }) else { return };
-        let Some(appearance) = (unsafe { read_u32(summary + 8) }) else { return };
+        let Some(appearance) = (unsafe { read_u32(summary + APPEARANCE_OFFSET) }) else { return };
         let Some(packed) = (unsafe { read_u16(summary + 28) }) else { return };
         let primary_profession = (appearance >> 20) & 0xf;
         let secondary_profession = u32::from((packed >> 10) & 0xf);
         let campaign = u32::from(packed & 0xf);
         let level = u32::from((packed >> 4) & 0x1f);
         let character_type = u32::from((packed >> 9) & 1);
-        if format != SUMMARY_FORMAT || !(1..=10).contains(&primary_profession)
+        if (format != SUMMARY_FORMAT && format != OLDER_SUMMARY_FORMAT)
+            || !(1..=10).contains(&primary_profession)
             || secondary_profession > 10
             || campaign > 5 || !(1..=20).contains(&level)
             || u32::from(map_id) > MAX_MAP_ID || (character_type == 0 && campaign == 0)

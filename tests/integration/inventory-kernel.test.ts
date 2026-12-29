@@ -75,6 +75,71 @@ test("the item reader publishes bags, equipment, modifiers and encoded names", a
   assert.deepEqual([armor!.bag, armor!.slot, armor!.modifiers, armor!.name], [22, 2, [], []]);
 });
 
+test("the account's record of the character names the body shape for armor pictures", async () => {
+  const { kernel, observe } = await fixture((config) => {
+    setConfigField(config, "characterArrayPointer", ADDRESSES.characterArrayPointer);
+    setConfigField(config, "characterArrayCount", ADDRESSES.characterArrayCount);
+  });
+  const sex = () => {
+    const state = observe();
+    return state.status === "ready" ? [state.sex, state.items.length] : null;
+  };
+  kernel.view.setUint32(ADDRESSES.characterArrayPointer, 0, true);
+  assert.deepEqual(sex(), [null, 2]);
+  const record = ADDRESSES.characterRecordBuffer + 0x84;
+  kernel.view.setUint32(ADDRESSES.characterArrayPointer, ADDRESSES.characterRecordBuffer, true);
+  kernel.view.setUint32(ADDRESSES.characterArrayCount, 2, true);
+  // The same identity as the character in the world.
+  for (let at = 0; at < 16; at += 4) {
+    kernel.view.setUint32(record + 8 + at, kernel.view.getUint32(ADDRESSES.character + 0x64 + at, true), true);
+  }
+  kernel.view.setUint32(record + 0x48, 0x0030_0001, true);
+  assert.deepEqual(sex(), ["female", 2]);
+  kernel.view.setUint32(record + 0x48, 0x0030_0002, true);
+  assert.deepEqual(sex(), ["male", 2]);
+  const accord = () => { const state = observe(); return state.status === "ready" ? state.accord : undefined; };
+  assert.equal(accord(), false);
+  kernel.view.setUint32(record + 0x5c, 1 << 17, true);
+  assert.equal(accord(), true);
+  kernel.view.setUint32(ADDRESSES.characterArrayPointer, 0, true);
+  assert.equal(accord(), null);
+});
+
+test("a reading says whether the character is still before the Searing", async () => {
+  const { kernel, observe } = await fixture();
+  const first = observe();
+  assert.ok(first.status === "ready" && !first.preSearing);
+  kernel.view.setUint32(ADDRESSES.areaInfo + first.mapId * 0x7c + 8, 7, true);
+  const second = observe();
+  assert.ok(second.status === "ready" && second.preSearing);
+});
+
+test("gold is published, and an impossible amount is unknown", async () => {
+  const { kernel, observe } = await fixture();
+  const gold = () => {
+    const state = observe();
+    return state.status === "ready" ? [state.gold, state.items.length] : null;
+  };
+  kernel.view.setUint32(AT.inventory + 0x90, 100_000, true);
+  kernel.view.setUint32(AT.inventory + 0x94, 1_000_000, true);
+  assert.deepEqual(gold(), [{ character: 100_000, storage: 1_000_000 }, 2]);
+  kernel.view.setUint32(AT.inventory + 0x90, 100_001, true);
+  assert.deepEqual(gold(), [null, 2]);
+});
+
+test("an unchanged inventory keeps its decoded items while the sequence advances", async () => {
+  const { kernel, observe } = await fixture();
+  const first = observe();
+  const second = observe();
+  assert.ok(first.status === "ready" && second.status === "ready");
+  assert.notEqual(first.sequence, second.sequence);
+  assert.equal(first.items, second.items);
+  kernel.view.setUint16(AT.sword + 0x4c, 2, true);
+  const changed = observe();
+  assert.ok(changed.status === "ready" && changed.items !== second.items);
+  assert.equal(changed.items[0]!.quantity, 2);
+});
+
 test("an unreadable item is counted and never published as an empty slot", async () => {
   const { kernel, observe } = await fixture();
   kernel.view.setUint32(AT.backpackSlots + 4 * 4, kernel.memory.buffer.byteLength - 8, true);

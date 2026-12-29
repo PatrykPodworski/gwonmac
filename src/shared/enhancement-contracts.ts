@@ -404,7 +404,10 @@ export {
   ENHANCEMENT_LAYOUT_WORD_COUNT,
   ENHANCEMENT_PARTY_DIRTY_MESSAGE_COUNT,
 } from "./enhancement-config.js";
-export const ENHANCEMENT_TRANSFORM_ABI = 74;
+export const ENHANCEMENT_TRANSFORM_ABI = 75;
+
+/** The bit of each chat command that opens a page of the host. */
+export const PAGE_ALIAS = Object.freeze({ trade: 1, inventory: 2 });
 
 export const ENHANCEMENT_CHAT_FILTER_MASKS = Object.freeze({
   allyDrops: 1,

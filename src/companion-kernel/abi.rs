@@ -100,9 +100,9 @@ pub(crate) const PROGRESS_AREA_WORDS: usize = 5;
 /// Header, bag rows, item rows, quest rows, then one pool for modifiers and
 /// encoded text.
 /// The region exceeds 64 KiB, so its size has a header word of its own.
-pub(crate) const INVENTORY_BYTES: u32 = 145_420;
+pub(crate) const INVENTORY_BYTES: u32 = 145_428;
 pub(crate) const INVENTORY_MAGIC: u32 = 0x5649_5747;
-pub(crate) const INVENTORY_ABI: u32 = 2;
+pub(crate) const INVENTORY_ABI: u32 = 4;
 pub(crate) const INVENTORY_BAGS: u32 = 23;
 pub(crate) const INVENTORY_ITEMS: u32 = 640;
 pub(crate) const INVENTORY_QUESTS: u32 = 128;
@@ -112,6 +112,13 @@ pub(crate) const FLAG_INVENTORY_LOADING: u32 = 1 << 1;
 pub(crate) const FLAG_INVENTORY_OVERFLOW: u32 = 1 << 2;
 /// The quest log was read. Without it an empty log claims nothing.
 pub(crate) const FLAG_INVENTORY_QUESTS: u32 = 1 << 3;
+/// The appearance word was read from the account's record of this character.
+pub(crate) const FLAG_INVENTORY_APPEARANCE: u32 = 1 << 4;
+pub(crate) const FLAG_INVENTORY_PRE_SEARING: u32 = 1 << 5;
+/// Both gold words were read and are within the limits of the game.
+pub(crate) const FLAG_INVENTORY_GOLD: u32 = 1 << 6;
+/// The character is in Melandru's Accord. It means nothing without the appearance flag.
+pub(crate) const FLAG_INVENTORY_ACCORD: u32 = 1 << 7;
 
 pub(crate) const SKILL_SLOT_BYTES: u32 = size_of::<SkillSlotSnapshot>() as u32;
 pub(crate) const SKILL_SLOT_MAGIC: u32 = 0x534b_5747;

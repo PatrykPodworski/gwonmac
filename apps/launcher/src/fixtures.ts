@@ -46,6 +46,7 @@ export const fixtureSnapshot: LauncherSnapshot = {
       "effect-timers": { enabled: false },
       "alcohol-timer": { enabled: false },
       reminders: { enabled: false },
+      inventory: { enabled: false },
     },
   },
   shortcuts: resolveShortcuts({}),

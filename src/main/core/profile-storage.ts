@@ -27,6 +27,8 @@ export type ProfileStorage =
       root: null;
       buildLibrary: string;
       templates: null;
+      /** Never shared, even when two accounts share their builds. */
+      inventory: string;
       windowState: string;
       gameStorageClearRequest: string;
     }>
@@ -39,6 +41,7 @@ export type ProfileStorage =
       root: string;
       buildLibrary: string;
       templates: string;
+      inventory: string;
       windowState: string;
       gameStorageClearRequest: string;
     }>;
@@ -69,6 +72,7 @@ export function resolveProfileStorage(
       root: null,
       buildLibrary: paths.buildLibrary,
       templates: null,
+      inventory: paths.inventory,
       windowState: paths.windowState,
       gameStorageClearRequest: paths.gameStorageClearRequest,
     };
@@ -91,6 +95,7 @@ export function resolveProfileStorage(
     templates: profile.templates === "shared"
       ? paths.multiSharedTemplates
       : profilePaths.templates,
+    inventory: profilePaths.inventory,
     windowState: profilePaths.windowState,
     gameStorageClearRequest: profilePaths.gameStorageClearRequest,
   };

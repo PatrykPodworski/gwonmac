@@ -1,0 +1,101 @@
+/** The Hub's item search: which rows it lists, in what order, and what they open. */
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { createInventoryPage } from "../../src/renderer/inventory-page.ts";
+import type { HubRow, HubSource } from "../../src/shared/hub.ts";
+import type { InventoryViewOptions } from "../../src/shared/inventory-view.ts";
+import type { InventoryDocument, SavedItem } from "../../src/shared/inventory.ts";
+
+type Input = Parameters<typeof createInventoryPage>[0];
+type View = Parameters<Input["hub"]["showView"]>[1];
+
+const item = (bag: number, slot: number, type: number, name: string, more: Partial<SavedItem> = {}): SavedItem => ({
+  bag, slot, modelId: type, type, quantity: 1, stackable: false, name, details: [], rarity: "common",
+  value: 0, profession: 0, customized: false, dye: [0, 0, 0], picture: null, ...more,
+});
+const iron = (bag: number, quantity: number) => item(bag, 9, 11, "Iron Ingots", { quantity, stackable: true, picture: 100 });
+const character = (items: readonly SavedItem[], preSearing = false, accord = false) =>
+  ({ seenAt: "2026-12-28T18:00:00.000Z", preSearing, accord, gold: 0, items });
+const document: InventoryDocument = {
+  formatVersion: 1,
+  storage: { seenAt: "2026-12-28T17:00:00.000Z", gold: 0, items: [iron(6, 250), item(8, 0, 27, "Zodiac Blade", { details: [["basic", "Requires 9 Swordsmanship"]] }),
+    ...Array.from({ length: 12 }, (_, slot) => item(9, slot, 30, `Trophy ${slot}`))] },
+  characters: { "0000000000000001": character([iron(1, 8), item(1, 0, 27, "Fiery Sword")]), "0000000000000002": character([iron(1, 3)], true),
+    "0000000000000003": character([iron(1, 40), item(1, 0, 27, "Accord Sword")], false, true) },
+};
+
+const original = Object.getOwnPropertyDescriptor(globalThis, "window");
+let page: ReturnType<typeof createInventoryPage>;
+let source: HubSource;
+let view: View | null = null;
+const opened: InventoryViewOptions[] = [];
+const task = { live: () => true, progress() {}, done() {} };
+
+beforeEach(async () => {
+  const names = new Map([["0000000000000001", "Test Monk"]]);
+  Object.defineProperty(globalThis, "window", { configurable: true, value: Object.assign(new EventTarget(), {
+    gwToolsSettings: () => ({ gwonmacTools: true, inventoryEnabled: true }),
+    gwCharacterList: { state: { status: "ready", characters: [...names].map(([characterKey, name]) => ({ characterKey, name })) } },
+  }) });
+  page = createInventoryPage({
+    hub: { attach: (next: HubSource) => { source = next; return () => {}; }, showView: (_title: string, next: View) => { view = next; },
+      direct: (_destination: string, open: () => void) => open() } as unknown as Input["hub"],
+    native: { inventory: { get: async () => document } } as unknown as Input["native"],
+    load: async () => ((_target: unknown, options: InventoryViewOptions) => { opened.push(options); return { dispose() {} }; }) as unknown as Awaited<ReturnType<Input["load"]>>,
+  });
+  source.setVisible(true);
+  await new Promise((resolve) => setImmediate(resolve));
+});
+afterEach(() => {
+  page.dispose();
+  view = null;
+  opened.length = 0;
+  if (original) Object.defineProperty(globalThis, "window", original);
+  else Reflect.deleteProperty(globalThis, "window");
+});
+
+const titles = (query: string) => source.search(query).map(({ title }) => title);
+async function open(row: HubRow): Promise<InventoryViewOptions> {
+  void row.navigate!(task);
+  const element = () => ({ append() {}, remove() {}, setAttribute() {}, focus() {} });
+  view!({ ...element(), ownerDocument: { createElement: element } } as unknown as HTMLElement, () => {}, { primary() {}, secondary() {}, openActions() {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  return opened.at(-1)!;
+}
+
+describe("Hub item search", () => {
+  it("lists the stacks of every group with their holders, the world first", () => {
+    assert.deepEqual(source.search("inv iron").map(({ title, detail, icon }) => [title, detail, icon]), [
+      ["Iron Ingots × 258", "Material · Test Monk, Material Storage", "gw://app/item-pictures/100-0.bmp"],
+      ["Iron Ingots × 3", "Pre-Searing · Material · Character 0000", "gw://app/item-pictures/100-0.bmp"],
+      ["Iron Ingots × 40", "Accord · Material · Character 0000", "gw://app/item-pictures/100-0.bmp"],
+    ]);
+  });
+
+  it("answers only its own word, and an empty search with the page", () => {
+    assert.deepEqual(titles("iron"), []);
+    assert.deepEqual(titles("inventory"), ["Inventory"]);
+    assert.deepEqual(titles("item "), ["Open Inventory"]);
+    assert.deepEqual(titles("item nothing like this"), []);
+  });
+
+  it("puts a matching name before matching details, and cuts a long list", () => {
+    assert.deepEqual(titles("item sword"), ["Fiery Sword", "Accord Sword", "Zodiac Blade"]);
+    const rows = titles("item trophy");
+    assert.deepEqual([rows.length, rows.at(-1)], [9, "All 12 items"]);
+  });
+
+  it("opens the page with the search, the group and the item", async () => {
+    const row = source.search("item Iron")[2]!;
+    const { resume, reveal } = await open(row);
+    assert.equal(reveal, true);
+    assert.deepEqual([resume?.query, resume?.group, resume?.selected], ["Iron", "accord", row.id.slice("item:".length)]);
+  });
+
+  it("opens for the shortcut and /inv, until it is disposed", () => {
+    const claimed = () => { const event = new Event("gw:inventory-open", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; };
+    assert.equal(claimed(), true);
+    page.dispose();
+    assert.equal(claimed(), false);
+  });
+});

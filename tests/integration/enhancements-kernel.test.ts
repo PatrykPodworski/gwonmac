@@ -322,6 +322,15 @@ describe("Companion kernel", () => {
     assert.notEqual(ready.characters[0]?.characterKey, "0000000000000000");
     assert.notEqual(ready.characters[0]?.characterKey, ready.characters[1]?.characterKey);
 
+    // One character stored by an older client must not hide the whole account.
+    kernel.view.setUint16(ADDRESSES.characterRecordBuffer + 0x40, 6, true);
+    kernel.tick();
+    assert.equal(readCompanionCharacterList(kernel.memory.buffer, ADDRESSES.characterList).status, "ready");
+    kernel.view.setUint16(ADDRESSES.characterRecordBuffer + 0x40, 5, true);
+    kernel.tick();
+    assert.equal(readCompanionCharacterList(kernel.memory.buffer, ADDRESSES.characterList).status, "waiting");
+    kernel.view.setUint16(ADDRESSES.characterRecordBuffer + 0x40, 8, true);
+
     // A newly created character is selected before the account array reloads.
     writeUtf16(kernel.view, ADDRESSES.selectedCharacterName, "Gamma");
     kernel.tick();

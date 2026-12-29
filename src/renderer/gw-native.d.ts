@@ -343,6 +343,7 @@ declare global {
       effectTimersEnabled: boolean;
       alcoholTimerEnabled: boolean;
       remindersEnabled: boolean;
+      inventoryEnabled: boolean;
       reminderCons: boolean;
       reminderPcons: boolean;
       reminderAlcohol: boolean;

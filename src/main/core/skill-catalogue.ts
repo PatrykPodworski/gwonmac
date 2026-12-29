@@ -28,20 +28,11 @@
  * file table and its 176,000-entry index are collected once the build returns.
  */
 
-import { mkdir, readFile } from "node:fs/promises";
-import { createHash } from "node:crypto";
-import path from "node:path";
+import { readFile } from "node:fs/promises";
+import { ArchiveAssetCache } from "./archive-asset-cache.js";
 import { mapPool } from "./async-pool.js";
-import { sweepOrphans, writeAtomic } from "./atomic-file.js";
 import type { ChunkStore } from "./chunk-store.js";
-import {
-  fileIdIndex,
-  findStream,
-  parseArchiveHeader,
-  parseSlot,
-  readFileTable,
-  type FileTable,
-} from "./gw-archive.js";
+import { findStream, openArchive, type OpenArchive } from "./gw-archive.js";
 import {
   decodedArchiveBytes,
   runGwDatDecoder,
@@ -141,6 +132,30 @@ function descriptionValues(
  * than performing the ordinary RGBA-to-BGRA swap.
  */
 export function decodedIconToBmp(decoded: Uint8Array): Buffer {
+  const { width, height, pixels } = decodedIcon(decoded);
+  const bmp = Buffer.alloc(54 + pixels.length);
+  bmp.write("BM", 0, "ascii");
+  bmp.writeUInt32LE(bmp.length, 2);
+  bmp.writeUInt32LE(54, 10);
+  bmp.writeUInt32LE(40, 14);
+  bmp.writeInt32LE(width, 18);
+  bmp.writeInt32LE(height, 22);
+  bmp.writeUInt16LE(1, 26);
+  bmp.writeUInt16LE(32, 28);
+  bmp.writeUInt32LE(pixels.length, 34);
+  for (let y = 0; y < height; y++) {
+    const source = y * width * 4;
+    const target = 54 + (height - y - 1) * width * 4;
+    Buffer.from(pixels.buffer, pixels.byteOffset + source, width * 4)
+      .copy(bmp, target);
+  }
+  return bmp;
+}
+
+/** A picture as the archive decoder writes it: blue, green, red, alpha, top row first. */
+export type DecodedIcon = Readonly<{ width: number; height: number; pixels: Uint8Array }>;
+
+export function decodedIcon(decoded: Uint8Array): DecodedIcon {
   if (
     decoded.length < 8
     || String.fromCharCode(...decoded.subarray(0, 4)) !== "GWIC"
@@ -162,23 +177,7 @@ export function decodedIconToBmp(decoded: Uint8Array): Buffer {
   ) {
     throw new Error("the archive decoder returned invalid icon dimensions");
   }
-  const bmp = Buffer.alloc(54 + pixels.length);
-  bmp.write("BM", 0, "ascii");
-  bmp.writeUInt32LE(bmp.length, 2);
-  bmp.writeUInt32LE(54, 10);
-  bmp.writeUInt32LE(40, 14);
-  bmp.writeInt32LE(width, 18);
-  bmp.writeInt32LE(height, 22);
-  bmp.writeUInt16LE(1, 26);
-  bmp.writeUInt16LE(32, 28);
-  bmp.writeUInt32LE(pixels.length, 34);
-  for (let y = 0; y < height; y++) {
-    const source = y * width * 4;
-    const target = 54 + (height - y - 1) * width * 4;
-    Buffer.from(pixels.buffer, pixels.byteOffset + source, width * 4)
-      .copy(bmp, target);
-  }
-  return bmp;
+  return { width, height, pixels };
 }
 
 /** The helper's decompress-only output — `GWDB`, length, then the payload. */
@@ -192,11 +191,6 @@ export interface SkillAssetSource {
   readonly decoderPath: string;
   /** Root for every cache; this class owns the per-archive directory inside. */
   readonly cacheRoot: string;
-}
-
-interface Archive {
-  readonly files: FileTable;
-  readonly index: ReadonlyMap<number, number>;
 }
 
 /**
@@ -253,84 +247,20 @@ function readExtracted(value: unknown): Extracted | null {
  */
 export class SkillAssets {
   private readonly source: SkillAssetSource;
-  /**
-   * Where this archive's decoded assets live.
-   *
-   * Keyed by the chunk hashes rather than by a path: those identify the
-   * archive's contents exactly, so a re-download to a different location reuses
-   * the cache and an ArenaNet patch cannot. Fixed for the instance's lifetime,
-   * so it is computed once here rather than memoised behind a method.
-   */
-  private readonly cacheDir: string;
+  private readonly cache: ArchiveAssetCache;
   private extracted: Extracted | null = null;
   private extractInFlight: Promise<Extracted | CatalogueRefusal> | null = null;
-  private readonly swept = new Set<string>();
   private readonly icons = new Map<number, Promise<Buffer | null>>();
 
   constructor(source: SkillAssetSource) {
     this.source = source;
-    this.cacheDir = path.join(
-      source.cacheRoot,
-      createHash("sha256")
-        .update(source.store.hashes.join(""))
-        .digest("hex")
-        .slice(0, 32),
-    );
-  }
-
-  /**
-   * Create a cache directory and collect any temporary file a previous run
-   * abandoned between write and rename.
-   *
-   * This cache carries its own recovery because it is nested: the boot-time
-   * sweep in `documentDirectories` walks a fixed list of directories and does
-   * not descend, so nothing else would ever collect these.
-   */
-  private async prepare(dir: string): Promise<void> {
-    await mkdir(dir, { recursive: true });
-    if (this.swept.has(dir)) return;
-    this.swept.add(dir);
-    await sweepOrphans(dir);
-  }
-
-  /**
-   * The archive's file table and id index.
-   *
-   * Deliberately not memoised. `buildCatalogue` is the only caller and runs at
-   * most once per instance, so holding this would keep a 4.2 MB table and an
-   * index of some 176,000 entries alive for the life of the process to serve
-   * nothing — every later icon request reads its location out of `Extracted`.
-   */
-  private async openArchive(): Promise<Archive> {
-    const { store } = this.source;
-    const headerBytes = await store.readRange(0, 32);
-    const header = parseArchiveHeader(() => headerBytes);
-    const tableBytes = await store.readRange(
-      header.tableOffset,
-      header.tableSize,
-    );
-    const files = readFileTable(
-      (offset, length) =>
-        tableBytes.subarray(
-          offset - header.tableOffset,
-          offset - header.tableOffset + length,
-        ),
-      header,
-    );
-    const slot = parseSlot(files.bytes, 2);
-    const indexBytes = await store.readRange(slot.offset, slot.size);
-    const index = fileIdIndex(
-      (offset, length) =>
-        indexBytes.subarray(offset - slot.offset, offset - slot.offset + length),
-      files,
-    );
-    return { files, index };
+    this.cache = new ArchiveAssetCache(source.cacheRoot, source.store);
   }
 
   /** Every localized string the catalogue needs, by string id. */
   private async readStrings(
     wasm: Uint8Array,
-    archive: Archive,
+    archive: OpenArchive,
     wanted: ReadonlySet<number>,
   ): Promise<ReadonlyMap<number, string>> {
     const english = findLanguageFileIds(wasm)?.[0];
@@ -391,9 +321,12 @@ export class SkillAssets {
     const table = findSkillTable(wasm);
     if (!table) return "table-not-found";
 
-    let archive: Archive;
+    // Held for this build only: every later icon request reads its location
+    // out of `Extracted`.
+    let archive: OpenArchive;
     try {
-      archive = await this.openArchive();
+      archive = await openArchive((offset, length) =>
+        this.source.store.readRange(offset, length));
     } catch {
       return "archive-unreadable";
     }
@@ -454,21 +387,17 @@ export class SkillAssets {
     if (this.extracted) return Promise.resolve(this.extracted);
     if (this.extractInFlight) return this.extractInFlight;
     const request = (async () => {
-      const file = path.join(this.cacheDir, "catalogue.json");
       try {
-        const cached = readExtracted(JSON.parse(await readFile(file, "utf8")));
+        const cached = readExtracted(
+          JSON.parse((await this.cache.read("catalogue.json")).toString("utf8")),
+        );
         if (cached) return cached;
       } catch {
         // No cache, or one this build cannot use. Decode it again.
       }
       const extracted = await this.buildCatalogue();
       if (typeof extracted !== "string") {
-        try {
-          await this.prepare(this.cacheDir);
-          await writeAtomic(file, Buffer.from(JSON.stringify(extracted)));
-        } catch {
-          // A cache that cannot be written costs speed, never correctness.
-        }
+        await this.cache.write("catalogue.json", Buffer.from(JSON.stringify(extracted)));
       }
       if (typeof extracted !== "string") this.extracted = extracted;
       return extracted;
@@ -504,9 +433,9 @@ export class SkillAssets {
   }
 
   private async decodeIcon(skillId: number): Promise<Buffer | null> {
-    const file = path.join(this.cacheDir, "icons", `${skillId}.bmp`);
+    const file = `icons/${skillId}.bmp`;
     try {
-      return await readFile(file);
+      return await this.cache.read(file);
     } catch {
       // Not decoded yet.
     }
@@ -523,12 +452,7 @@ export class SkillAssets {
       maxOutput: MAX_ICON_BYTES,
       parse: decodedIconToBmp,
     });
-    try {
-      await this.prepare(path.dirname(file));
-      await writeAtomic(file, bmp);
-    } catch {
-      // Serving it matters; keeping it is an optimisation.
-    }
+    await this.cache.write(file, bmp);
     return bmp;
   }
 }

@@ -13,6 +13,7 @@ export const SHORTCUT_ACTIONS = [
   "whispers.toggle",
   "storage.open",
   "travel.open",
+  "inventory.open",
   "cartography.grid.toggle",
   "cartography.walkability.toggle",
 ] as const;
@@ -50,6 +51,7 @@ export const DEFAULT_SHORTCUTS = Object.freeze({
     "trade.toggle": Object.freeze({ key: "k", shift: false, option: false }),
     "storage.open": Object.freeze({ key: "s", shift: false, option: false }),
     "travel.open": Object.freeze({ key: "t", shift: false, option: false }),
+    "inventory.open": Object.freeze({ key: "i", shift: false, option: false }),
     "cartography.grid.toggle": null,
     "cartography.walkability.toggle": null,
   } satisfies Record<ShortcutAction, ShortcutBinding | null>);
@@ -64,6 +66,7 @@ export const SHORTCUT_LABELS: Readonly<Record<ShortcutAction, string>> =
     "whispers.toggle": TOOL_PRESENTATION["whispers"].label,
     "storage.open": TOOL_PRESENTATION["xunlai-storage"].label,
     "travel.open": TOOL_PRESENTATION["quick-travel"].label,
+    "inventory.open": TOOL_PRESENTATION["inventory"].label,
     "cartography.grid.toggle": "Exploration grid",
     "cartography.walkability.toggle": "Walkable terrain",
   });
@@ -150,6 +153,9 @@ export function resolveShortcuts(
     "travel.open": overrides["travel.open"] === undefined
       ? DEFAULT_SHORTCUTS["travel.open"]
       : overrides["travel.open"],
+    "inventory.open": overrides["inventory.open"] === undefined
+      ? DEFAULT_SHORTCUTS["inventory.open"]
+      : overrides["inventory.open"],
     "cartography.grid.toggle": overrides["cartography.grid.toggle"] ?? null,
     "cartography.walkability.toggle": overrides["cartography.walkability.toggle"] ?? null,
   };

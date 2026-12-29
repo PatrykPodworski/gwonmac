@@ -73,6 +73,7 @@ describe("companion policy source", () => {
     alcoholTimer: false,
     progress: false,
     reminders: false,
+    inventory: false,
         },
       },
     });

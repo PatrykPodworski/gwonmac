@@ -583,6 +583,7 @@ window.gwToolsSettings = () => Object.freeze({
   effectTimersEnabled: appSettings?.effectTimersEnabled ?? false,
   alcoholTimerEnabled: appSettings?.alcoholTimerEnabled ?? false,
   remindersEnabled: appSettings?.remindersEnabled ?? false,
+  inventoryEnabled: appSettings?.inventoryEnabled ?? false,
   reminderCons: appSettings?.reminderCons ?? true,
   reminderPcons: appSettings?.reminderPcons ?? true,
   reminderAlcohol: appSettings?.reminderAlcohol ?? true,

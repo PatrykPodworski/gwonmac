@@ -40,6 +40,7 @@ export interface GamePaths {
   cartographyMapKnowledge: string;
   tradeSaved: string;
   buildLibrary: string;
+  inventory: string;
   windowState: string;
   launcherState: string;
   launcherWindowState: string;
@@ -86,6 +87,7 @@ export function gamePaths(userData: string): GamePaths {
     cartographyMapKnowledge: path.join(userData, "cartography-map-knowledge.json"),
     tradeSaved: path.join(userData, "trade-saved.json"),
     buildLibrary: path.join(userData, "build-library.json"),
+    inventory: path.join(userData, "inventory.json"),
     windowState: path.join(userData, "window-state.json"),
     launcherState: path.join(userData, "launcher-state.json"),
     launcherWindowState: path.join(userData, "launcher-window-state.json"),
@@ -125,6 +127,7 @@ export function gamePaths(userData: string): GamePaths {
 export interface MultiProfilePaths {
   readonly root: string;
   readonly buildLibrary: string;
+  readonly inventory: string;
   readonly templates: string;
   readonly windowState: string;
   readonly gameStorageClearRequest: string;
@@ -139,6 +142,7 @@ export function multiProfilePaths(
   return {
     root,
     buildLibrary: path.join(root, "build-library.json"),
+    inventory: path.join(root, "inventory.json"),
     templates: path.join(root, "templates.json"),
     windowState: path.join(root, "window-state.json"),
     gameStorageClearRequest: path.join(root, "clear-game-storage-on-start"),

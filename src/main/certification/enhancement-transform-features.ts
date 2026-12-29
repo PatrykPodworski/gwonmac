@@ -20,8 +20,8 @@ import {
   localActionSlashParser,
   storageConfigure,
   storageEnqueue,
-  tradeToggleConfigure,
-  tradeToggleTake,
+  pageAliasConfigure,
+  pageAliasTake,
 } from "./enhancement-command-transform.js";
 import {
   travelConfigure,
@@ -98,7 +98,7 @@ export function featureExportNames(
     ...(capabilities.resignAction ? ["enhancement_configure_resign", "enhancement_resign"] : []),
     ...(capabilities.chatPrint ? ["enhancement_configure_chat_print", "enhancement_print_chat"] : []),
     ...(capabilities.chatAliases
-      ? ["enhancement_configure_trade_toggle", "enhancement_take_trade_toggle"]
+      ? ["enhancement_configure_page_aliases", "enhancement_take_page_alias"]
       : []),
     ...(capabilities.chatFiltering
       ? [ENHANCEMENT_CHAT_FILTER_CONFIGURE_EXPORT]
@@ -123,8 +123,8 @@ export type TransformTypeIndices = Readonly<{
   resignEnqueue: number | null;
   chatPrintConfigure: number | null;
   chatPrintEnqueue: number | null;
-  tradeConfigure: number | null;
-  tradeToggle: number | null;
+  pageConfigure: number | null;
+  pageTake: number | null;
   characterEnqueue: number | null;
   characterConfigure: number | null;
   characterExecute: number | null;
@@ -145,8 +145,8 @@ export type TransformGlobalIndices = Readonly<{
   resignEnabled: number;
   chatPrintPointer: number;
   chatPrintEnabled: number;
-  tradeEnabled: number;
-  tradeToggle: number;
+  pagesEnabled: number;
+  pagePending: number;
   characterPayload: number;
   characterEnabled: number;
   characterExpectedIndex: number;
@@ -238,28 +238,28 @@ export function applyFeatureContributions(
       globalIndices.storageEnabled,
       globalIndices.travelEnabled,
       globalIndices.travelToggle,
-      globalIndices.tradeEnabled,
-      globalIndices.tradeToggle,
+      globalIndices.pagesEnabled,
+      globalIndices.pagePending,
       capabilities.chatAliases,
       capabilities.travelAction,
       capabilities.xunlaiAction,
     );
   };
-  const addTradeExports = (): void => {
+  const addPageExports = (): void => {
     if (!capabilities.chatAliases) return;
     addedFunctionExports.push(
       {
-        name: "enhancement_configure_trade_toggle",
+        name: "enhancement_configure_page_aliases",
         index: appendFunction(
-          required(typeIndices.tradeConfigure, "trade configure function type"),
-          tradeToggleConfigure(globalIndices.tradeEnabled, globalIndices.tradeToggle),
+          required(typeIndices.pageConfigure, "page alias configure function type"),
+          pageAliasConfigure(globalIndices.pagesEnabled, globalIndices.pagePending),
         ),
       },
       {
-        name: "enhancement_take_trade_toggle",
+        name: "enhancement_take_page_alias",
         index: appendFunction(
-          required(typeIndices.tradeToggle, "trade toggle function type"),
-          tradeToggleTake(globalIndices.tradeToggle),
+          required(typeIndices.pageTake, "page alias take function type"),
+          pageAliasTake(globalIndices.pagePending),
         ),
       },
     );
@@ -272,7 +272,7 @@ export function applyFeatureContributions(
         bodies[parser.localIndex]!,
       ));
     }
-    addTradeExports();
+    addPageExports();
     return;
   }
 
@@ -455,7 +455,7 @@ export function applyFeatureContributions(
   if (capabilities.chatAliases) {
     rewriteAliases(required(parserOriginalIndex, "original storage slash parser"));
   }
-  addTradeExports();
+  addPageExports();
 
   if (capabilities.xunlaiAction) {
     addedFunctionExports.push(

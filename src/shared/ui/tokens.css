@@ -278,6 +278,12 @@
   --ui-profession-dervish: #5b86c4;
   --ui-profession-ink: #100f0b;
 
+  /* The name colours Guild Wars gives items by rarity. */
+  --ui-rarity-enhance: #a0f5f8;
+  --ui-rarity-uncommon: #b38aec;
+  --ui-rarity-rare: #ffdf51;
+  --ui-rarity-unique: #2fe03c;
+
   --ui-duration: 120ms;
   --ui-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ui-z-sticky: 2;

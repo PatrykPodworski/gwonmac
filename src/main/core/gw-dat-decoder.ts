@@ -10,15 +10,15 @@ import { spawn } from "node:child_process";
 
 const HELPER_TIMEOUT_MS = 5_000;
 
-export function runGwDatDecoder(
+export function runGwDatDecoder<Output>(
   executable: string,
   input: Uint8Array,
   options: {
     readonly args: readonly string[];
     readonly maxOutput: number;
-    parse(output: Uint8Array): Buffer;
+    parse(output: Uint8Array): Output;
   },
-): Promise<Buffer> {
+): Promise<Output> {
   return new Promise((resolve, reject) => {
     const child = spawn(executable, options.args, {
       stdio: ["pipe", "pipe", "ignore"],
@@ -36,7 +36,7 @@ export function runGwDatDecoder(
       child.removeListener("close", onChildClose);
     }
     function settle(
-      outcome: { readonly value: Buffer } | { readonly error: unknown },
+      outcome: { readonly value: Output } | { readonly error: unknown },
     ): void {
       if (settled) return;
       settled = true;

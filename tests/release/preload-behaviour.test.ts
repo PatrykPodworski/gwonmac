@@ -243,6 +243,14 @@ const INVOCATIONS: Invocation[] = [
     args: [{ characterKey: "0123456789abcdef", mapId: 55 }],
     channel: IPC.travelHistoryRecord,
   },
+  { path: "inventory.get", args: [], channel: IPC.inventoryGet },
+  {
+    path: "inventory.record",
+    args: [{ characterKey: "0123456789abcdef", sex: null, preSearing: false, accord: null, gold: null, storage: false, items: [] }],
+    channel: IPC.inventoryRecord,
+  },
+  { path: "inventory.clear", args: [], channel: IPC.inventoryClear },
+  { path: "inventory.copy", args: ["{}"], channel: IPC.inventoryCopy },
   { path: "trade.subscribe", args: ["kamadan"], channel: IPC.tradeSubscribe },
   { path: "trade.unsubscribe", args: [], channel: IPC.tradeUnsubscribe },
   {
@@ -490,6 +498,7 @@ test("the Core preload exposes no optional Tools namespace or channel", () => {
     "travelPreferences",
     "travelHistory",
     "eliteTracking",
+    "inventory",
     "buildLibrary",
   ]) {
     assert.equal(
@@ -499,7 +508,7 @@ test("the Core preload exposes no optional Tools namespace or channel", () => {
     );
   }
   for (const channel of Object.values(IPC).filter((channel) =>
-    /gw:(?:cartography|eliteWiki|eliteTracking|trade|trader|travel|buildLibrary):/u.test(channel)
+    /gw:(?:cartography|eliteWiki|eliteTracking|inventory|trade|trader|travel|buildLibrary):/u.test(channel)
   )) {
     assert.doesNotMatch(coreSource, new RegExp(channel.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"), "u"));
   }

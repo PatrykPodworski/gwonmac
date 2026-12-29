@@ -35,6 +35,7 @@ export function hubIcon(document: Document, row: Pick<HubRow, 'id' | 'group' | '
     : row.group === 'Builds' || id === 'build' || id === 'builds' ? 'builds'
     : row.group === 'Places' || id === 'place' || id === 'travel' ? 'travel'
     : row.group === 'Accounts' || id === 'accounts' || row.group === 'People' || row.group === 'Heroes' || row.group === 'Characters' || id === 'character' ? 'person'
+    : row.group === 'Items' || id === 'inventory' ? 'storage'
     : id === 'hub-preferences' ? 'settings'
     : id && id in paths ? id as keyof typeof paths : 'command';
   icon.dataset.kind = kind;

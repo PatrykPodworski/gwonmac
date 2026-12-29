@@ -57,6 +57,7 @@ export function enhancementRuntimePolicy(
     alcoholTimer: selected("alcoholTimer"),
     progress: selected("progress", developerStorage),
     reminders: selected("reminders"),
+    inventory: selected("inventory", program === "inventory-observer"),
     effectTimers: selected("effectTimers", program === "effect-observer"),
   } satisfies Record<FeatureId, boolean>);
 }

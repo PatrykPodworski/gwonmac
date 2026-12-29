@@ -32,6 +32,7 @@ const CONSUMERS = [
   "apps/tools/src/styles/catalogue.css",
   "apps/tools/src/styles/team.css",
   "apps/tools/src/styles/trade.css",
+  "apps/tools/src/styles/inventory.css",
 ];
 
 /**

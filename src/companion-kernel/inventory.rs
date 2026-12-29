@@ -1,5 +1,5 @@
 //! Bounded, read-only copy of the current character's item containers and quest
-//! log for the developer-only item reader (fork issue 1). It walks the bag
+//! log for the Inventory page and the developer item reader. It walks the bag
 //! pointers and publishes each item's plain fields, modifiers and encoded
 //! names, then each quest in the log.
 //!
@@ -13,12 +13,19 @@
 //! proves them. They are used only while the two certified fields around them,
 //! the party effects and the hero flags, are at their expected offsets.
 //!
+//! The appearance word names the body shape that armor pictures need. An
+//! unreadable one is published as unknown and never withholds the items.
+//!
+//! The gold offsets follow the GWCA Inventory layout. An amount above the limit
+//! of the game is published as unknown and never withholds the items.
+//!
 //! No game pointer is published. A name or modifier list that does not fit is
 //! reported through `FLAG_INVENTORY_OVERFLOW`, never shortened silently.
 
 use core::ptr::write_volatile;
 
 use crate::abi::*;
+use crate::character_list::character_traits;
 use crate::memory::*;
 use crate::play_region::current_character_key;
 use crate::{resolve_game, GameState};
@@ -29,6 +36,10 @@ const GAME_ITEMS: u32 = 0x40;
 const ITEMS_ARRAY: u32 = 0xb8;
 const ITEMS_ARRAY_SIZE: u32 = 0xc0;
 const ITEMS_INVENTORY: u32 = 0xf8;
+const INVENTORY_GOLD: u32 = 0x90;
+const INVENTORY_GOLD_STORAGE: u32 = 0x94;
+const MAX_GOLD: u32 = 100_000;
+const MAX_GOLD_STORAGE: u32 = 1_000_000;
 const BAG_BYTES: u32 = 0x28;
 const BAG_ITEMS: u32 = 0x18;
 const BAG_CAPACITY: u32 = 0x20;
@@ -49,7 +60,7 @@ const CHECK_SLOT: u32 = 1 << 1;
 const CHECK_ITEM_ARRAY: u32 = 1 << 2;
 const CHECK_CUSTOMIZED: u32 = 1 << 3;
 
-const HEADER_WORDS: u32 = 16;
+const HEADER_WORDS: u32 = 18;
 const BAG_WORDS: u32 = 5;
 const ITEM_WORDS: u32 = 16;
 const QUEST_WORDS: u32 = 11;
@@ -75,6 +86,9 @@ struct Summary {
     rejected: u32,
     quests: u32,
     active_quest: u32,
+    appearance: u32,
+    gold: u32,
+    gold_storage: u32,
 }
 
 const EMPTY: Summary = Summary {
@@ -88,6 +102,9 @@ const EMPTY: Summary = Summary {
     rejected: 0,
     quests: 0,
     active_quest: 0,
+    appearance: 0,
+    gold: 0,
+    gold_storage: 0,
 };
 
 /// Writes one word of the region. Every caller passes an index below
@@ -294,10 +311,10 @@ unsafe fn copy_quests(summary: &mut Summary, layout: Layout, game: u32) -> Optio
 }
 
 unsafe fn collect(layout: Layout) -> Summary {
-    let (game, map_id, instance_type) = match unsafe { resolve_game(layout) } {
-        GameState::Ready { game, map_id, instance_type, play_region: PLAY_REGION_PVE, .. } => {
-            (game, map_id, instance_type)
-        }
+    let (game, map_id, instance_type, pre_searing) = match unsafe { resolve_game(layout) } {
+        GameState::Ready {
+            game, map_id, instance_type, pre_searing, play_region: PLAY_REGION_PVE, ..
+        } => (game, map_id, instance_type, pre_searing),
         GameState::Loading => return Summary { flags: FLAG_INVENTORY_LOADING, ..EMPTY },
         GameState::Ready { .. } | GameState::Unavailable => return EMPTY,
     };
@@ -320,7 +337,7 @@ unsafe fn collect(layout: Layout) -> Summary {
         return EMPTY;
     };
     let mut summary = Summary {
-        flags: FLAG_INVENTORY_READY,
+        flags: FLAG_INVENTORY_READY | if pre_searing { FLAG_INVENTORY_PRE_SEARING } else { 0 },
         map_id,
         instance_type,
         key,
@@ -334,6 +351,20 @@ unsafe fn collect(layout: Layout) -> Summary {
         }
     }
     let _ = unsafe { copy_quests(&mut summary, layout, game) };
+    if let Some(traits) = unsafe { character_traits(layout, key) } {
+        summary.flags |= FLAG_INVENTORY_APPEARANCE
+            | if traits.melandrus_accord { FLAG_INVENTORY_ACCORD } else { 0 };
+        summary.appearance = traits.appearance;
+    }
+    if let (Some(gold), Some(gold_storage)) =
+        (unsafe { field(inventory, INVENTORY_GOLD) }, unsafe { field(inventory, INVENTORY_GOLD_STORAGE) })
+    {
+        if gold <= MAX_GOLD && gold_storage <= MAX_GOLD_STORAGE {
+            summary.flags |= FLAG_INVENTORY_GOLD;
+            summary.gold = gold;
+            summary.gold_storage = gold_storage;
+        }
+    }
     summary
 }
 
@@ -364,6 +395,9 @@ unsafe fn publish(layout: Option<Layout>) {
         put(12, summary.rejected);
         put(13, summary.quests);
         put(14, summary.active_quest);
+        put(15, summary.appearance);
+        put(16, summary.gold);
+        put(17, summary.gold_storage);
         put(2, next);
         SEQUENCE = next;
     }
