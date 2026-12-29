@@ -25,6 +25,7 @@ import {
   validateCommonAcceptance,
 } from "./enhancements-live/acceptance.js";
 import { activeProfileOwner } from "./enhancements-live/profile-lock.js";
+import { readAgentProbeLayout } from "./enhancements-live/agent-probe.js";
 import { runGraphicsProbeSession } from "./enhancements-live/graphics-probe.js";
 import {
   closedCharacterSwitchFailureCode,
@@ -326,6 +327,9 @@ try {
       page,
       repositoryRoot: root,
       cadence,
+      agentLayout: process.env.GW_AGENT_PROBE_LIVE === "1"
+        ? await readAgentProbeLayout(userData)
+        : null,
     });
     const graphicsResult = {
       ...(graphics.finalProjection ?? {
