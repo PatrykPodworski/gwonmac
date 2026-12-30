@@ -99,6 +99,7 @@ export const SETTINGS: readonly SettingEntry[] = [
   { id: "minimapRotation", section: "maps", label: "Rotation", detail: "Turn the minimap with your camera, or keep north up.", keywords: "minimap compass north camera turn" },
   { id: "minimapShape", section: "maps", label: "Shape", detail: "Use a round or a square minimap.", keywords: "minimap compass circle square round" },
   { id: "minimapRange", section: "maps", label: "Range", detail: "Distance the minimap shows.", keywords: "minimap compass zoom distance" },
+  { id: "minimapMarkSize", section: "maps", label: "Mark size", detail: "Size of you and other characters on the minimap.", keywords: "minimap dots larger bigger" },
   { id: "minimapPlacement", section: "maps", label: "Adjust position and size", detail: "Move, resize or reset the minimap.", keywords: "minimap position compass move resize size reset lock" },
   { id: "eliteSkillsEnabled", section: "maps", label: "Elite skill planner", detail: "Adds the planner to the World Map and your Hunt list to the Mission Map.", keywords: "elite capture hunt boss signet" },
   { id: "eliteMissionMapMarkers", section: "maps", label: "Mission Map markers", keywords: "elite hunt" },

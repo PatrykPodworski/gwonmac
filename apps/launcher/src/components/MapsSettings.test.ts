@@ -94,6 +94,8 @@ describe("Maps settings", () => {
     expect(save).toHaveBeenLastCalledWith({ minimapHideCompass: false });
     await wrapper.get('[aria-label="Minimap range value"]').setValue("7000");
     expect(save).toHaveBeenLastCalledWith({ minimapRange: 7000 });
+    await wrapper.get('[aria-label="Minimap mark size value"]').setValue("150");
+    expect(save).toHaveBeenLastCalledWith({ minimapMarkSize: 150 });
     const buttons = wrapper.get('[aria-label="Minimap position"]').findAll("button");
     await buttons[0]!.trigger("click");
     expect(save).toHaveBeenLastCalledWith({ minimapPlacement: { ...placement, locked: false } });

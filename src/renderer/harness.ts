@@ -580,6 +580,7 @@ window.gwToolsSettings = () => Object.freeze({
   minimapRotation: appSettings?.minimapRotation ?? "camera",
   minimapShape: appSettings?.minimapShape ?? "circle",
   minimapRange: appSettings?.minimapRange ?? 5_000,
+  minimapMarkSize: appSettings?.minimapMarkSize ?? 100,
   minimapPlacement: appSettings?.minimapPlacement ?? Object.freeze({ corner: "top-right", x: 8, y: 8, size: 320, locked: true }),
   skillKeyBindings: appSettings?.skillKeyBindings ?? emptySkillKeyBindings,
   skillKeyLabelsEnabled: appSettings?.skillKeyLabelsEnabled ?? false,

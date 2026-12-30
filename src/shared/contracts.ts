@@ -18,7 +18,7 @@
 import { DEFAULT_ALCOHOL_TIMER_POSITION, type AlcoholTimerPosition } from "./alcohol-timer.js";
 import type { EliteWikiRequest } from "./elite-wiki.js";
 import type { EliteMissionMapMarkers } from "./elite-map-settings.js";
-import { DEFAULT_MINIMAP_PLACEMENT, DEFAULT_MINIMAP_RANGE, type MinimapPlacement, type MinimapRotation, type MinimapShape } from "./minimap-settings.js";
+import { DEFAULT_MINIMAP_MARK_SIZE, DEFAULT_MINIMAP_PLACEMENT, DEFAULT_MINIMAP_RANGE, type MinimapPlacement, type MinimapRotation, type MinimapShape } from "./minimap-settings.js";
 import type { EliteTracking, EliteUpdate } from "./elite-skills.js";
 import type { SettingsTarget } from "./settings-catalogue.js";
 import type { HubSettingsApi } from "./hub-settings.js";
@@ -446,6 +446,7 @@ export interface AppSettings {
   minimapRotation: MinimapRotation;
   minimapShape: MinimapShape;
   minimapRange: number;
+  minimapMarkSize: number;
   minimapPlacement: MinimapPlacement;
   /** Master opt-in for the optional executable Tools Beta capability. */
   gwonmacTools: boolean;
@@ -581,6 +582,7 @@ export const RENDERER_WRITABLE_SETTINGS = [
   "eliteSkillsEnabled",
   "eliteMissionMapMarkers",
   "minimapRange",
+  "minimapMarkSize",
   "minimapPlacement",
   "characterSwitchProfession",
   "characterSwitchLevel",
@@ -663,6 +665,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   minimapRotation: "camera",
   minimapShape: "circle",
   minimapRange: DEFAULT_MINIMAP_RANGE,
+  minimapMarkSize: DEFAULT_MINIMAP_MARK_SIZE,
   minimapPlacement: DEFAULT_MINIMAP_PLACEMENT,
   gwonmacTools: false,
   buildLibrary: true,

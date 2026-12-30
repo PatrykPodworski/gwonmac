@@ -15,6 +15,8 @@ import {
 } from "@shared/compass-ranges";
 import {
   DEFAULT_MINIMAP_PLACEMENT,
+  MINIMAP_MARK_SIZE_MAX,
+  MINIMAP_MARK_SIZE_MIN,
   MINIMAP_RANGE_MAX,
   MINIMAP_RANGE_MIN,
   type MinimapRotation,
@@ -241,6 +243,7 @@ async function updateUnseen(patch: Partial<CartographyPresetStyle["grid"]["unsee
     <label data-setting="minimapAllQuests"><span><strong>All quests</strong><small>Mark every quest in your log that has a place on this map, not only the active one.</small></span><input type="checkbox" aria-label="Minimap all quests" :checked="settings.minimapAllQuests" :disabled="!settings.minimapEnabled" @change="persist({ minimapAllQuests: ($event.currentTarget as HTMLInputElement).checked })" /></label>
     <label data-setting="minimapHideCompass"><span><strong>Hide the game Compass</strong><small>The game Compass comes back when you turn the minimap off, and in PvP areas.</small></span><input type="checkbox" aria-label="Minimap hide the game Compass" :checked="settings.minimapHideCompass" :disabled="!settings.minimapEnabled" @change="persist({ minimapHideCompass: ($event.currentTarget as HTMLInputElement).checked })" /></label>
     <div class="setting-row" data-setting="minimapRange"><span><strong>Range</strong><small>Distance from you to the edge. The Compass shows 5,000.</small></span><RangeControl label="Minimap range" :value="settings.minimapRange" :min="MINIMAP_RANGE_MIN" :max="MINIMAP_RANGE_MAX" unit="" @change="persist({ minimapRange: $event })" /></div>
+    <div class="setting-row" data-setting="minimapMarkSize"><span><strong>Mark size</strong><small>Size of you and other characters.</small></span><RangeControl label="Minimap mark size" :value="settings.minimapMarkSize" :min="MINIMAP_MARK_SIZE_MIN" :max="MINIMAP_MARK_SIZE_MAX" unit="%" @change="persist({ minimapMarkSize: $event })" /></div>
     <div class="minimap-position" role="group" aria-label="Minimap position" data-setting="minimapPlacement"><button class="secondary" :disabled="!settings.minimapEnabled" @click="persist({ minimapPlacement: { ...settings.minimapPlacement, locked: false } })">Adjust position and size</button><button class="secondary" @click="persist({ minimapPlacement: DEFAULT_MINIMAP_PLACEMENT })">Reset position</button><p>In a PvE area, drag the minimap to move it, or pull its corner to resize it. Then select its lock. Scroll over the minimap to zoom at any time. A locked minimap passes clicks to the game.</p></div>
   </div>
   <h2 class="settings-subheading">Elite skills</h2>

@@ -152,6 +152,8 @@ export function projectMinimap(input: Readonly<{
   ground: MinimapGroundPlace | null;
   shape: MinimapShape;
   letters: boolean;
+  /** Percent of the normal mark size. */
+  markSize: number;
   /** The player has a skill that moves away from the target. */
   escape: boolean;
   /** Where a shadow step returns the player. */
@@ -166,7 +168,8 @@ export function projectMinimap(input: Readonly<{
   const scale = radius / input.range;
   const sin = input.direction.x / length;
   const cos = input.direction.y / length;
-  const pixelsPerUnit = Math.max(scale, MIN_PIXELS_PER_UNIT);
+  const markScale = input.markSize / 100;
+  const pixelsPerUnit = Math.max(scale, MIN_PIXELS_PER_UNIT) * markScale;
 
   /** Pixels from the center; `down` grows toward the bottom of the screen. */
   const place = (point: Readonly<{ x: number; y: number }>) => {
@@ -194,7 +197,7 @@ export function projectMinimap(input: Readonly<{
     const target = agent.id === input.targetId;
     return { layer: target ? Math.max(layer, TARGET_LAYER) : layer, dot: Object.freeze({
       x, y, color, target,
-      radius: Math.max(MIN_RADIUS, units * pixelsPerUnit),
+      radius: Math.max(MIN_RADIUS * markScale, units * pixelsPerUnit),
       shape: agent.kind === "item" || agent.kind === "gadget" ? "square" as const
         : agent.quest && !agent.dead ? "star" as const : "tear" as const,
       angle: angleOf(agent.facing),

@@ -454,6 +454,7 @@ const candidateSettingsDomains = Array.from(
       minimapRotation: cycle(MINIMAP_ROTATIONS, index),
       minimapShape: cycle(MINIMAP_SHAPES, index + 1),
       minimapRange: cycle([1_500, 5_000, 10_000] as const, index),
+      minimapMarkSize: cycle([50, 100, 300] as const, index),
       minimapPlacement: { corner: "top-right", x: index * 10, y: 8, size: 320, locked: true },
       gwonmacTools: cycle(booleanValues, index),
       buildLibrary: cycle(booleanValues, index + 1),

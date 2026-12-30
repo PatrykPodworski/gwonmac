@@ -188,7 +188,7 @@ Scroll over it to zoom, or hold Shift and drag to look around. Hold Control and 
 arrow marks your active quest. **Path to quest** draws the way to it when it is on
 this map. A pale circle shows where enemies notice you. The minimap fades out while the World Map is open.
 Purple marks show where Heart of Shadow and similar skills take you.
-The minimap can also be square.
+The minimap can also be square, and **Mark size** changes the size of the marks.
 Select **Adjust position and size** to drag it or pull its corner.
 Select its lock when you are done. The game's Compass is hidden while the minimap is
 on. Turn off **Hide the game Compass** to keep both. The minimap shows the pings and drawings of

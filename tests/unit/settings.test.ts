@@ -80,6 +80,7 @@ describe("settings", () => {
       minimapRotation: "camera",
       minimapShape: "circle",
       minimapRange: 5000,
+      minimapMarkSize: 100,
       minimapPlacement: { corner: "top-right", x: 8, y: 8, size: 320, locked: true },
       hubShortcuts: [],
       calculatorRates: { mode: 'automatic', ecto: '', armbrace: '', zkey: '' },
@@ -141,7 +142,7 @@ describe("settings", () => {
       [false, true, false, true, true, true, "camera", "circle", 5000, { corner: "top-right", x: 8, y: 8, size: 320, locked: true }],
     );
     const patch = {
-      minimapEnabled: true, minimapHideCompass: false, minimapAllQuests: true, minimapLetters: false, minimapSkillRanges: false, minimapQuestPath: false, minimapRotation: "north", minimapShape: "square", minimapRange: 25_000,
+      minimapEnabled: true, minimapHideCompass: false, minimapAllQuests: true, minimapLetters: false, minimapSkillRanges: false, minimapQuestPath: false, minimapRotation: "north", minimapShape: "square", minimapRange: 25_000, minimapMarkSize: 300,
       minimapPlacement: { corner: "bottom-left", x: 0, y: 12.5, size: 800, locked: false },
     };
     assert.deepEqual(parseSettingsPatch(patch), patch);
@@ -156,6 +157,8 @@ describe("settings", () => {
       { minimapShape: "star" },
       { minimapRange: 1_499 },
       { minimapRange: 25_001 },
+      { minimapMarkSize: 49 },
+      { minimapMarkSize: 301 },
       { minimapPlacement: { ...patch.minimapPlacement, size: 159 } },
       { minimapPlacement: { ...patch.minimapPlacement, size: 801 } },
       { minimapPlacement: { ...patch.minimapPlacement, corner: "middle" } },
@@ -267,6 +270,7 @@ describe("settings", () => {
       minimapRotation: "camera",
       minimapShape: "circle",
       minimapRange: 5000,
+      minimapMarkSize: 100,
       minimapPlacement: { corner: "top-right", x: 8, y: 8, size: 320, locked: true },
       hubShortcuts: [],
       calculatorRates: { mode: 'automatic', ecto: '', armbrace: '', zkey: '' },
@@ -751,6 +755,7 @@ describe("settings", () => {
       "minimapEnabled",
       "minimapHideCompass",
       "minimapLetters",
+      "minimapMarkSize",
       "minimapPlacement",
       "minimapQuestPath",
       "minimapRange",
@@ -895,6 +900,7 @@ describe("settings", () => {
       minimapRotation: "camera",
       minimapShape: "circle",
       minimapRange: 5000,
+      minimapMarkSize: 100,
       minimapPlacement: { corner: "top-right", x: 8, y: 8, size: 320, locked: true },
       hubShortcuts: [],
       calculatorRates: { mode: 'automatic', ecto: '', armbrace: '', zkey: '' },

@@ -106,6 +106,7 @@ export const fixtureSnapshot: LauncherSnapshot = {
     minimapRotation: "camera",
     minimapShape: "circle",
     minimapRange: 5_000,
+    minimapMarkSize: 100,
     minimapPlacement: { corner: "top-right", x: 8, y: 8, size: 320, locked: true },
   },
   texturePacks: {

@@ -5,7 +5,7 @@
  */
 import { isAlcoholTimerPosition } from "./alcohol-timer.js";
 import { isEliteMissionMapMarkers, type EliteMissionMapMarkers } from "./elite-map-settings.js";
-import { isMinimapPlacement, isMinimapRotation, isMinimapShape, MINIMAP_RANGE_MAX, MINIMAP_RANGE_MIN } from "./minimap-settings.js";
+import { isMinimapPlacement, isMinimapRotation, isMinimapShape, MINIMAP_MARK_SIZE_MAX, MINIMAP_MARK_SIZE_MIN, MINIMAP_RANGE_MAX, MINIMAP_RANGE_MIN } from "./minimap-settings.js";
 import type {
   AppSettings,
   AppUpdateState,
@@ -249,6 +249,7 @@ export interface LauncherSettings {
   readonly minimapRotation: AppSettings["minimapRotation"];
   readonly minimapShape: AppSettings["minimapShape"];
   readonly minimapRange: number;
+  readonly minimapMarkSize: number;
   readonly minimapPlacement: AppSettings["minimapPlacement"];
 }
 
@@ -473,7 +474,7 @@ export function parseLauncherSettingsPatch(value: unknown): LauncherSettingsPatc
     "cartographyRevealMode",
     "cartographyPresetLibrary", "cartographyWalkabilityOpacity", "cartographyGridOpacity",
     "cartographyControlIdleOpacity", "eliteSkillsEnabled", "eliteMissionMapMarkers",
-    "minimapEnabled", "minimapHideCompass", "minimapAllQuests", "minimapLetters", "minimapSkillRanges", "minimapQuestPath", "minimapRotation", "minimapShape", "minimapRange", "minimapPlacement",
+    "minimapEnabled", "minimapHideCompass", "minimapAllQuests", "minimapLetters", "minimapSkillRanges", "minimapQuestPath", "minimapRotation", "minimapShape", "minimapRange", "minimapMarkSize", "minimapPlacement",
   ], "launcher settings patch");
   const result: { -readonly [K in keyof LauncherSettings]?: LauncherSettings[K] } = {};
   if (source.uiStyle !== undefined) {
@@ -571,6 +572,7 @@ export function parseLauncherSettingsPatch(value: unknown): LauncherSettingsPatc
     ["cartographyWalkabilityOpacity", CARTOGRAPHY_OPACITY_MIN, CARTOGRAPHY_OPACITY_MAX],
     ["cartographyGridOpacity", CARTOGRAPHY_OPACITY_MIN, CARTOGRAPHY_OPACITY_MAX],
     ["minimapRange", MINIMAP_RANGE_MIN, MINIMAP_RANGE_MAX],
+    ["minimapMarkSize", MINIMAP_MARK_SIZE_MIN, MINIMAP_MARK_SIZE_MAX],
     ["cartographyControlIdleOpacity", CARTOGRAPHY_CONTROL_IDLE_OPACITY_MIN, CARTOGRAPHY_CONTROL_IDLE_OPACITY_MAX],
     ["compassRangeEarshotOpacity", COMPASS_RANGE_OPACITY_MIN, COMPASS_RANGE_OPACITY_MAX],
     ["compassRangeCastOpacity", COMPASS_RANGE_OPACITY_MIN, COMPASS_RANGE_OPACITY_MAX],

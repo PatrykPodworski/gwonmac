@@ -142,6 +142,7 @@ export class LauncherOrchestrator {
         minimapRotation: settings.minimapRotation,
         minimapShape: settings.minimapShape,
         minimapRange: settings.minimapRange,
+        minimapMarkSize: settings.minimapMarkSize,
         minimapPlacement: settings.minimapPlacement,
       },
       shortcuts: resolveShortcuts(settings.shortcutOverrides),

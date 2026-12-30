@@ -338,6 +338,7 @@ declare global {
       minimapRotation: AppSettings['minimapRotation'];
       minimapShape: AppSettings['minimapShape'];
       minimapRange: number;
+      minimapMarkSize: number;
       minimapPlacement: AppSettings['minimapPlacement'];
       skillKeyBindings: AppSettings['skillKeyBindings'];
       skillKeyLabelsEnabled: boolean;

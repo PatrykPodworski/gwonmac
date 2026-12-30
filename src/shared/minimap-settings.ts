@@ -15,6 +15,11 @@ export const MINIMAP_RANGE_MIN = 1_500;
 export const MINIMAP_RANGE_MAX = 25_000;
 export const DEFAULT_MINIMAP_RANGE = 5_000;
 
+/** Size of the character marks in percent. */
+export const MINIMAP_MARK_SIZE_MIN = 50;
+export const MINIMAP_MARK_SIZE_MAX = 300;
+export const DEFAULT_MINIMAP_MARK_SIZE = 100;
+
 export const MINIMAP_SIZE_MIN = 160;
 export const MINIMAP_SIZE_MAX = 800;
 

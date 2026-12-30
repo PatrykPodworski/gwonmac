@@ -42,6 +42,7 @@ export type MinimapContent = Readonly<{
   theme: CompassRangeTheme;
   shape: MinimapShape;
   letters: boolean;
+  markSize: number;
   escape: boolean;
   returnPlace: Readonly<{ x: number; y: number }> | null;
   marks: MinimapMarks;
@@ -49,8 +50,8 @@ export type MinimapContent = Readonly<{
   corners: Float32Array | null;
 }>;
 export type MinimapOverlay = Readonly<{
-  /** `null` content hides the window at once. An open World Map fades it out. */
-  update(content: MinimapContent | null, saved: MinimapChoices, worldMapOpen: boolean): void;
+  /** `null` content hides the window at once. The World Map covers it from 0 to 1. */
+  update(content: MinimapContent | null, saved: MinimapChoices, covered: number): void;
   dispose(): void;
 }>;
 
@@ -332,7 +333,7 @@ export function createMinimapOverlay(
     agents = [];
   };
   return Object.freeze({
-    update(content, next, worldMapOpen) {
+    update(content, next, covered) {
       if (disposed) return;
       saved = next;
       if (draft !== null && drag === null && saving === 0 && draftBase !== null && !sameChoices(next, draftBase)) {
@@ -341,10 +342,11 @@ export function createMinimapOverlay(
       }
       const size = content === null ? null : layout();
       if (content === null || size === null || size <= 0 || context === null) { hide(); return; }
-      if (worldMapOpen) {
+      if (covered > 0) {
         endDrag(false);
         if (root.contains(document.activeElement)) surface.releaseKeyboard();
         root.dataset.covered = "true";
+        root.style.setProperty("--minimap-opacity", String(1 - covered));
         return;
       }
       if (content.corners !== groundSource) {
@@ -361,7 +363,7 @@ export function createMinimapOverlay(
       const scene = projectMinimap({
         size, range: current()!.range, direction: content.direction, player: content.player, pan,
         agents: content.agents, targetId: content.targetId, objective: content.objective, route: content.route, quests: content.quests, ranges: content.ranges, theme: content.theme,
-        ground, shape: content.shape, letters: content.letters, escape: content.escape, returnPlace: content.returnPlace, marks: content.marks,
+        ground, shape: content.shape, letters: content.letters, markSize: content.markSize, escape: content.escape, returnPlace: content.returnPlace, marks: content.marks,
       });
       if (scene === null) { hide(); return; }
       const dpr = view.devicePixelRatio;

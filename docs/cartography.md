@@ -235,11 +235,12 @@ ground, and the selected Compass ranges. It follows the look of the GWToolbox++
 minimap. **Rotation** follows the camera or keeps north up. **Shape** is a circle or a
 square. **Compass letters** shows N, E, S and W.
 **Range** is the distance from the player to the edge, from 1,500 to 25,000 units.
+**Mark size** changes all marks, from 50% to 300%.
 
 The current target has a yellow border. The active quest has a star, or an arrow at
 the edge when it is outside the range. **All quests** also marks the other quests of the log in dark green; it is
-off by default. The minimap fades out in 0.3 seconds when the World Map opens, as the World Map
-itself does, and fades in when it closes. The game marks the map as open only after its fade, so the
+off by default. The minimap fades out in 0.2 seconds when the World Map opens, and fades in
+in 0.3 seconds, together with the map, when it closes. The game marks the map as open only after its fade, so the
 minimap starts at the first event of the new map window.
 
 **Path to quest** draws the way from you to the objective. It is on by default. The
@@ -283,7 +284,7 @@ are proved from thirteen official functions; a changed function withdraws only
 | Orange arrow at the edge | North |
 
 A pale disc of 1,012 units around you, as on the Compass, shows where enemies notice you. Characters are at
-least 5 pixels in radius. A ring of 5,000 units shows the Compass edge when the range is larger. A dead ally
+least 5 pixels in radius at the normal size. A ring of 5,000 units shows the Compass edge when the range is larger. A dead ally
 as the target has a ring that shows which enemies can notice a resurrection.
 
 **Skill ranges** adds purple marks for some skills of the player. With Heart of Shadow or

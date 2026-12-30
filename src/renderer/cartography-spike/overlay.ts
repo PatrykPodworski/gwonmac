@@ -701,7 +701,7 @@ export function mountCartographyOverlay(options: Readonly<{
 
     const renderMinimap = (): void => {
       const settings = options.settings();
-      const worldMapOpen = worldMapFade.update(options.modelSources.worldMap.diagnostics(), view.performance.now());
+      const covered = worldMapFade.update(options.modelSources.worldMap.diagnostics(), view.performance.now());
       const agents = settings.minimapEnabled ? readMinimapAgents() : null;
       const compass = presentation.compass;
       // The camera direction stays current while the player hides the Compass.
@@ -719,6 +719,7 @@ export function mountCartographyOverlay(options: Readonly<{
         targetId: targetOn(agents.mapId),
         shape: settings.minimapShape,
         letters: settings.minimapLetters,
+        markSize: settings.minimapMarkSize,
         escape: settings.minimapSkillRanges && hasEscapeSkill(skills),
         returnPlace: returnPlace.update(agents.mapId, agents.player, settings.minimapSkillRanges ? effects : null),
         objective: agents.objective,
@@ -730,7 +731,7 @@ export function mountCartographyOverlay(options: Readonly<{
         ranges: visibleCompassRanges(settings, (id) => previewRangeOpacity.get(id) ?? null),
         theme: settings.compassRangeTheme,
         corners: instance.status === "ready" && instance.epoch.mapId === agents.mapId ? minimapCorners : null,
-      }, { placement: settings.minimapPlacement, range: settings.minimapRange }, worldMapOpen);
+      }, { placement: settings.minimapPlacement, range: settings.minimapRange }, covered);
     };
 
     const update = (): void => {
@@ -739,7 +740,7 @@ export function mountCartographyOverlay(options: Readonly<{
       try {
         renderMinimap();
       } catch (cause) {
-        minimap.update(null, { placement: options.settings().minimapPlacement, range: options.settings().minimapRange }, false);
+        minimap.update(null, { placement: options.settings().minimapPlacement, range: options.settings().minimapRange }, 0);
         console.error("[cartography] minimap rendering failed", cause);
       }
       if (!disposed) animationFrame = view.requestAnimationFrame(update);
