@@ -26,9 +26,9 @@ const TYPE_GROUPS = ([
   ["weapon", "Weapons"], ["armor", "Armor"], ["upgrade", "Upgrades"], ["material", "Materials"],
   ["usable", "Usable items"], ["miniature", "Miniatures"], ["trophy", "Trophies"], ["other", "Other"],
 ] as const).map(([id, label]) => ({ id, label, types: kindTypes(id).map((type) => ({ type, label: itemTypeName(type) })) }));
-/** Players know a rarity by the colour of the item's name. */
+/** The Guild Wars Wiki's rarity names; the client itself calls the blue one "Enhance". */
 const RARITIES: readonly (readonly [ItemRarity, string])[] = [
-  ["common", "White"], ["enhance", "Blue"], ["uncommon", "Purple"], ["rare", "Gold"], ["unique", "Green"],
+  ["common", "Common"], ["enhance", "Magical"], ["uncommon", "Uncommon"], ["rare", "Rare"], ["unique", "Unique"],
 ];
 const STORAGE = "Storage";
 const NOT_SAVING: Readonly<Record<Exclude<InventorySaving, "on">, string>> = {
