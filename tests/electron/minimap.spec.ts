@@ -71,7 +71,7 @@ test("the minimap moves, resizes, zooms, locks and stays in place", async () => 
     const [red, green] = await color(page, 0.75, 0.5);
     expect([red! > 220, green! < 40]).toEqual([true, true]);
     // Its yellow target border follows the point of the tear to the east.
-    expect(await color(page, 0.773, 0.5)).toEqual([255, 255, 0]);
+    expect(await color(page, 0.786, 0.5)).toEqual([255, 255, 0]);
     // 2,000 units north, the slanted side is 2,200 units west: 0.28 of the width.
     expect(await color(page, 0.27, 0.3)).not.toEqual([153, 153, 153]);
     expect(await color(page, 0.29, 0.3)).toEqual([153, 153, 153]);
