@@ -58,7 +58,7 @@ export function createMinimapGround(document: Document, corners: Float32Array, c
   // One path, so two trapezoids that share a side show no seam.
   context.beginPath();
   for (const outline of plan.outlines) {
-    for (const [x, y] of outline) context.lineTo(x, y);
+    outline.forEach(([x, y], index) => { if (index === 0) context.moveTo(x, y); else context.lineTo(x, y); });
     context.closePath();
   }
   context.fillStyle = color;

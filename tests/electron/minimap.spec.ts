@@ -24,8 +24,8 @@ async function showMinimap(page: Page) {
       route: [{ x: 0, y: 0 }, { x: 0, y: -2_500 }, { x: -40_000, y: -2_500 }], theme: "color",
       quests: [], shape: "circle", letters: true, marked: new Set(), escape: false, returnPlace: null,
       marks: { pings: [], strokes: [{ from: { x: 1_000, y: -3_500 }, to: { x: 3_000, y: -3_500 }, opacity: 1 }] },
-      // Ground north of the player, with a slanted west side.
-      corners: Float32Array.of(-4_000, 5_000, 5_000, -1_000, 5_000, 0),
+      // Ground north of the player, with a slanted west side, and a separate place in the south-east.
+      corners: Float32Array.of(-4_000, 5_000, 5_000, -1_000, 5_000, 0, 3_000, 4_000, -1_000, 3_000, 4_000, -2_000),
       agents: [{ id: 2, x: 2_500, y: 0, facing: { x: 1, y: 0 }, kind: "enemy", dead: false, player: false,
         boss: false, quest: false, hurt: false, spirit: null, profession: null, model: 0 }],
     };
@@ -75,6 +75,9 @@ test("the minimap moves, resizes, zooms, locks and stays in place", async () => 
     expect(await color(page, 0.27, 0.3)).not.toEqual([153, 153, 153]);
     expect(await color(page, 0.29, 0.3)).toEqual([153, 153, 153]);
     expect(await color(page, 0.6, 0.6)).not.toEqual([153, 153, 153]);
+    // The separate place is filled, and nothing joins it to the other ground.
+    expect(await color(page, 0.85, 0.65)).toEqual([153, 153, 153]);
+    expect(await color(page, 0.775, 0.585)).not.toEqual([153, 153, 153]);
     // The far objective to the west is an arrow at the left edge.
     expect(await color(page, 0.02, 0.5)).toEqual([34, 239, 34]);
 
