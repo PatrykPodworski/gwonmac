@@ -1,7 +1,7 @@
 /** Exercises the real Rust nearby-agent reader with disposable native memory. */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { COMPANION_FEATURE_BITS } from "../../src/shared/companion-abi.ts";
+import { COMPANION_ABI, COMPANION_FEATURE_BITS } from "../../src/shared/companion-abi.ts";
 import { readCompanionAgents } from "../../src/renderer/companion-agent-snapshot.ts";
 import { ADDRESSES, createKernel, installGameGraph } from "../fixtures/enhancements.ts";
 
@@ -47,6 +47,8 @@ async function fixture(agents: readonly Agent[], slots = 16) {
   const kernel = await createKernel({ partyDetail: true });
   installGameGraph(kernel.view);
   installAgents(kernel.view, agents, slots);
+  // The game's allocator returns memory that still holds old values.
+  new Uint8Array(kernel.memory.buffer, ADDRESSES.agents, COMPANION_ABI.agents.bytes).fill(0xa5);
   assert.equal(kernel.init({ features: FEATURES }), 1);
   return { kernel, state: () => readCompanionAgents(kernel.memory.buffer, ADDRESSES.agents) };
 }

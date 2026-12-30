@@ -276,8 +276,11 @@ pub(crate) unsafe fn initialize(pointer: u32) {
     unsafe {
         POINTER = pointer;
         SEQUENCE = 0;
-        publish(0, 0, None);
     }
+    for index in 0..AGENT_BYTES / 4 {
+        unsafe { write_volatile((pointer + index * 4) as *mut u32, 0) };
+    }
+    unsafe { publish(0, 0, None) };
 }
 
 /// Copies one ping or drawing before the game's message ends.
