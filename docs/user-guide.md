@@ -186,7 +186,7 @@ point of a mark shows where the character looks. Bosses are larger, and quest
 givers are stars. Choose whether it turns with your camera or keeps north up.
 Scroll over it to zoom, or hold Shift and drag to look around. Hold Control and click a mark to select it as your target. A yellow border marks your target, and a green star or edge
 arrow marks your active quest. **Path to quest** draws the way to it when it is on
-this map. A dark red circle shows where enemies notice you. The minimap fades out while the World Map is open.
+this map. A pale circle shows where enemies notice you. The minimap fades out while the World Map is open.
 Purple marks show where Heart of Shadow and similar skills take you.
 The minimap can also be square.
 Select **Adjust position and size** to drag it or pull its corner.

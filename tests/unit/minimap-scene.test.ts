@@ -55,7 +55,7 @@ test("a boss is larger, a quest giver is a star, and both shrink with the zoom t
   const looks = (range: number) => dotsOf({ agents, range }).sort((left, right) => left.x - right.x)
     .map(({ radius, shape }) => [radius, shape]);
   assert.deepEqual(looks(1_000), [[10, "tear"], [12.5, "tear"], [10, "star"], [2.5, "square"]]);
-  assert.deepEqual(looks(25_000), [[2.5, "tear"], [3.125, "tear"], [2.5, "star"], [1.5, "square"]]);
+  assert.deepEqual(looks(25_000), [[5, "tear"], [6.25, "tear"], [5, "star"], [1.5, "square"]]);
 });
 
 test("an agent and the player look the right way after the map turns", () => {
@@ -84,7 +84,7 @@ test("a living area spirit shows its area even from outside the range", () => {
 
 test("the Compass edge shows at far zoom and a dead ally target shows who may notice", () => {
   const fallen = agent({ id: 8, x: 5_500, y: -3_000, kind: "ally", dead: true });
-  assert.deepEqual(scene({ range: 10_000 }).rings.slice(1), [{ x: 100, y: 100, radius: 50, color: "#666611", opacity: 1 }]);
+  assert.deepEqual(scene({ range: 10_000 }).rings, [{ x: 100, y: 100, radius: 50, color: "#666611", opacity: 1 }]);
   assert.deepEqual(scene({ agents: [fallen], targetId: 8 }).rings,
     [{ x: 150, y: 100, radius: 101.2, color: "#d6d6d6", opacity: 0.4 }]);
   assert.deepEqual(scene({ agents: [{ ...fallen, dead: false }], targetId: 8 }).rings, []);
@@ -213,17 +213,22 @@ test("the letters turn with the map and stay inside the edge", () => {
   assert.deepEqual(scene({}).letters, []);
 });
 
-test("the aggro circle shows when it fits, unless the Shout range replaces it", () => {
-  const circles = (value: Partial<Input>) => scene({ range: 2_024, ...value }).rings.map(({ radius, color }) => [radius, color]);
-  assert.deepEqual(circles({}), [[50, "#994444"]]);
-  assert.deepEqual(circles({ ranges: [{ id: "earshot", opacity: 100 }] }), [[50, "#E69F00"]]);
-  assert.deepEqual(circles({ range: 1_000 }), []);
+test("the aggro circle follows the player while the view is panned", () => {
+  const circle = (value: Partial<Input>) => scene({ range: 2_024, ...value }).aggro;
+  assert.deepEqual(circle({}), { x: 100, y: 100, radius: 50 });
+  assert.deepEqual(circle({ pan: { x: 1_012, y: 0 } }), { x: 50, y: 100, radius: 50 });
+});
+
+test("characters stay large enough to see at the range of the Compass", () => {
+  const agents = [agent({ id: 1, x: 5_100, y: -3_000 }), agent({ id: 2, x: 5_200, y: -3_000, boss: true }), agent({ id: 3, x: 5_300, y: -3_000, kind: "item" })];
+  const { dots } = scene({ agents, range: 5_000, size: 320 });
+  assert.deepEqual(dots.map(({ radius }) => Math.round(radius * 10) / 10).sort((a, b) => a - b), [1.5, 5, 5, 6.3]);
 });
 
 test("an escape skill shows its range, and the way it moves the player from a living target in range", () => {
   const target = (value: Partial<NearbyAgent>) => ({ escape: true, targetId: 1, agents: [agent({ x: 4_000, y: -3_000, ...value })], range: 2_000 });
   const shown = scene(target({}));
-  assert.deepEqual(shown.rings.map(({ x, y, radius, color }) => [x, y, radius, color]), [[100, 100, 50.6, "#994444"], [100, 100, 18, "#881188"]]);
+  assert.deepEqual(shown.rings.map(({ x, y, radius, color }) => [x, y, radius, color]), [[100, 100, 18, "#881188"]]);
   assert.deepEqual(shown.lines.map(({ x1, y1, x2, y2 }) => near([x1, y1, x2, y2])), [[113, 100, 123, 100]]);
   for (const value of [{ x: 3_700 }, { dead: true }, { kind: "item" }] as const) assert.deepEqual(scene(target(value)).lines, []);
   assert.deepEqual(scene({}).rings, []);

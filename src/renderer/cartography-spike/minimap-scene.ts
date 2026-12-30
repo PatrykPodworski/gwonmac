@@ -45,6 +45,8 @@ export type MinimapScene = Readonly<{
   radius: number;
   /** Maps ground image pixels to minimap pixels. */
   ground: MaskTransform | null;
+  /** Where enemies notice the player. */
+  aggro: Readonly<{ x: number; y: number; radius: number }>;
   rings: readonly Readonly<{ x: number; y: number; radius: number; color: string; opacity: number }>[];
   lines: readonly MinimapLine[];
   /** Areas of spirits, stronger toward the edge. */
@@ -86,10 +88,9 @@ const DEAD_FRIEND = "#00640064";
 const SELF = "#ff8000";
 const DEAD_SELF = "#ff800064";
 const BOSS_SIZE = 125;
-/** Far zooms keep a character visible at 2.5 pixels and an item at 1.5 pixels. */
-const MIN_PIXELS_PER_UNIT = 0.025;
+/** Far zooms keep a character visible at 5 pixels and an item at 1.5 pixels. */
+const MIN_PIXELS_PER_UNIT = 0.05;
 const MIN_RADIUS = 1.5;
-const AGGRO = "#994444";
 const ESCAPE = "#881188";
 const ESCAPE_UNITS = 360;
 const CAST_UNITS = 1_248;
@@ -245,10 +246,6 @@ export function projectMinimap(input: Readonly<{
     if (range === undefined || range.units > input.range) return [];
     return [ring(selfX, selfY, range.units, compassRangeColor(range, input.theme), opacity / 100)];
   });
-  // The Shout range has the same size, so it replaces this circle.
-  if (EARSHOT_UNITS <= input.range && !input.ranges.some(({ id }) => id === "earshot")) {
-    rings.unshift(ring(selfX, selfY, EARSHOT_UNITS, AGGRO, 1));
-  }
   if (input.range > COMPASS_UNITS) rings.push(ring(selfX, selfY, COMPASS_UNITS, "#666611", 1));
   // Enemies in this ring notice a character who resurrects the dead ally.
   const fallen = visible.find(({ agent }) => agent.id === input.targetId && agent.kind === "ally" && agent.dead);
@@ -303,7 +300,7 @@ export function projectMinimap(input: Readonly<{
 
   return Object.freeze({
     shape: input.shape, lines: Object.freeze(lines), letters: Object.freeze(letters),
-    center, radius, ground, rings: Object.freeze(rings), areas: Object.freeze(areas), dots: Object.freeze(dots),
+    center, radius, ground, aggro: Object.freeze({ x: selfX, y: selfY, radius: EARSHOT_UNITS * scale }), rings: Object.freeze(rings), areas: Object.freeze(areas), dots: Object.freeze(dots),
     pings: Object.freeze(pings),
     route: Object.freeze(route), objective, quests: Object.freeze([...others.values()].map(questMark)),
     cross: input.pan.x === 0 && input.pan.y === 0 ? null : CROSS_UNITS * scale,

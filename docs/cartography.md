@@ -281,8 +281,8 @@ are proved from thirteen official functions; a changed function withdraws only
 | Large colored circle | Edge of Extinction, Quickening Zephyr, or Winnowing |
 | Orange arrow at the edge | North |
 
-A dark red ring of 1,012 units around you shows where enemies notice you. The **Shout** range has the same
-size and replaces it. A ring of 5,000 units shows the Compass edge when the range is larger. A dead ally
+A pale disc of 1,012 units around you, as on the Compass, shows where enemies notice you. Characters are at
+least 5 pixels in radius. A ring of 5,000 units shows the Compass edge when the range is larger. A dead ally
 as the target has a ring that shows which enemies can notice a resurrection.
 
 **Skill ranges** adds purple marks for some skills of the player. With Heart of Shadow or

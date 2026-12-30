@@ -59,7 +59,7 @@ Enable **Minimap** in Settings → Maps. Compare it with the native Compass.
 | Pick a quest on another map | There is an arrow or no mark, and no line. |
 | Use Heart of Shadow on a target | You land on the ring, at the end of the purple line. |
 | Use Shadow Walk, then let it end | You return to the purple square. |
-| Walk up to an enemy | It notices you at the dark red circle. |
+| Walk up to an enemy | It notices you at the pale circle. |
 | Compare the characters with the screen | No mark stands where the game shows nobody. |
 | Meet bosses of different professions | Each has the color of its profession. |
 | Turn on **All quests** | Each quest with a place on this map has a dark green mark. |

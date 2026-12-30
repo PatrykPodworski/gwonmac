@@ -10,6 +10,9 @@ import type { MinimapDot, MinimapScene } from "./minimap-scene.js";
 
 const BACKDROP = "rgb(0 0 0 / 20%)";
 const GROUND_SHADOW = "#120808";
+/** The pale disc of the game's own Compass. */
+const AGGRO_FILL = "#e6ebe638";
+const AGGRO_EDGE = "#e6ebe690";
 const TARGET = "#ffff00";
 const QUEST = "#22ef22";
 const OTHER_QUEST = "#006400";
@@ -87,7 +90,12 @@ export function paintMinimap(
     context.drawImage(ground, 0, 0);
     context.restore();
   }
+  circle(scene.aggro.x, scene.aggro.y, scene.aggro.radius);
+  context.fillStyle = AGGRO_FILL;
+  context.fill();
   context.lineWidth = 1.5;
+  context.strokeStyle = AGGRO_EDGE;
+  context.stroke();
   for (const ring of scene.rings) {
     context.globalAlpha = ring.opacity;
     context.strokeStyle = ring.color;
