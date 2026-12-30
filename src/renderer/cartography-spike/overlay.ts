@@ -40,6 +40,7 @@ import { selectMinimapTarget } from "../minimap-actions.js";
 import { createMinimapOverlay } from "./minimap-overlay.js";
 import { createReturnPlace, hasEscapeSkill } from "./minimap-player-skills.js";
 import { createCompassMarks } from "./minimap-marks.js";
+import { createWorldMapFade } from "./minimap-world-map.js";
 import { createQuestRoute } from "./minimap-route.js";
 import { MINIMAP_NORTH, type MinimapDirection } from "./minimap-scene.js";
 import {
@@ -164,6 +165,7 @@ export function mountCartographyOverlay(options: Readonly<{
     cleanup.push(() => minimap.dispose());
     let minimapDirection: MinimapDirection = MINIMAP_NORTH;
     const compassMarks = createCompassMarks();
+    const worldMapFade = createWorldMapFade();
     let previewGridOpacity: number | null = null;
     let previewWalkabilityOpacity: number | null = null;
     const controls = createCartographyOverlayControls({
@@ -699,7 +701,7 @@ export function mountCartographyOverlay(options: Readonly<{
 
     const renderMinimap = (): void => {
       const settings = options.settings();
-      const worldMapOpen = options.modelSources.worldMap.snapshot() !== null;
+      const worldMapOpen = worldMapFade.update(options.modelSources.worldMap.diagnostics(), view.performance.now());
       const agents = settings.minimapEnabled ? readMinimapAgents() : null;
       const compass = presentation.compass;
       // The camera direction stays current while the player hides the Compass.

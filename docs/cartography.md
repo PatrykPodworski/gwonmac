@@ -239,7 +239,8 @@ square. **Compass letters** shows N, E, S and W.
 The current target has a yellow border. The active quest has a star, or an arrow at
 the edge when it is outside the range. **All quests** also marks the other quests of the log in dark green; it is
 off by default. The minimap fades out in 0.3 seconds when the World Map opens, as the World Map
-itself does, and fades in when it closes.
+itself does, and fades in when it closes. The game marks the map as open only after its fade, so the
+minimap starts at the first event of the new map window.
 
 **Path to quest** draws the way from you to the objective. It is on by default. The
 reachability kernel copies each way between two reachable trapezoids, so the path
@@ -320,6 +321,7 @@ reachability kernel copies. Slanted walls therefore have no steps.
 `cartography-spike/minimap-route.ts` finds the path to the quest,
 `cartography-spike/minimap-player-skills.ts` owns skill marks,
 `cartography-spike/minimap-marks.ts` owns the age of pings and drawings,
+`cartography-spike/minimap-world-map.ts` finds the start of the World Map's fade,
 `cartography-spike/minimap-paint.ts` paints the scene,
 `minimap-actions.ts` owns the two commands, and
 `cartography-spike/minimap-overlay.ts` owns the window.
