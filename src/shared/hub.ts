@@ -139,11 +139,11 @@ export type HubSummary = Readonly<Pick<HubRow, 'title' | 'detail' | 'skills' | '
 export type HubViewAction = Readonly<{ label: string; run(task: HubTask): void | Promise<void>; disabled?: boolean; running?: boolean; destructive?: boolean; armed?: boolean }>;
 /**
  * The Hub footer stays in every view and names what Enter does there. A view sets its named
- * primary (Enter outside a control) and a secondary in Actions (⌘J); without one the primary reads "Done" and goes
+ * primary (Enter outside a control) and one or more secondaries in Actions (⌘J); without one the primary reads "Done" and goes
  * back. Every mounted view uses this same footer owner.
  * A view can open that same menu for its selected item through openActions().
  */
-export type HubViewFooter = Readonly<{ primary(action: HubViewAction | null): void; secondary(action: HubViewAction | null): void; openActions(): void }>;
+export type HubViewFooter = Readonly<{ primary(action: HubViewAction | null): void; secondary(action: HubViewAction | readonly HubViewAction[] | null): void; openActions(): void }>;
 export type HubViewMount<Target> = (target: Target, back: () => void, footer: HubViewFooter) => () => void;
 
 /**

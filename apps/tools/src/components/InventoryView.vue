@@ -186,11 +186,12 @@ async function copy(which: "shown" | "all"): Promise<void> {
 }
 watch([shown, filtered, hasData], () => {
   const { footer } = props.options;
-  if (!hasData.value) { footer.primary(null); footer.secondary(null); return; }
-  footer.primary({ label: filtered.value ? `Copy ${shown.value.length} shown as JSON` : "Copy all as JSON", disabled: shown.value.length === 0, run: () => copy(filtered.value ? "shown" : "all") });
-  // Rare and destructive, so it waits in Actions while nothing is filtered.
-  footer.secondary(filtered.value ? { label: "Copy all as JSON", run: () => copy("all") }
-    : { label: "Delete saved items…", destructive: true, run: () => host.askClear() });
+  if (!hasData.value) { footer.secondary(null); return; }
+  footer.secondary([
+    ...(filtered.value ? [{ label: `Copy ${shown.value.length} shown as JSON`, disabled: shown.value.length === 0, run: () => copy("shown") }] : []),
+    { label: "Copy all as JSON", run: () => copy("all") },
+    { label: "Delete saved items…", destructive: true, run: () => host.askClear() },
+  ]);
 }, { immediate: true });
 
 async function turnOn(): Promise<void> {
