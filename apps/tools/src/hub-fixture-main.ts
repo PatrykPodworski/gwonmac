@@ -35,7 +35,6 @@ const ACTIONS: Readonly<Record<Exclude<ShortcutAction, `cartography.${string}`>,
   'whispers.toggle': ['whispers', [{ type: 'whispers.toggle' }]],
   'trade.toggle': ['tradeChat', [{ type: 'trade.toggle' }]],
   'storage.open': ['xunlaiStorage', [{ type: 'input.reset' }, { type: 'storage.open' }]],
-  'minimap.mark-target': ['cartography', [{ type: 'minimap.mark-target' }]],
   'travel.open': ['travel', [{ type: 'input.reset' }, { type: 'travel.toggle' }]],
 };
 const MAP_LAYERS = { 'cartography.grid.toggle': 'cartographyGridEnabled', 'cartography.walkability.toggle': 'cartographyOverlayEnabled' } as const;

@@ -1108,7 +1108,6 @@ export type RendererCommand =
   | { type: "character.toggle" }
   | { type: "game.call-target" }
   | { type: "game.resign" }
-  | { type: "minimap.mark-target" }
   | { type: "filesystem.sync" }
   | { type: "input.trace"; enabled: boolean }
   | { type: "diagnostics.toggle" }

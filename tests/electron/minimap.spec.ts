@@ -5,7 +5,7 @@ import { closeOffline, launchOffline } from "./fixtures.mjs";
 
 type OverlayModule = typeof import("../../src/renderer/cartography-spike/minimap-overlay.js");
 type Content = Parameters<ReturnType<OverlayModule["createMinimapOverlay"]>["update"]>[0];
-declare global { interface Window { minimapShown: boolean; minimapSquare: boolean; gameWheels: number; gamePresses: number; selected: number[] } }
+declare global { interface Window { minimapShown: boolean; minimapSquare: boolean; worldMapOpen: boolean; gameWheels: number; gamePresses: number; selected: number[] } }
 
 async function showMinimap(page: Page) {
   await expect(page.locator("#loading-label")).toHaveText("Game data could not be prepared.");
@@ -22,7 +22,7 @@ async function showMinimap(page: Page) {
     const content: Content = {
       direction: { x: 0, y: 1 }, player: { x: 0, y: 0, facing: { x: 0, y: 1 }, dead: false }, ranges: [], targetId: 2, objective: { x: -40_000, y: 0 },
       route: [{ x: 0, y: 0 }, { x: 0, y: -2_500 }, { x: -40_000, y: -2_500 }], theme: "color",
-      quests: [], shape: "circle", letters: true, marked: new Set(), escape: false, returnPlace: null,
+      quests: [], shape: "circle", letters: true, escape: false, returnPlace: null,
       marks: { pings: [], strokes: [{ from: { x: 1_000, y: -3_500 }, to: { x: 3_000, y: -3_500 }, opacity: 1 }] },
       // Ground north of the player, with a slanted west side, and a separate place in the south-east.
       corners: Float32Array.of(-4_000, 5_000, 5_000, -1_000, 5_000, 0, 3_000, 4_000, -1_000, 3_000, 4_000, -2_000),
@@ -31,9 +31,10 @@ async function showMinimap(page: Page) {
     };
     window.minimapShown = true;
     window.minimapSquare = false;
+    window.worldMapOpen = false;
     window.selected = [];
     const frame = () => {
-      overlay.update(window.minimapShown ? { ...content, shape: window.minimapSquare ? "square" : "circle" } : null, { placement: settings.minimapPlacement, range: settings.minimapRange });
+      overlay.update(window.minimapShown ? { ...content, shape: window.minimapSquare ? "square" : "circle" } : null, { placement: settings.minimapPlacement, range: settings.minimapRange }, window.worldMapOpen);
       requestAnimationFrame(frame);
     };
     frame();
@@ -186,6 +187,25 @@ test("the minimap moves, resizes, zooms, locks and stays in place", async () => 
     await page.mouse.wheel(0, 100);
     await expect.poll(range).toBe(7_700);
     expect(await page.evaluate(() => window.gameWheels)).toBe(0);
+
+    // The World Map fades in over the minimap, which fades out and leaves the scroll to the game.
+    const opacity = () => root.evaluate((element) => Number(getComputedStyle(element).opacity));
+    await page.evaluate(() => { window.worldMapOpen = true; });
+    const seen = await root.evaluate(async (element) => {
+      const values: number[] = [];
+      for (let at = performance.now(); performance.now() - at < 600;) {
+        await new Promise(requestAnimationFrame);
+        values.push(Number(getComputedStyle(element).opacity));
+      }
+      return values;
+    });
+    expect(seen.some((value) => value > 0.2 && value < 0.8)).toBe(true);
+    expect(await opacity()).toBe(0);
+    await expect(root).toBeHidden();
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => page.evaluate(() => window.gameWheels)).toBe(1);
+    await page.evaluate(() => { window.worldMapOpen = false; });
+    await expect.poll(opacity).toBe(1);
 
     await page.evaluate(() => { window.minimapShown = false; });
     await expect(root).toBeHidden();

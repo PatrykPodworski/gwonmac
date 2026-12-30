@@ -89,7 +89,7 @@ const BOSS_SIZE = 125;
 /** Far zooms keep a character visible at 2.5 pixels and an item at 1.5 pixels. */
 const MIN_PIXELS_PER_UNIT = 0.025;
 const MIN_RADIUS = 1.5;
-const MARKED = "#fffc00";
+const AGGRO = "#994444";
 const ESCAPE = "#881188";
 const ESCAPE_UNITS = 360;
 const CAST_UNITS = 1_248;
@@ -151,8 +151,6 @@ export function projectMinimap(input: Readonly<{
   ground: MinimapGroundPlace | null;
   shape: MinimapShape;
   letters: boolean;
-  /** Numbers of the agents the player marked. */
-  marked: ReadonlySet<number>;
   /** The player has a skill that moves away from the target. */
   escape: boolean;
   /** Where a shadow step returns the player. */
@@ -193,9 +191,8 @@ export function projectMinimap(input: Readonly<{
   const dots = visible.map(({ agent, x, y }) => {
     const { layer, color, units } = lookOf(agent);
     const target = agent.id === input.targetId;
-    const marked = input.marked.has(agent.id) && !agent.dead;
-    return { layer: target || marked ? Math.max(layer, TARGET_LAYER) : layer, dot: Object.freeze({
-      x, y, color: marked ? MARKED : color, target,
+    return { layer: target ? Math.max(layer, TARGET_LAYER) : layer, dot: Object.freeze({
+      x, y, color, target,
       radius: Math.max(MIN_RADIUS, units * pixelsPerUnit),
       shape: agent.kind === "item" || agent.kind === "gadget" ? "square" as const
         : agent.quest && !agent.dead ? "star" as const : "tear" as const,
@@ -248,6 +245,10 @@ export function projectMinimap(input: Readonly<{
     if (range === undefined || range.units > input.range) return [];
     return [ring(selfX, selfY, range.units, compassRangeColor(range, input.theme), opacity / 100)];
   });
+  // The Shout range has the same size, so it replaces this circle.
+  if (EARSHOT_UNITS <= input.range && !input.ranges.some(({ id }) => id === "earshot")) {
+    rings.unshift(ring(selfX, selfY, EARSHOT_UNITS, AGGRO, 1));
+  }
   if (input.range > COMPASS_UNITS) rings.push(ring(selfX, selfY, COMPASS_UNITS, "#666611", 1));
   // Enemies in this ring notice a character who resurrects the dead ally.
   const fallen = visible.find(({ agent }) => agent.id === input.targetId && agent.kind === "ally" && agent.dead);

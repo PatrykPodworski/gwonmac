@@ -15,7 +15,6 @@ export const SHORTCUT_ACTIONS = [
   "travel.open",
   "cartography.grid.toggle",
   "cartography.walkability.toggle",
-  "minimap.mark-target",
 ] as const;
 export type ShortcutAction = (typeof SHORTCUT_ACTIONS)[number];
 
@@ -53,7 +52,6 @@ export const DEFAULT_SHORTCUTS = Object.freeze({
     "travel.open": Object.freeze({ key: "t", shift: false, option: false }),
     "cartography.grid.toggle": null,
     "cartography.walkability.toggle": null,
-    "minimap.mark-target": null,
   } satisfies Record<ShortcutAction, ShortcutBinding | null>);
 
 export const SHORTCUT_LABELS: Readonly<Record<ShortcutAction, string>> =
@@ -68,7 +66,6 @@ export const SHORTCUT_LABELS: Readonly<Record<ShortcutAction, string>> =
     "travel.open": TOOL_PRESENTATION["quick-travel"].label,
     "cartography.grid.toggle": "Exploration grid",
     "cartography.walkability.toggle": "Walkable terrain",
-    "minimap.mark-target": "Mark target",
   });
 
 export interface ShortcutInput {
@@ -155,7 +152,6 @@ export function resolveShortcuts(
       : overrides["travel.open"],
     "cartography.grid.toggle": overrides["cartography.grid.toggle"] ?? null,
     "cartography.walkability.toggle": overrides["cartography.walkability.toggle"] ?? null,
-    "minimap.mark-target": overrides["minimap.mark-target"] ?? null,
   };
   // A saved custom binding outranks a newly assigned default.
   for (const action of SHORTCUT_ACTIONS) {

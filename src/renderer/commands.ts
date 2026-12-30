@@ -134,9 +134,6 @@
         if (!window.gwNative.init.enhancementSelection.tools) return 'unhandled';
         if (!dispatch('gw:call-target')) return 'unhandled';
         break;
-      case 'minimap.mark-target':
-        if (!dispatch('gw:minimap-mark-target')) return 'unhandled';
-        break;
       case 'game.resign':
         if (!window.gwNative.init.enhancementSelection.tools) return 'unhandled';
         await (await import('./resign.js')).showResignConfirmation();

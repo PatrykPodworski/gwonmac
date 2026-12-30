@@ -238,16 +238,20 @@ square. **Compass letters** shows N, E, S and W.
 
 The current target has a yellow border. The active quest has a star, or an arrow at
 the edge when it is outside the range. **All quests** also marks the other quests of the log in dark green; it is
-off by default. The minimap hides while the World Map is open.
+off by default. The minimap fades out in 0.3 seconds when the World Map opens, as the World Map
+itself does, and fades in when it closes.
 
 **Path to quest** draws the way from you to the objective. It is on by default. The
 reachability kernel copies each way between two reachable trapezoids, so the path
 obeys closed gates and bridges, and stops at travel doorways. The path search
-runs in the minimap: A* over the trapezoids, then a line pulled tight around the corners.
-It searches again when the player has moved 166 units, at most four times a second. A
-search took 11 ms on a synthetic map of 60,000 trapezoids. There is no line when the
+runs in the minimap. It measures the way to the objective from every crossing between two trapezoids once,
+again only when the objective, the map, or a gate changes. The line then follows the player
+without a new search, and is pulled tight around the corners. A map of 6,317 trapezoids takes about 90 ms, in parts of 4 ms
+for each frame. The kernel links every trapezoid on one side of a portal to every one on the other side;
+a link between two that do not touch costs extra. The game reports the trapezoid of the player five times a second, so the
+search checks it against the position. There is no line when the
 nearest reachable ground is more than 1,500 units from the objective, for example because
-it is on another map. After a failed search it waits ten seconds.
+it is on another map.
 
 Scroll over the circle to zoom. The game does not receive that scroll. Hold
 Shift and drag to look at other ground. The view returns when the player moves. Hold
@@ -277,7 +281,8 @@ are proved from thirteen official functions; a changed function withdraws only
 | Large colored circle | Edge of Extinction, Quickening Zephyr, or Winnowing |
 | Orange arrow at the edge | North |
 
-A ring of 5,000 units shows the Compass edge when the range is larger. A dead ally
+A dark red ring of 1,012 units around you shows where enemies notice you. The **Shout** range has the same
+size and replaces it. A ring of 5,000 units shows the Compass edge when the range is larger. A dead ally
 as the target has a ring that shows which enemies can notice a resurrection.
 
 **Skill ranges** adds purple marks for some skills of the player. With Heart of Shadow or
@@ -291,9 +296,6 @@ Pings and drawings of the party on the Compass also show on the minimap. A ping 
 growing ring for three seconds. A drawing is a white line for five seconds. A ping outside the range
 stays at the edge. The kernel copies both from the game's own interface messages, so they also
 arrive while the Compass is hidden. You cannot ping or draw on the minimap: show the Compass for that.
-
-The **Mark target** shortcut gives the current target a yellow mark, or clears it. It has no default key.
-Marks end when the map changes.
 
 **Hide the game Compass** hides the native Compass while the minimap is on. It is on by
 default. It uses the game's own window preference, the same one as in the interface
@@ -316,7 +318,7 @@ reachability kernel copies. Slanted walls therefore have no steps.
 `cartography-spike/minimap-scene.ts` owns the geometry,
 `cartography-spike/minimap-ground.ts` owns the ground image,
 `cartography-spike/minimap-route.ts` finds the path to the quest,
-`cartography-spike/minimap-player-skills.ts` owns skill marks and marked targets,
+`cartography-spike/minimap-player-skills.ts` owns skill marks,
 `cartography-spike/minimap-marks.ts` owns the age of pings and drawings,
 `cartography-spike/minimap-paint.ts` paints the scene,
 `minimap-actions.ts` owns the two commands, and

@@ -1,13 +1,10 @@
 /**
  * Decides what the player's skills add to the minimap: the ground a shadow
- * step returns to, and whether an escape skill is equipped. It also keeps the
- * targets the player marked.
+ * step returns to, and whether an escape skill is equipped.
  *
- * The rules follow GWToolbox++ `Minimap.cpp`, `RangeRenderer.cpp` and
- * `AgentRenderer.cpp` under its MIT License. See THIRD-PARTY-NOTICES.md.
+ * The rules follow GWToolbox++ `Minimap.cpp` and `RangeRenderer.cpp`
+ * under its MIT License. See THIRD-PARTY-NOTICES.md.
  */
-import type { NearbyAgent } from "../companion-agent-snapshot.js";
-
 type Point = Readonly<{ x: number; y: number }>;
 
 /** Heart of Shadow and Viper's Defense move the player away from the target. */
@@ -37,32 +34,6 @@ export function createReturnPlace() {
         before = { x: player.x, y: player.y };
       }
       return place;
-    },
-  });
-}
-
-export function createMarkedTargets() {
-  let map = 0;
-  const marks = new Map<number, string>();
-  const identity = (agent: NearbyAgent) => `${agent.kind}:${agent.player}`;
-  const enter = (mapId: number) => {
-    if (mapId !== map) marks.clear();
-    map = mapId;
-  };
-  return Object.freeze({
-    /** Marks the target, or clears its mark. */
-    toggle(mapId: number, target: NearbyAgent | undefined): void {
-      enter(mapId);
-      if (target !== undefined && !marks.delete(target.id)) marks.set(target.id, identity(target));
-    },
-    /** The game uses a number again after its agent is gone, so another kind of agent loses the mark. */
-    current(mapId: number, agents: readonly NearbyAgent[]): ReadonlySet<number> {
-      enter(mapId);
-      for (const agent of agents) {
-        const marked = marks.get(agent.id);
-        if (marked !== undefined && marked !== identity(agent)) marks.delete(agent.id);
-      }
-      return new Set(marks.keys());
     },
   });
 }

@@ -679,7 +679,6 @@ export function createMainWindow(
       else if (action === "trade.toggle") void toggleTrade(win);
       else if (action === "storage.open") void openStorage(win);
       else if (action === "travel.open") void toggleTravel(win);
-      else if (action === "minimap.mark-target") void sendRendererCommand(win, { type: "minimap.mark-target" });
       else {
         void host.getSettings().then((settings) => {
           if (!featureActivationRequested("cartography", settings)) return;

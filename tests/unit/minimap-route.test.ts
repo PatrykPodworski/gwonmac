@@ -39,26 +39,59 @@ test("a sloped side joins two pieces along the part they share", () => {
   assert.deepEqual(rounded(route), [[10, 500], [1_900, 500]]);
 });
 
+test("the piece under the player counts, not an older start of the game", () => {
+  const goal = { x: 950, y: 0 };
+  assert.deepEqual(rounded(findGroundRoute(U, { x: 950, y: 500 }, goal)), [[950, 500], [950, 0]]);
+  assert.deepEqual(rounded(findGroundRoute({ ...U, start: null }, { x: 950, y: 500 }, goal)), [[950, 500], [950, 0]]);
+});
+
+test("a link between pieces that do not touch is no shortcut", () => {
+  // The game links every piece on one side of a doorway to every piece on the other side.
+  const ground = { ...U, links: both([0, 1], [1, 2], [0, 2]) };
+  assert.deepEqual(rounded(findGroundRoute(ground, { x: 50, y: 0 }, { x: 950, y: 0 })), [[50, 0], [100, 1_000], [900, 1_000], [950, 0]]);
+});
+
+test("the player keeps the level when two levels overlap", () => {
+  // From the first piece the player walks onto the upper level, 1. The lower level, 2, is nearer to the goal.
+  const corners = Float32Array.from([...box(0, 1_000, 0, 100), ...box(1_000, 2_000, 0, 100), ...box(1_000, 2_000, 0, 100),
+    ...box(2_000, 2_100, -900, 100), ...box(1_900, 2_000, -900, 0)]);
+  const ground = { corners, links: both([0, 1], [1, 3], [3, 4], [4, 2]), start: null };
+  const route = createQuestRoute();
+  const goal = { x: 1_950, y: -800 };
+  route.update(ground, { x: 900, y: 50 }, goal);
+  assert.deepEqual(rounded(route.update(ground, { x: 1_100, y: 50 }, goal)), [[1_100, 50], [2_000, 0], [1_950, -800]]);
+});
+
 test("a goal just off the ground ends at the nearest ground, a far one has no route", () => {
   assert.deepEqual(rounded(findGroundRoute(U, { x: 50, y: 0 }, { x: 50, y: -300 })), [[50, 0], [50, 0]]);
   assert.equal(findGroundRoute(U, { x: 50, y: 0 }, { x: 50, y: -9_000 }), null);
 });
 
-test("a kept route starts at the player, drops passed corners and searches again after a walk", () => {
+test("the route follows the player and drops passed corners", () => {
   const route = createQuestRoute();
   const goal = { x: 950, y: 0 };
-  assert.deepEqual(rounded(route.update(U, { x: 50, y: 0 }, goal, 0)), [[50, 0], [100, 1_000], [900, 1_000], [950, 0]]);
-  // Too soon for a new search: the head follows the player.
-  assert.deepEqual(rounded(route.update(U, { x: 60, y: 900 }, goal, 10)), [[60, 900], [100, 1_000], [900, 1_000], [950, 0]]);
-  assert.deepEqual(rounded(route.update(U, { x: 300, y: 1_050 }, goal, 20)), [[300, 1_050], [900, 1_000], [950, 0]]);
-  // On the last arm a new search finds the straight way.
-  assert.deepEqual(rounded(route.update({ ...U, start: 2 }, { x: 990, y: 600 }, goal, 1_000)), [[990, 600], [950, 0]]);
-  assert.equal(route.update(U, { x: 50, y: 0 }, null, 1_010), null);
+  assert.deepEqual(rounded(route.update(U, { x: 50, y: 0 }, goal)), [[50, 0], [100, 1_000], [900, 1_000], [950, 0]]);
+  assert.deepEqual(rounded(route.update(U, { x: 60, y: 900 }, goal)), [[60, 900], [100, 1_000], [900, 1_000], [950, 0]]);
+  assert.deepEqual(rounded(route.update(U, { x: 300, y: 1_050 }, goal)), [[300, 1_050], [900, 1_000], [950, 0]]);
+  assert.deepEqual(rounded(route.update({ ...U, start: 2 }, { x: 990, y: 600 }, goal)), [[990, 600], [950, 0]]);
+  assert.equal(route.update(U, { x: 50, y: 0 }, null), null);
 });
 
 test("a gate that opens gives a new route at once", () => {
   const route = createQuestRoute();
   const shut = { ...U, links: both([0, 1]) };
-  assert.equal(route.update(shut, { x: 50, y: 0 }, { x: 950, y: -1_400 }, 0), null);
-  assert.deepEqual(rounded(route.update(U, { x: 50, y: 0 }, { x: 950, y: -1_400 }, 10)), [[50, 0], [100, 1_000], [900, 1_000], [950, 0]]);
+  assert.equal(route.update(shut, { x: 50, y: 0 }, { x: 950, y: -1_400 }), null);
+  assert.deepEqual(rounded(route.update(U, { x: 50, y: 0 }, { x: 950, y: -1_400 })), [[50, 0], [100, 1_000], [900, 1_000], [950, 0]]);
+});
+
+test("a large map is measured over several frames", () => {
+  const rows = 600;
+  const corners = Float32Array.from(Array.from({ length: rows }, (_, row) => box(0, 1_000, row * 100, row * 100 + 100)).flat());
+  const ground = { corners, links: both(...Array.from({ length: rows - 1 }, (_, row) => [row, row + 1] as const)), start: 0 };
+  let now = 0;
+  const route = createQuestRoute(() => { now += 3; return now; });
+  const update = () => rounded(route.update(ground, { x: 100, y: 10 }, { x: 800, y: 59_990 })) ?? null;
+  assert.equal(update(), null);
+  for (let frame = 0; frame < 30; frame += 1) update();
+  assert.deepEqual(update(), [[100, 10], [800, 59_990]]);
 });

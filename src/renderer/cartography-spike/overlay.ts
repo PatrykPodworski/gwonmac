@@ -38,7 +38,7 @@ import type { NativeCompassTerrainLayer } from "./native-compass-terrain-layer.j
 import { readMinimapAgents, readMinimapPlayerSkills } from "../minimap-agent-state.js";
 import { selectMinimapTarget } from "../minimap-actions.js";
 import { createMinimapOverlay } from "./minimap-overlay.js";
-import { createMarkedTargets, createReturnPlace, hasEscapeSkill } from "./minimap-player-skills.js";
+import { createReturnPlace, hasEscapeSkill } from "./minimap-player-skills.js";
 import { createCompassMarks } from "./minimap-marks.js";
 import { createQuestRoute } from "./minimap-route.js";
 import { MINIMAP_NORTH, type MinimapDirection } from "./minimap-scene.js";
@@ -218,7 +218,6 @@ export function mountCartographyOverlay(options: Readonly<{
     let minimapCorners: Float32Array | null = null;
     const questRoute = createQuestRoute();
     const returnPlace = createReturnPlace();
-    const markedTargets = createMarkedTargets();
     let pointerX = Number.NaN;
     let pointerY = Number.NaN;
     let shiftHeld = false;
@@ -697,20 +696,11 @@ export function mountCartographyOverlay(options: Readonly<{
       const observed = options.modelSources.companion();
       return observed?.status === "ready" && observed.targetValid && observed.mapId === mapId ? observed.targetId : null;
     };
-    const markTarget = (event: Event): void => {
-      const agents = readMinimapAgents();
-      if (agents === null || !options.settings().minimapEnabled) return;
-      event.preventDefault();
-      const target = targetOn(agents.mapId);
-      markedTargets.toggle(agents.mapId, agents.agents.find(({ id }) => id === target));
-    };
-    view.addEventListener("gw:minimap-mark-target", markTarget);
-    cleanup.push(() => view.removeEventListener("gw:minimap-mark-target", markTarget));
 
     const renderMinimap = (): void => {
       const settings = options.settings();
       const worldMapOpen = options.modelSources.worldMap.snapshot() !== null;
-      const agents = settings.minimapEnabled && !worldMapOpen ? readMinimapAgents() : null;
+      const agents = settings.minimapEnabled ? readMinimapAgents() : null;
       const compass = presentation.compass;
       // The camera direction stays current while the player hides the Compass.
       if (compass !== null && Math.hypot(compass.compassDirectionX, compass.compassDirectionY) > 0.99) {
@@ -727,19 +717,18 @@ export function mountCartographyOverlay(options: Readonly<{
         targetId: targetOn(agents.mapId),
         shape: settings.minimapShape,
         letters: settings.minimapLetters,
-        marked: markedTargets.current(agents.mapId, agents.agents),
         escape: settings.minimapSkillRanges && hasEscapeSkill(skills),
         returnPlace: returnPlace.update(agents.mapId, agents.player, settings.minimapSkillRanges ? effects : null),
         objective: agents.objective,
         route: settings.minimapQuestPath && instance.status === "ready" && instance.epoch.mapId === agents.mapId && minimapCorners !== null
           ? questRoute.update({ corners: minimapCorners, links: instance.walkableTerrain.links, start: instance.walkableTerrain.start },
-            agents.player, agents.objective, view.performance.now())
-          : questRoute.update(null, agents.player, null, 0),
+            agents.player, agents.objective)
+          : questRoute.update(null, agents.player, null),
         quests: settings.minimapAllQuests ? agents.quests : [],
         ranges: visibleCompassRanges(settings, (id) => previewRangeOpacity.get(id) ?? null),
         theme: settings.compassRangeTheme,
         corners: instance.status === "ready" && instance.epoch.mapId === agents.mapId ? minimapCorners : null,
-      }, { placement: settings.minimapPlacement, range: settings.minimapRange });
+      }, { placement: settings.minimapPlacement, range: settings.minimapRange }, worldMapOpen);
     };
 
     const update = (): void => {
@@ -748,7 +737,7 @@ export function mountCartographyOverlay(options: Readonly<{
       try {
         renderMinimap();
       } catch (cause) {
-        minimap.update(null, { placement: options.settings().minimapPlacement, range: options.settings().minimapRange });
+        minimap.update(null, { placement: options.settings().minimapPlacement, range: options.settings().minimapRange }, false);
         console.error("[cartography] minimap rendering failed", cause);
       }
       if (!disposed) animationFrame = view.requestAnimationFrame(update);

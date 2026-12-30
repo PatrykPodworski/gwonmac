@@ -42,7 +42,6 @@ export type MinimapContent = Readonly<{
   theme: CompassRangeTheme;
   shape: MinimapShape;
   letters: boolean;
-  marked: ReadonlySet<number>;
   escape: boolean;
   returnPlace: Readonly<{ x: number; y: number }> | null;
   marks: MinimapMarks;
@@ -50,8 +49,8 @@ export type MinimapContent = Readonly<{
   corners: Float32Array | null;
 }>;
 export type MinimapOverlay = Readonly<{
-  /** `null` content hides the window. */
-  update(content: MinimapContent | null, saved: MinimapChoices): void;
+  /** `null` content hides the window at once. An open World Map fades it out. */
+  update(content: MinimapContent | null, saved: MinimapChoices, worldMapOpen: boolean): void;
   dispose(): void;
 }>;
 
@@ -213,7 +212,7 @@ export function createMinimapOverlay(
     target.addEventListener("lostpointercapture", () => endDrag(false));
   }
   const isOver = (event: MouseEvent): boolean => {
-    if (root.hidden || document.pointerLockElement !== null
+    if (root.hidden || root.dataset.covered === "true" || document.pointerLockElement !== null
       || !(event.target === gameCanvas || root.contains(event.target as Node))) return false;
     const box = root.getBoundingClientRect();
     const radius = box.width / 2;
@@ -326,13 +325,14 @@ export function createMinimapOverlay(
     endDrag(false);
     if (root.contains(document.activeElement)) surface.releaseKeyboard();
     root.hidden = true;
+    delete root.dataset.covered;
     pan = NO_PAN;
     panning = null;
     selecting = null;
     agents = [];
   };
   return Object.freeze({
-    update(content, next) {
+    update(content, next, worldMapOpen) {
       if (disposed) return;
       saved = next;
       if (draft !== null && drag === null && saving === 0 && draftBase !== null && !sameChoices(next, draftBase)) {
@@ -341,6 +341,12 @@ export function createMinimapOverlay(
       }
       const size = content === null ? null : layout();
       if (content === null || size === null || size <= 0 || context === null) { hide(); return; }
+      if (worldMapOpen) {
+        endDrag(false);
+        if (root.contains(document.activeElement)) surface.releaseKeyboard();
+        root.dataset.covered = "true";
+        return;
+      }
       if (content.corners !== groundSource) {
         ground = content.corners === null ? null : createMinimapGround(document, content.corners, GROUND);
         groundSource = content.corners;
@@ -355,7 +361,7 @@ export function createMinimapOverlay(
       const scene = projectMinimap({
         size, range: current()!.range, direction: content.direction, player: content.player, pan,
         agents: content.agents, targetId: content.targetId, objective: content.objective, route: content.route, quests: content.quests, ranges: content.ranges, theme: content.theme,
-        ground, shape: content.shape, letters: content.letters, marked: content.marked, escape: content.escape, returnPlace: content.returnPlace, marks: content.marks,
+        ground, shape: content.shape, letters: content.letters, escape: content.escape, returnPlace: content.returnPlace, marks: content.marks,
       });
       if (scene === null) { hide(); return; }
       const dpr = view.devicePixelRatio;
@@ -363,6 +369,7 @@ export function createMinimapOverlay(
       if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
       paintMinimap(context, scene, ground?.canvas ?? null, pixels / size, reducedMotion.matches ? null : now);
       root.hidden = false;
+      delete root.dataset.covered;
     },
     dispose() {
       if (disposed) return;

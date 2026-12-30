@@ -7,6 +7,13 @@
   font: var(--ui-type-caption-size) / 1.25 var(--ui-font-interface);
   user-select: none;
   pointer-events: none;
+  /* The game fades its World Map in and out in 0.3 seconds. */
+  transition: opacity 300ms linear, visibility 300ms linear;
+}
+
+#minimap[data-covered="true"] {
+  opacity: 0;
+  visibility: hidden;
 }
 
 #minimap[hidden],
