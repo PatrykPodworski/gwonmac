@@ -125,8 +125,8 @@ export function createHub(parent: HTMLElement) {
   let scope: RowScope | null = null;
   type MountedView = { title: string; mount: HubViewMount<HTMLElement>; available?: () => boolean; destination?: HubDestination; owner?: HubSource };
   let activeView: MountedView | null = null;
-  /** The mounted view's footer: its named primary and secondary. */
-  type ViewFooter = { primary: HubViewAction | null; secondary: HubViewAction | null };
+  /** The mounted view's footer: its named primary and the secondaries in Actions. */
+  type ViewFooter = { primary: HubViewAction | null; secondary: readonly HubViewAction[] };
   let viewFooter: ViewFooter | null = null;
   let viewRunning = false;
   let viewArming: { label: string; arming: ReturnType<typeof armConfirmation> } | null = null;
@@ -523,7 +523,7 @@ export function createHub(parent: HTMLElement) {
     // A footer update invalidates menu snapshots before their actions can be activated.
     closeMenu(false);
     slotLabel(actionsButton, 'Actions', ['⌘', 'J']);
-    disableSlot(actionsButton, !viewFooter.secondary || viewRunning);
+    disableSlot(actionsButton, !viewFooter.secondary.length || viewRunning);
     count.textContent = '';
     paintLegend(undefined);
     paintBusy();
@@ -1255,14 +1255,15 @@ export function createHub(parent: HTMLElement) {
       ...(action.destructive ? { destructive: true } : {}),
       run: () => { if (viewFooter === state) return runViewAction(action); },
     });
-    return [entry(state.primary ?? done, 'Primary', true), ...(state.secondary ? [entry(state.secondary, 'Details', false)] : [])];
+    // An unnamed primary is only "Done", so the menu starts at the first real action.
+    return [...(state.primary ? [entry(state.primary, 'Primary', true)] : []), ...state.secondary.map(action => entry(action, 'Details', false))];
   }
   /** Opens the current page's Actions over the footer; the page, query and selection stay. */
   function openMenu() {
     const row = rows.find(row => row.id === selected);
     if (busy() || viewRunning || (!viewFooter && !row)) return;
     const entries = viewFooter ? viewMenuEntries(viewFooter) : menuEntries(row!);
-    if (entries.length < 2) return;
+    if (viewFooter ? !viewFooter.secondary.length : entries.length < 2) return;
     menu.replaceChildren(); menuRow = viewFooter ? null : row!.id;
     let section = '';
     for (const entry of entries) {
@@ -1347,12 +1348,12 @@ export function createHub(parent: HTMLElement) {
     required<HTMLElement>('.hub-preview').hidden = true; required<HTMLElement>('.hub-rate-controls').hidden = true; required<HTMLElement>('.hub-hint').hidden = true;
     search.hidden = true; list.hidden = true; content.hidden = false;
     activeView = view;
-    const state: ViewFooter = { primary: null, secondary: null };
+    const state: ViewFooter = { primary: null, secondary: [] };
     viewFooter = state;
     // A disposed view's late update never repaints the next page's footer.
     const shell: HubViewFooter = {
       primary: next => { state.primary = next; if (viewFooter === state) paintViewFooter(); },
-      secondary: next => { state.secondary = next; if (viewFooter === state) paintViewFooter(); },
+      secondary: next => { state.secondary = next === null ? [] : 'label' in next ? [next] : next; if (viewFooter === state) paintViewFooter(); },
       openActions: () => { if (viewFooter === state) openMenu(); },
     };
     paintViewFooter();

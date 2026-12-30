@@ -8,8 +8,8 @@ import InventoryView from "./InventoryView.vue";
 const task: HubTask = { live: () => true, progress() {}, done() {} };
 
 function view(input: Readonly<{ empty?: boolean; saving?: InventorySaving; resume?: InventoryViewResume; host?: Partial<InventoryViewHost> }> = {}) {
-  let primary: HubViewAction | null = null;
-  let secondary: HubViewAction | null = null;
+  const primary = vi.fn();
+  let actions: readonly HubViewAction[] = [];
   let notify = () => {};
   const copied: string[] = [];
   const back = vi.fn();
@@ -21,10 +21,11 @@ function view(input: Readonly<{ empty?: boolean; saving?: InventorySaving; resum
   };
   const wrapper = mount(InventoryView, { attachTo: document.body, props: { options: {
     host, back, onRemember: remember, ...(input.resume ? { resume: input.resume } : {}),
-    footer: { primary: (action) => { primary = action; }, secondary: (action) => { secondary = action; }, openActions() {} },
+    footer: { primary, secondary: (action) => { actions = action === null ? [] : "label" in action ? [action] : action; }, openActions() {} },
   } } });
   return { wrapper, host, copied, back, remember, notify: () => notify(),
-    get primary() { return primary; }, get secondary() { return secondary; },
+    primary, get actions() { return actions; },
+    run: (label: string) => actions.find((action) => action.label === label)!.run(task),
     labels: () => wrapper.findAll("[data-tile]").map((tile) => tile.attributes("aria-label")) };
 }
 
@@ -60,7 +61,7 @@ describe("InventoryView", () => {
     expect(page.labels()).toEqual(["Zodiac Sword of Fortitude"]);
     await page.wrapper.get("input").setValue("no such item");
     expect(page.wrapper.text()).toContain("No match");
-    expect(page.primary?.disabled).toBe(true);
+    expect(page.actions[0]).toMatchObject({ label: "Copy 0 shown as JSON", disabled: true });
   });
 
   it("resets every filter at once and keeps the search", async () => {
@@ -163,11 +164,13 @@ describe("InventoryView", () => {
   it("copies what is shown, or everything", async () => {
     const page = view();
     await flushPromises();
-    expect([page.primary?.label, page.secondary?.label]).toEqual(["Copy all as JSON", "Delete saved items…"]);
+    const labels = () => page.actions.map(({ label }) => label);
+    expect(labels()).toEqual(["Copy all as JSON", "Delete saved items…"]);
+    expect(page.primary).not.toHaveBeenCalled();
     await page.wrapper.get("input").setValue("salvage kit");
-    expect([page.primary?.label, page.secondary?.label]).toEqual(["Copy 1 shown as JSON", "Copy all as JSON"]);
-    await page.primary!.run(task);
-    await page.secondary!.run(task);
+    expect(labels()).toEqual(["Copy 1 shown as JSON", "Copy all as JSON", "Delete saved items…"]);
+    await page.run("Copy 1 shown as JSON");
+    await page.run("Copy all as JSON");
     const [shown, all] = page.copied.map((text) => JSON.parse(text) as { items: { name: string }[] });
     expect(shown!.items.map(({ name }) => name)).toEqual(["Salvage Kit"]);
     expect(all!.items).toHaveLength(72);
@@ -178,14 +181,14 @@ describe("InventoryView", () => {
     const page = view({ saving: "off", host: { read: async () => inventoryFixture(empty) } });
     await flushPromises();
     expect(page.wrapper.text()).toContain("No items saved yet");
-    expect(page.primary).toBeNull();
+    expect(page.actions).toEqual([]);
     empty = false;
     page.notify();
     await flushPromises();
     expect(page.wrapper.text()).toContain("Saving is off");
     const press = (text: string) => page.wrapper.findAll("button").find((button) => button.text() === text)!.trigger("click");
     await press("Turn on saving");
-    await page.secondary!.run(task);
+    await page.run("Delete saved items…");
     expect(page.host.turnOn).toHaveBeenCalledOnce();
     expect(page.host.askClear).toHaveBeenCalledOnce();
   });

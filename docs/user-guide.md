@@ -157,12 +157,12 @@ every list and who holds them; Enter opens the item in Inventory. `items`, `inv`
 and `inventory` work too. Point at an item,
 or move to it with the arrow keys, to see each place that holds it and how old
 that reading is. The gold total follows the character and place you choose; point at it to see each
-amount. The copy buttons put all items, or only the shown ones, on the
+amount. **Actions** (Command-J) copies all items, or only the shown ones, to the
 clipboard as JSON for a spreadsheet or an AI assistant. The copy includes
 character names; the saved file does not. Turning Inventory off stops saving and
 keeps the saved items. After a Guild Wars update the page can say that your items
-cannot be read yet; the saved items stay usable. **Delete saved items…** in **Actions**, with no filter set, removes them after a
-confirmation.
+cannot be read yet; the saved items stay usable. **Delete saved items…** in **Actions**
+removes them after a confirmation.
 Use one gwonmac account profile for each Guild Wars account. Inventory cannot tell
 two Guild Wars accounts in one profile apart: it mixes their characters and gold,
 and the storage of one replaces the storage of the other.

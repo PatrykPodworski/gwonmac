@@ -522,7 +522,7 @@ test('invalid team reviews name the failing slot and open the same saved team in
   const invalid = { ...original, slots: mapTeamSlots(original.slots, (slot, index) => index === 1 ? { ...slot, behaviour: null } : slot) };
   let source: import('../../../src/shared/hub').HubSource | undefined;
   let review: import('../../../src/shared/hub').HubViewMount<HTMLElement> | undefined;
-  let edit: import('../../../src/shared/hub').HubViewAction | null = null;
+  let edit: Parameters<import('../../../src/shared/hub').HubViewFooter['secondary']>[0] = null;
   let selected: import('../../../src/shared/builds/library').Build | import('../../../src/shared/builds/library').Team | undefined;
   const app = createApp({ setup() {
     createHubLibrary(useLibrary({ ...host, loadLibrary: async () => ({ ...loaded, library: { ...loaded.library, teams: [invalid] } }) }), host,
