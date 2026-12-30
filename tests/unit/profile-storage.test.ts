@@ -52,6 +52,7 @@ describe("profile storage resolver", () => {
         steamSessionSlot: "steamSession",
         root: null,
         buildLibrary: `${root}/build-library.json`,
+        inventory: `${root}/inventory.json`,
         templates: null,
         windowState: `${root}/window-state.json`,
         gameStorageClearRequest: `${root}/clear-game-storage-on-start`,
@@ -76,6 +77,7 @@ describe("profile storage resolver", () => {
       steamSessionSlot: `multi.${PRIVATE_ID}.steamSession`,
       root: `${root}/multi/profiles/${PRIVATE_ID}`,
       buildLibrary: `${root}/multi/profiles/${PRIVATE_ID}/build-library.json`,
+      inventory: `${root}/multi/profiles/${PRIVATE_ID}/inventory.json`,
       templates: `${root}/multi/profiles/${PRIVATE_ID}/templates.json`,
       windowState: `${root}/multi/profiles/${PRIVATE_ID}/window-state.json`,
       gameStorageClearRequest:
@@ -88,6 +90,7 @@ describe("profile storage resolver", () => {
     assert.equal(storage.kind, "isolated");
     assert.equal(storage.buildLibrary, `${root}/multi/shared/build-library.json`);
     assert.equal(storage.templates, `${root}/multi/shared/templates.json`);
+    assert.equal(storage.inventory, `${root}/multi/profiles/${SHARED_ID}/inventory.json`);
     assert.equal(storage.windowState, `${root}/multi/profiles/${SHARED_ID}/window-state.json`);
     assert.equal(storage.credentialsSlot, `multi.${SHARED_ID}.arenaNetCredentials`);
   });

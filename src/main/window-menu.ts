@@ -35,6 +35,7 @@ import {
   sendRendererCommand,
   toggleTravel,
   toggleCharacterSwitch,
+  openInventory,
   toggleTrade,
   toggleWhispers,
   toggleTools,
@@ -123,13 +124,14 @@ export function installNativeApplicationMenu(
 
 type ToolMenuSettings = Pick<AppSettings,
   "gwonmacTools" | "buildLibrary" | "tradeChat" | "xunlaiStorage"
-  | "whispersEnabled" | "travelPalette" | "characterSwitchEnabled" | "resignEnabled" | "shortcutOverrides">;
+  | "whispersEnabled" | "travelPalette" | "inventoryEnabled" | "characterSwitchEnabled" | "resignEnabled" | "shortcutOverrides">;
 const TOOL_MENU_FEATURES: Readonly<Record<string, { feature: FeatureId; action: ShortcutAction }>> = {
   "toggle-tools": { feature: "buildLibrary", action: "tools.toggle" },
   "open-whispers": { feature: "whispers", action: "whispers.toggle" },
   "toggle-trade": { feature: "tradeChat", action: "trade.toggle" },
   "open-xunlai-storage": { feature: "xunlaiStorage", action: "storage.open" },
   "open-travel": { feature: "travel", action: "travel.open" },
+  "open-inventory": { feature: "inventory", action: "inventory.open" },
   "resign-game": { feature: "resign", action: "game.resign" },
   "switch-character": { feature: "characterSwitch", action: "character.switch" },
 };
@@ -510,6 +512,12 @@ export function installApplicationMenu(actions: ApplicationMenuActions, settings
           label: "Travel",
           enabled: false,
           click: withGameOwner((win) => toggleTravel(win)),
+        },
+        {
+          id: "open-inventory",
+          label: "Inventory",
+          enabled: false,
+          click: withGameOwner((win) => openInventory(win)),
         },
         {
           label: "Toggle Diagnostics",

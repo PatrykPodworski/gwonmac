@@ -28,6 +28,7 @@ const companionKernelSignatureModule = new WebAssembly.Module(
 export const COMPANION_KERNEL_EXPORT_VALUES = Object.freeze({
   companion_alcohol_bytes: COMPANION_ABI.alcohol.bytes,
   companion_progress_bytes: COMPANION_ABI.progress.bytes,
+  companion_inventory_bytes: COMPANION_ABI.inventory.bytes,
   companion_whisper_bytes: COMPANION_ABI.whispers.bytes,
   companion_abi: COMPANION_ABI.kernel,
   companion_config_bytes: COMPANION_ABI.config.bytes,
@@ -117,7 +118,11 @@ export const COMPANION_KERNEL_DYLINK0 = Object.freeze([
   // 4024 -> 4724: progress publication keeps its zero Progress record (150 words,
   //               600 bytes, not the published snapshot) as read-only
   //               data and adds its pointer, sequence and copy flag.
-  0x01, 0x05, 0xf4, 0x24, 0x03, 0x00, 0x00,
+  // 4724 -> 4728: the item reader adds its pointer and sequence; the linker
+  //               absorbs one word. Its rows go straight to host-owned memory.
+  // 4728 -> 5192: the two skill-unlock bitsets grow from 70 to 128 words
+  //               (+464), because a live character list held 76.
+  0x01, 0x05, 0xc8, 0x28, 0x03, 0x00, 0x00,
 ]);
 
 const WASM_PAGE_BYTES = 65_536;

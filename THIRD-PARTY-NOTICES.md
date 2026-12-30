@@ -85,6 +85,9 @@ cell masks converted from GWToolbox++ `CartographyData.h` at commit
 creditable cartography cells without bundling map textures or annotations.
 The source file is distributed by GWToolbox++ under its MIT License.
 
+`src/main/core/item-picture.ts` contains dye weights reduced from the
+`kDyeColorMatrix` table in GWToolbox++, under the same MIT License.
+
 Both grants are included as `COPYING-GWTOOLBOX` and
 `COPYING-GUILDWARSMAPBROWSER` beside the source and in the packaged
 application's Resources directory.

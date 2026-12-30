@@ -3,6 +3,7 @@
  * the shared kernel transaction and calls this extension only in Tools mode.
  */
 import { createAlcoholObservationInstallation, readCompanionAlcohol } from "./companion-alcohol-snapshot.js";
+import { createCompanionInventoryReader, createInventoryObservationInstallation } from "./companion-inventory-snapshot.js";
 import { createCompanionProgressReader, createProgressObservationInstallation } from "./companion-progress-snapshot.js";
 import { createAlcoholTimerOverlay } from "./alcohol-timer-overlay.js";
 import { createNativeHudLayer } from "./native-hud-layer.js";
@@ -12,6 +13,7 @@ import {
   ENHANCEMENT_CHAT_FILTER_MASKS,
   type EnhancementCapabilities,
   type EnhancementProgram,
+  PAGE_ALIAS,
 } from "../shared/enhancement-contracts.js";
 import { featureActivationRequested } from "../shared/feature-contracts.js";
 import type { AppSettings } from "../shared/contracts.js";
@@ -38,6 +40,9 @@ import {
 import { createReminderChime } from "./reminder-chime.js";
 import { createWhisperSession } from "../shared/whisper-session.js";
 import { createHubPeople } from "./hub-people.js";
+import { mountInventoryPage } from "./inventory-page.js";
+import { createInventoryRecorder } from "./inventory-recorder.js";
+import { requireToolsApi } from "./tools-native-api.js";
 import { createPartyInvite, type PartyInvite } from "./party-invite.js";
 import { createWhisperSurface } from "./whisper-surface.js";
 import { installResignCommand } from "./resign.js";
@@ -136,6 +141,10 @@ export async function prepareToolsCompanionExtension(
   const cooldowns = skills.cooldowns;
   const alcohol = createAlcoholObservationInstallation(capabilities.alcoholObservation);
   const progress = createProgressObservationInstallation(capabilities.progressObservation);
+  const inventory = createInventoryObservationInstallation(
+    // The item layout was proved with these two capabilities; no other build publishes items.
+    capabilities.quickItemMove && capabilities.playRegionObservation,
+  );
   const playerEffects = createPlayerEffectObservationInstallation(
     capabilities.playerEffectObservation,
   );
@@ -166,18 +175,18 @@ export async function prepareToolsCompanionExtension(
   if (capabilities.quickItemMove && quickItemMove === null) {
     throw new Error("the Quick Item Move profile derived a module with no certified controls");
   }
-  const configureTrade = capabilities.chatAliases
-    && typeof exports.enhancement_configure_trade_toggle === "function"
-    ? exports.enhancement_configure_trade_toggle as (enabled: number) => number : null;
-  const takeTrade = capabilities.chatAliases
-    && typeof exports.enhancement_take_trade_toggle === "function"
-    ? exports.enhancement_take_trade_toggle as () => number : null;
+  const configurePages = capabilities.chatAliases
+    && typeof exports.enhancement_configure_page_aliases === "function"
+    ? exports.enhancement_configure_page_aliases as (pages: number) => number : null;
+  const takePage = capabilities.chatAliases
+    && typeof exports.enhancement_take_page_alias === "function"
+    ? exports.enhancement_take_page_alias as () => number : null;
   const configureChatFilters = capabilities.chatFiltering
     && typeof exports.enhancement_configure_chat_filters === "function"
     ? exports.enhancement_configure_chat_filters as (mask: number) => number
     : null;
-  if (capabilities.chatAliases && (!configureTrade || !takeTrade)) {
-    throw new Error("the aliases profile derived a module with no Trade Chat toggle");
+  if (capabilities.chatAliases && (!configurePages || !takePage)) {
+    throw new Error("the aliases profile derived a module with no page commands");
   }
   if (capabilities.chatFiltering && configureChatFilters === null) {
     throw new Error("the chat filtering profile derived a module with no filter configuration");
@@ -192,6 +201,7 @@ export async function prepareToolsCompanionExtension(
       | (capabilities.whisperChat ? COMPANION_FEATURE_BITS.whisperObservation : 0)
       | (capabilities.alcoholObservation ? COMPANION_FEATURE_BITS.alcoholObservation : 0)
       | (capabilities.progressObservation ? COMPANION_FEATURE_BITS.progressObservation : 0)
+      | (inventory.available ? COMPANION_FEATURE_BITS.inventoryObservation : 0)
       | skills.certifiedFeatureFlags
       | (capabilities.playerEffectObservation
         ? COMPANION_FEATURE_BITS.playerEffectObservation : 0)
@@ -216,6 +226,7 @@ export async function prepareToolsCompanionExtension(
       cooldowns?.allocate(malloc);
       alcohol.allocate(malloc);
       progress.allocate(malloc);
+      inventory.allocate(malloc);
       playerEffects.allocate(malloc);
       effectIcons.allocate(malloc);
       storage?.allocate(malloc);
@@ -226,6 +237,7 @@ export async function prepareToolsCompanionExtension(
         || (cooldowns !== null && !cooldowns.allocated)
         || !alcohol.allocated
         || !progress.allocated
+        || !inventory.allocated
         || !playerEffects.allocated
         || !effectIcons.allocated
         || (storage !== null && !storage.region().pointer)
@@ -263,6 +275,7 @@ export async function prepareToolsCompanionExtension(
       ...(cooldowns?.region == null ? [] : [cooldowns.region]),
       ...(alcohol.region == null ? [] : [alcohol.region]),
       ...(progress.region == null ? [] : [progress.region]),
+      ...(inventory.region == null ? [] : [inventory.region]),
       ...(playerEffects.region == null ? [] : [playerEffects.region]),
       ...(effectIcons.region == null ? [] : [effectIcons.region]),
       ...(storage === null ? [] : [storage.region()]),
@@ -271,6 +284,7 @@ export async function prepareToolsCompanionExtension(
     kernelRegions: {
       get alcohol() { return alcohol.region === null ? EMPTY_REGION : { pointer: alcohol.pointer, bytes: alcohol.bytes }; },
       get progress() { return progress.region === null ? EMPTY_REGION : { pointer: progress.pointer, bytes: progress.bytes }; },
+      get inventory() { return inventory.region === null ? EMPTY_REGION : { pointer: inventory.pointer, bytes: inventory.bytes }; },
       get whispers() { return { pointer: whispers.pointer, bytes: whispers.bytes }; },
       get friends() { return friendPointer === 0 ? EMPTY_REGION : { pointer: friendPointer, bytes: COMPANION_ABI.friends.bytes }; },
       friendRoot: friendManifest?.root ?? 0,
@@ -294,8 +308,8 @@ export async function prepareToolsCompanionExtension(
     },
     activate(context) {
       const session = activateTools({ mapExports: exports, context, capabilities, program, foundation, observeState,
-        skills, slots, cooldowns, playerEffects, effectIcons, alcohol, progress, enqueue, traceReader, teamCommands, storage,
-        travel, configureTrade, takeTrade, configureChatFilters, friendPointer,
+        skills, slots, cooldowns, playerEffects, effectIcons, alcohol, progress, inventory, enqueue, traceReader, teamCommands, storage,
+        travel, configurePages, takePage, configureChatFilters, friendPointer,
         resignExports: capabilities.resignAction ? exports : null, whispers, chatPrint,
         quickItemMove, quickItemMovePointer });
       activated = true;
@@ -310,6 +324,7 @@ export async function prepareToolsCompanionExtension(
         () => cooldowns?.release(free),
         () => alcohol.release(free),
         () => progress.release(free),
+        () => inventory.release(free),
         () => playerEffects.release(free),
         () => effectIcons.release(free),
         () => whispers.dispose(free),
@@ -334,6 +349,7 @@ type ToolsInput = Readonly<{
   alcohol: ReturnType<typeof createAlcoholObservationInstallation>;
   progress: ReturnType<typeof createProgressObservationInstallation>;
   playerEffects: ReturnType<typeof createPlayerEffectObservationInstallation>;
+  inventory: ReturnType<typeof createInventoryObservationInstallation>;
   effectIcons: ReturnType<typeof createEffectIconGeometryInstallation>;
   enqueue: EnhancementCommandEnqueue | null;
   traceReader: ProfessionCommandTraceReader | null;
@@ -343,8 +359,8 @@ type ToolsInput = Readonly<{
   chatPrint: ChatPrintInstallation;
   storage: StorageInstallation | null;
   travel: TravelInstallation | null;
-  configureTrade: ((enabled: number) => number) | null;
-  takeTrade: (() => number) | null;
+  configurePages: ((pages: number) => number) | null;
+  takePage: (() => number) | null;
   configureChatFilters: ((mask: number) => number) | null;
   friendPointer: number;
   quickItemMove: ReturnType<typeof quickItemMoveExports>;
@@ -353,15 +369,18 @@ type ToolsInput = Readonly<{
 
 function activateTools(input: ToolsInput): CompanionExtensionSession {
   const { context, capabilities, program, foundation, observeState, skills,
-    slots, cooldowns, playerEffects, effectIcons, alcohol, progress, enqueue, traceReader, teamCommands, storage, travel,
-    configureTrade, takeTrade, configureChatFilters } = input;
+    slots, cooldowns, playerEffects, effectIcons, alcohol, progress, inventory, enqueue, traceReader, teamCommands, storage, travel,
+    configurePages, takePage, configureChatFilters } = input;
   const readProgress = createCompanionProgressReader();
+  const readInventory = createCompanionInventoryReader();
   const progressWanted = () => capabilities.progressObservation && policy().progress;
   const whispers = input.whispers;
   const whisperSession = createWhisperSession(whispers.send);
   const unsubscribeWhispers = whispers.subscribe((messages, missed) => whisperSession.observe(messages, missed));
   let hubPeople: ReturnType<typeof createHubPeople> | null = null;
   let partyInvite: PartyInvite | null = null;
+  let inventoryPage: ReturnType<typeof mountInventoryPage> = null;
+  let inventoryRecorder: ReturnType<typeof createInventoryRecorder> | null = null;
   let whisperSurface: ReturnType<typeof createWhisperSurface> | null = null;
   let whisperCharacter: string | null = null;
   const resign = input.resignExports ? installResignCommand(input.resignExports) : null;
@@ -414,7 +433,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
   let toolbox: ReturnType<typeof tools.createToolboxLifecycle> | null = null;
   let professionTrace: ReturnType<typeof tools.createProfessionCommandTrace> | null = null;
   let quickItemMoveInstallation: QuickItemMoveInstallation | null = null;
-  let aliasEnabled: boolean | null = null;
+  let enabledPages: number | null = null;
   let lastTrace = "";
   let observingFriends = false;
   let alcoholOverlay: ReturnType<typeof createAlcoholTimerOverlay> | null = null;
@@ -494,9 +513,10 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
       () => hud?.dispose(),
       () => { resign?.dispose(); },
       () => { partyInvite?.dispose(); partyInvite = null; },
+      () => { inventoryRecorder?.dispose(); inventoryRecorder = null; inventoryPage?.dispose(); inventoryPage = null; },
       () => { hubPeople?.dispose(); hubPeople = null; },
       () => { whispers.setEnabled(false); unsubscribeWhispers(); whisperSurface?.dispose(); whisperSurface = null; whisperSession.dispose(); },
-      () => { configureTrade?.(0); },
+      () => { configurePages?.(0); },
       () => { configureChatFilters?.(0); },
       () => { quickItemMoveInstallation?.dispose(); quickItemMoveInstallation = null; },
       () => professionTrace?.dispose(),
@@ -577,21 +597,22 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
       return party;
     },
   });
+  /** Saved items stay readable where a live tool is not, so /inv follows its setting alone. */
+  const aliasPages = () => (policy().tradeChat ? PAGE_ALIAS.trade : 0)
+    | (inventoryPage && featureActivationRequested("inventory", snapshot().settings) ? PAGE_ALIAS.inventory : 0);
   const syncAlias = () => {
-    const enabled = policy().tradeChat;
-    if (enabled === aliasEnabled) return;
-    configureTrade?.(enabled ? 1 : 0);
-    // A region/settings transition can withdraw Trade after the native hook
-    // has already published one toggle. Consume that stale edge while closing
-    // the gate so it cannot reopen Trade if the feature becomes available
-    // again before another hook dispatch.
-    if (!enabled) takeTrade?.();
-    aliasEnabled = enabled;
+    const pages = aliasPages();
+    if (pages === enabledPages) return;
+    // A region or settings transition can close a page after the native hook
+    // has already published its command. The native gate drops that stale
+    // request, so it cannot open the page when the feature comes back.
+    configurePages?.(pages);
+    enabledPages = pages;
   };
   const pollAlias = () => {
-    if (policy().tradeChat && takeTrade?.() === 1) {
-      window.dispatchEvent(new CustomEvent("gw:trade-toggle"));
-    }
+    const page = (takePage?.() ?? 0) & aliasPages();
+    if (page === PAGE_ALIAS.trade) window.dispatchEvent(new CustomEvent("gw:trade-toggle"));
+    if (page === PAGE_ALIAS.inventory) window.dispatchEvent(new CustomEvent("gw:inventory-open", { cancelable: true }));
   };
   let chatFilterMask: number | null = null;
   const syncChatFilters = () => {
@@ -620,6 +641,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
       | skills.activeFeatureFlags
       | (alcoholObserved() ? COMPANION_FEATURE_BITS.alcoholObservation : 0)
       | (progressWanted() ? COMPANION_FEATURE_BITS.progressObservation : 0)
+      | (inventory.available && policy().inventory ? COMPANION_FEATURE_BITS.inventoryObservation : 0)
       | (playerEffectsActive() ? COMPANION_FEATURE_BITS.playerEffectObservation : 0)
       | (effectIconsActive() ? COMPANION_FEATURE_BITS.effectIconGeometry : 0)
       | (activeFriendPointer !== 0 && observingFriends
@@ -661,6 +683,10 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
     skills.sync(snapshot().settings, policy());
     alcohol.setActive(alcoholObserved());
     progress.setActive(progressWanted());
+    inventory.setActive(policy().inventory);
+    // The region can be inactive already, and then it reports no change.
+    if (!featureActivationRequested("inventory", snapshot().settings)) inventoryRecorder?.discard();
+    else if (!inventory.active) inventoryRecorder?.paused();
     chatPrint.setEnabled(remindersWant("cons", "pcons", "alcohol"));
     alcoholOverlay?.setSettings(snapshot().settings.alcoholTimerPosition, policy().alcoholTimer && alcoholRequested());
     playerEffects.setActive(playerEffectsActive());
@@ -724,6 +750,24 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
     },
     run: travelToFriend,
   } : null, partyInvite));
+  // Saved items stay usable when this client's items cannot be read.
+  inventoryPage = prepare(() => mountInventoryPage(() =>
+    !inventory.available ? "unavailable" : inventoryRecorder?.failing() ? "failing" : "on",
+  () => inventoryRecorder?.forget()));
+  if (inventoryPage && inventory.available) {
+    const { recorded } = inventoryPage;
+    const native = requireToolsApi();
+    inventoryRecorder = createInventoryRecorder({
+      record: value => native.inventory.record(value),
+      onRecorded: recorded,
+      active: () => inventory.active,
+      onRefused: reason => { if (window.gwNative.init.development) console.debug(`[tools:dev] inventory.refused ${JSON.stringify({ reason })}`); },
+    });
+    // The setting decides, not the region: a map load closes the reading, and its last items are saved then.
+    inventory.subscribe(state => {
+      if (featureActivationRequested("inventory", snapshot().settings)) inventoryRecorder?.update(state);
+    });
+  }
   const storageCommand = storage?.command() ?? null;
   toolbox = foundation ? prepare(() => tools.createToolboxLifecycle(document.body, {
     mountTool: (host, visible) => import("./tools-host.js").then(({ mountToolsInto }) =>
@@ -744,6 +788,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
       pollers: [
         { poll: () => { if (alcohol.active) alcohol.sink?.update(readCompanionAlcohol(memory.buffer, alcohol.pointer)); }, enabled: () => alcohol.active },
         { poll: () => { if (progress.active) progress.sink?.update(readProgress(memory.buffer, progress.pointer)); }, enabled: () => progress.active },
+        { poll: () => { inventory.sink?.update(readInventory(memory.buffer, inventory.pointer)); }, enabled: () => inventory.active },
         { poll: () => whispers.poll(), enabled: () => true },
         { poll: () => chatPrint.poll(), enabled: () => chatPrint.enabled },
         ...(activeFriendPointer === 0 ? [] : [{ poll: pollFriends, enabled: () => true }]),
@@ -751,9 +796,9 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
           poll: () => travel.poll(),
           enabled: () => policy().travel,
         }]),
-        ...(takeTrade === null ? [] : [{
+        ...(takePage === null ? [] : [{
           poll: pollAlias,
-          enabled: () => policy().tradeChat,
+          enabled: () => aliasPages() !== 0,
         }]),
       ],
       state: observeState ? {
@@ -834,6 +879,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
         skillCooldowns: { configurable: true, enumerable: true, get: () => cooldowns?.state ?? null },
         playerEffects: { configurable: true, enumerable: true, get: () => playerEffects.state },
         effectIcons: { configurable: true, enumerable: true, get: () => effectIcons.state },
+        inventory: { configurable: true, enumerable: true, get: () => inventory.available ? inventory.state : null },
         xunlaiAccess: { configurable: true, enumerable: true, get: () =>
           companionState?.status === "ready" && typeof companionState.xunlaiAccess === "boolean"
             ? companionState.xunlaiAccess : null },
@@ -860,6 +906,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
         () => cooldowns?.release(free),
         () => { alcohol.release(free); alcohol.dispose(); },
         () => { progress.release(free); progress.dispose(); },
+        () => { inventory.release(free); inventory.dispose(); },
         () => { playerEffects.release(free); playerEffects.dispose(); },
         () => { effectIcons.release(free); effectIcons.dispose(); },
       ]);

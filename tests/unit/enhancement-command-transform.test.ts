@@ -460,7 +460,7 @@ describe("Enhancement command transform", () => {
     assert.equal(dispatches.length, 2, "an empty guild key must fail closed");
   });
 
-  it("consumes /trade, /tp and exact storage commands at their named boundaries", () => {
+  it("consumes /trade, /inv, /tp and exact storage commands at their named boundaries", () => {
     const input = fixture();
     const build = manifest(input);
     const output = transformEnhancementWasm(input, build, CURSOR_TOOLBOX_COMMANDS);
@@ -488,9 +488,9 @@ describe("Enhancement command transform", () => {
       (payload: number, enabled: number) => number;
     const takeTravelToggle = instance.exports[build.travelAction!.toggleExport] as
       () => number;
-    const configureTrade = instance.exports.enhancement_configure_trade_toggle as
+    const configurePages = instance.exports.enhancement_configure_page_aliases as
       (enabled: number) => number;
-    const takeTradeToggle = instance.exports.enhancement_take_trade_toggle as
+    const takePage = instance.exports.enhancement_take_page_alias as
       () => number;
     const payload = 64;
     const message = 256;
@@ -514,12 +514,21 @@ describe("Enhancement command transform", () => {
 
     writeMessage("/trade");
     assert.equal(slash(11, message), 0, "disabled Trade Chat preserves Guild Wars parsing");
-    assert.equal(takeTradeToggle(), 0);
-    assert.equal(configureTrade(1), 1);
+    assert.equal(takePage(), 0);
+    assert.equal(configurePages(1), 1);
     assert.equal(slash(11, message), 1, "the exact Trade Chat command is consumed");
-    assert.equal(takeTradeToggle(), 1, "the renderer receives one Trade Chat toggle");
-    assert.equal(takeTradeToggle(), 0, "taking the Trade Chat request clears it");
-    assert.equal(configureTrade(0), 1);
+    assert.equal(takePage(), 1, "the renderer receives one Trade Chat toggle");
+    assert.equal(takePage(), 0, "taking the Trade Chat request clears it");
+    writeMessage("/inv");
+    assert.equal(slash(11, message), 0, "one page being on does not claim the other's command");
+    assert.equal(configurePages(3), 1);
+    assert.equal(slash(11, message), 1, "the exact Inventory command is consumed");
+    assert.equal(takePage(), 2, "the renderer learns which page was asked for");
+    assert.equal(slash(11, message), 1);
+    assert.equal(configurePages(1), 1);
+    assert.equal(takePage(), 0, "a page turned off drops its pending request");
+    assert.equal(configurePages(0), 1);
+    gameCalls.length = 3;
 
     assert.equal(configureTravel(128, 1), 1);
     writeMessage("/tp");
@@ -554,13 +563,13 @@ describe("Enhancement command transform", () => {
     );
 
     for (const nearMiss of [
-      "/Trade", "/trade ", "/trade foo", "/TP", "/tpp", "/tp ",
+      "/Trade", "/trade ", "/trade foo", "/inv ", "/inv iron", "/invite", "/TP", "/tpp", "/tp ",
       "/Chest", "/chests", "/chest extra", "/xunlaii", "/storage",
     ]) {
       writeMessage(nearMiss);
       assert.equal(slash(99, message), 0, nearMiss);
     }
-    assert.deepEqual(gameCalls.slice(-11), Array(11).fill(99));
+    assert.deepEqual(gameCalls.slice(-14), Array(14).fill(99));
   });
 
   it("dispatches queued commands only from the certified game-thread callback", () => {

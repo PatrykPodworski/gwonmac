@@ -21,5 +21,6 @@ export const TOOL_PRESENTATION: Record<GlobalTool, { label: string; description:
   "chat-filters": { label: "Chat Filters", description: "Hide selected system notices before they enter chat." },
   "alcohol-timer": { label: "Alcohol Timer", description: "A quiet, movable alcohol countdown. Hidden when sober; amber in the last 15 seconds." },
   reminders: { label: "Reminders", description: "Remind you in chat before cons, pcons or alcohol run out. Only you see these lines." },
+  inventory: { label: "Inventory", description: "Search the items of all your characters and your storage. Saves the items on this Mac while you play.", action: "inventory.open" },
   "effect-timers": { label: "Effect Timers", description: "Show exact remaining time on your native Effects icons." },
 };

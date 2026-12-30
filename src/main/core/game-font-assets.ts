@@ -8,13 +8,7 @@
  */
 
 import type { ChunkStore } from "./chunk-store.js";
-import {
-  fileIdIndex,
-  findStream,
-  parseArchiveHeader,
-  parseSlot,
-  readFileTable,
-} from "./gw-archive.js";
+import { findStream, openArchive } from "./gw-archive.js";
 import {
   decodedArchiveBytes,
   runGwDatDecoder,
@@ -48,25 +42,7 @@ export async function readGameFontStrike(
   strike: GameFontStrike = GUILD_WARS_BODY_FONT,
 ): Promise<Buffer | null> {
   const { store } = source;
-  const headerBytes = await store.readRange(0, 32);
-  const header = parseArchiveHeader(() => headerBytes);
-  const tableBytes = await store.readRange(header.tableOffset, header.tableSize);
-  const files = readFileTable(
-    (offset, length) => tableBytes.subarray(
-      offset - header.tableOffset,
-      offset - header.tableOffset + length,
-    ),
-    header,
-  );
-  const indexSlot = parseSlot(files.bytes, 2);
-  const indexBytes = await store.readRange(indexSlot.offset, indexSlot.size);
-  const index = fileIdIndex(
-    (offset, length) => indexBytes.subarray(
-      offset - indexSlot.offset,
-      offset - indexSlot.offset + length,
-    ),
-    files,
-  );
+  const { files, index } = await openArchive((offset, length) => store.readRange(offset, length));
   const stream = findStream(files, index, strike.fileId);
   if (!stream?.compressed || stream.size > MAX_COMPRESSED_FONT_BYTES) return null;
   const compressed = await store.readRange(stream.offset, stream.size);

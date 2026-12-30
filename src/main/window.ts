@@ -50,6 +50,7 @@ import {
   editWindowText,
   openStorage,
   sendRendererCommand,
+  openInventory,
   toggleTrade,
   toggleWhispers,
   toggleTools,
@@ -679,6 +680,7 @@ export function createMainWindow(
       else if (action === "trade.toggle") void toggleTrade(win);
       else if (action === "storage.open") void openStorage(win);
       else if (action === "travel.open") void toggleTravel(win);
+      else if (action === "inventory.open") void openInventory(win);
       else {
         void host.getSettings().then((settings) => {
           if (!featureActivationRequested("cartography", settings)) return;

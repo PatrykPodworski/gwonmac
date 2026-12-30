@@ -24,6 +24,7 @@ type FeatureBooleanSetting = BooleanSetting & (
   | "effectTimersEnabled"
   | "alcoholTimerEnabled"
   | "remindersEnabled"
+  | "inventoryEnabled"
   | "cartographyEnabled"
   | "characterSwitchEnabled"
   | "resignEnabled"
@@ -167,6 +168,7 @@ export const FEATURE_SELECTION_POLICIES = defineFeatureSelectionPolicies({
   // Progress is a page of the Travel app, so it follows the Travel setting.
   progress: { activation: { kind: "setting", setting: "travelPalette", master: "gwonmacTools" }, region: "pve" },
   reminders: { activation: { kind: "setting", setting: "remindersEnabled", master: "gwonmacTools" }, region: "pve" },
+  inventory: { activation: { kind: "setting", setting: "inventoryEnabled", master: "gwonmacTools" }, region: "pve" },
   effectTimers: {
     activation: {
       kind: "setting",

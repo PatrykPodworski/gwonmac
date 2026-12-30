@@ -24,6 +24,7 @@ import type {
   TextureMemorySnapshot,
 } from "../shared/diagnostics.js";
 import type { ToolboxObservation } from "../shared/builds/live-party.js";
+import type { CompanionInventoryState } from "./companion-inventory-snapshot.js";
 import type { PublishedCompanionState } from "./companion-snapshot.js";
 import type {
   CompanionEffectIconState,
@@ -251,6 +252,8 @@ declare global {
     readonly xunlaiAccess: boolean | null;
     readonly playerEffects: CompanionPlayerEffectState | null;
     readonly effectIcons: CompanionEffectIconState | null;
+    /** Bags, equipment and storage, exposed only to the inventory-observer program. */
+    readonly inventory: CompanionInventoryState | null;
   }
 
   interface CompanionObserverRuntime extends CompanionDeveloperRuntime {
@@ -340,6 +343,8 @@ declare global {
       effectTimersEnabled: boolean;
       alcoholTimerEnabled: boolean;
       remindersEnabled: boolean;
+      inventoryEnabled: boolean;
+      inventoryRarityBorders: boolean;
       reminderCons: boolean;
       reminderPcons: boolean;
       reminderAlcohol: boolean;

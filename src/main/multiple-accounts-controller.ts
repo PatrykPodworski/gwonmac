@@ -149,14 +149,22 @@ export class MultipleAccountsController {
     return this.steamForProfile(context.profileId);
   }
 
-  buildLibraryPathFor(win: BrowserWindow): string {
+  private storageFor(win: BrowserWindow): ReturnType<typeof resolveProfileStorage> {
     const context = windowRegistry.contextForWebContents(win.webContents.id);
     if (context?.role !== "game") throw new Error("game window has no profile");
     return resolveProfileStorage(
       this.workspace,
       context.profileId,
       this.options.paths,
-    ).buildLibrary;
+    );
+  }
+
+  buildLibraryPathFor(win: BrowserWindow): string {
+    return this.storageFor(win).buildLibrary;
+  }
+
+  inventoryPathFor(win: BrowserWindow): string {
+    return this.storageFor(win).inventory;
   }
 
   private runtimeForProfile(profileId: ProfileId): ProfileRuntime {

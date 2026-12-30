@@ -360,7 +360,7 @@ export function createHub(parent: HTMLElement) {
    */
   function commandExamples(): HubRow[] {
     const enabled = new Set(commands(true).map(row => row.id));
-    for (const owned of ['builds', 'travel']) if (lookup(owned)) enabled.add(owned);
+    for (const owned of ['builds', 'travel', 'inventory']) if (lookup(owned)) enabled.add(owned);
     const example = (group: string, tool: string, title: string, fill: string, detail: string) => ({ group, tool, title, fill, detail });
     const examples = [
       example('Places', 'travel', 'travel <place>', 'travel ', 'Find an outpost by name or alias'),
@@ -373,6 +373,7 @@ export function createHub(parent: HTMLElement) {
       example('People', 'whispers', 'invite <name>', 'invite ', 'Invite a person to your party from an outpost'),
       example('Trade', 'trade', 'trade <item>', 'trade ', 'Find offers or a seller in Trade Chat'),
       example('Accounts', '', 'acc <name>', 'acc ', 'Choose how to open a saved account'),
+      example('Items', 'inventory', 'item <name or attribute>', 'item ', 'Find a saved item and who holds it'),
       example('Calculate', '', '1p in g', '1p in g', 'Platinum to gold'),
       example('Calculate', 'trade', '10e in p', '10e in p', 'Ectos at recent Kamadan prices'),
       example('Calculate', '', '2 * 250 + 75', '2 * 250 + 75', 'Plain arithmetic'),
@@ -382,8 +383,8 @@ export function createHub(parent: HTMLElement) {
     // Keys: a tool's shortcut can change in Settings; the Hub's own keys are fixed.
     const bindings = resolveShortcuts(window.gwToolsSettings?.().shortcutOverrides ?? {});
     const keys = (action: ShortcutAction) => shortcutKeycaps(bindings[action]).map(cap => cap.label).join('') || 'Not set';
-    const KEY_TOOLS: Record<string, GlobalTool> = { travel: 'quick-travel', character: 'character-switch', builds: 'build-management', trade: 'trade-chat', whispers: 'whispers' };
-    const toolKeys: [string, ShortcutAction, string][] = [['travel', 'travel.open', TOOL_PRESENTATION['quick-travel'].label], ['character', 'character.switch', TOOL_PRESENTATION['character-switch'].label], ['builds', 'tools.toggle', TOOL_PRESENTATION['build-management'].label], ['trade', 'trade.toggle', TOOL_PRESENTATION['trade-chat'].label], ['whispers', 'whispers.toggle', TOOL_PRESENTATION['whispers'].label]];
+    const KEY_TOOLS: Record<string, GlobalTool> = { travel: 'quick-travel', character: 'character-switch', builds: 'build-management', trade: 'trade-chat', whispers: 'whispers', inventory: 'inventory' };
+    const toolKeys: [string, ShortcutAction, string][] = [['travel', 'travel.open', TOOL_PRESENTATION['quick-travel'].label], ['character', 'character.switch', TOOL_PRESENTATION['character-switch'].label], ['builds', 'tools.toggle', TOOL_PRESENTATION['build-management'].label], ['trade', 'trade.toggle', TOOL_PRESENTATION['trade-chat'].label], ['whispers', 'whispers.toggle', TOOL_PRESENTATION['whispers'].label], ['inventory', 'inventory.open', TOOL_PRESENTATION['inventory'].label]];
     rows.push(...toolKeys.filter(([tool]) => enabled.has(tool)).map(([tool, action, name]) => ({ id: `key:${tool}`, title: name, detail: keys(action), group: 'Keys & shortcuts', action: 'Change shortcut', run: openSettings({ section: 'tools', control: `tool:${KEY_TOOLS[tool]}` }) })));
     for (const [id, name, detail] of [['actions', 'Actions for the selected row', '⌘J'], ['back', 'Back', '⌘⌫'], ['escape', 'Clear, back, then close', '⎋'], ['open', 'Open a row with a page', '→']] as const)
       rows.push({ id: `key:${id}`, title: name, detail, group: 'Keys & shortcuts', action: 'Fixed key', unavailable: 'The Hub’s own keys do not change.', run() {} });
@@ -770,7 +771,7 @@ export function createHub(parent: HTMLElement) {
     const tierOf = (row: HubRow) => phraseIds.has(row.id) ? -1 : row.conversion || row.group === 'Calculator' ? 0 : hubTier(row, parsed.term) ?? 3;
     const best = new Map<string, number>();
     if (ranked) for (const row of rows) best.set(row.group, Math.min(best.get(row.group) ?? Infinity, tierOf(row)));
-    const groups = ["Pinned", "Calculator", "Teams", "Folders", "Characters", "Builds", "Targets", "Current build", "Accounts", "In your party", "Unlocked heroes", "Heroes", "People", "Places", "Friends", "Continue", "Tools", "Commands", "Settings", "Sources", "Trade", "Calculate", "Keys & shortcuts"];
+    const groups = ["Pinned", "Calculator", "Teams", "Folders", "Characters", "Builds", "Targets", "Current build", "Accounts", "In your party", "Unlocked heroes", "Heroes", "People", "Places", "Items", "Friends", "Continue", "Tools", "Commands", "Settings", "Sources", "Trade", "Calculate", "Keys & shortcuts"];
     // A typed query that names a tool or command as well as places answers with the tool: the Hub
     // has a few of those and hundreds of places (`ma` is Maps before Maguuma Stade, HUB-058).
     const typedFirst = ranked ? ['Tools', 'Commands'] : [];
@@ -850,7 +851,7 @@ export function createHub(parent: HTMLElement) {
         for (const [url,side] of [[row.conversion.iconFrom,'from'],[row.conversion.iconTo,'to']] as const) { if (!url) continue; const art=document.createElement('img'); art.onerror=() => art.remove(); art.src=url; art.alt=''; art.className=`hub-conversion-art hub-conversion-art-${side}`; option.append(art); }
       } else {
         const type = document.createElement('span'); type.className = 'hub-row-type';
-        const shortcutActions: Record<string, ShortcutAction> = { travel: 'travel.open', character: 'character.switch', builds: 'tools.toggle', trade: 'trade.toggle', whispers: 'whispers.toggle', storage: 'storage.open' };
+        const shortcutActions: Record<string, ShortcutAction> = { travel: 'travel.open', character: 'character.switch', builds: 'tools.toggle', trade: 'trade.toggle', whispers: 'whispers.toggle', storage: 'storage.open', inventory: 'inventory.open' };
         const keyRow = row.id.startsWith('key:');
         const shortcut = shortcutActions[keyRow ? row.id.slice(4) : row.id];
         if (keyRow && !row.unavailable && row.detail !== 'Not set') detail.textContent = '';

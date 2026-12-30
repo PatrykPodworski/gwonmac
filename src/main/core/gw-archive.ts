@@ -166,3 +166,38 @@ export function findStream(
   }
   return null;
 }
+
+export interface OpenArchive {
+  readonly files: FileTable;
+  readonly index: ReadonlyMap<number, number>;
+}
+
+/**
+ * The file table and id index of an archive that is read range by range.
+ *
+ * Together they hold a 4.2 MB table and some 176,000 entries, so a caller
+ * keeps the result only while it is looking files up.
+ */
+export async function openArchive(
+  readRange: (offset: number, length: number) => Promise<Uint8Array>,
+): Promise<OpenArchive> {
+  const headerBytes = await readRange(0, 32);
+  const header = parseArchiveHeader(() => headerBytes);
+  const tableBytes = await readRange(header.tableOffset, header.tableSize);
+  const files = readFileTable(
+    (offset, length) =>
+      tableBytes.subarray(
+        offset - header.tableOffset,
+        offset - header.tableOffset + length,
+      ),
+    header,
+  );
+  const slot = parseSlot(files.bytes, 2);
+  const indexBytes = await readRange(slot.offset, slot.size);
+  const index = fileIdIndex(
+    (offset, length) =>
+      indexBytes.subarray(offset - slot.offset, offset - slot.offset + length),
+    files,
+  );
+  return { files, index };
+}

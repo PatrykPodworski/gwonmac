@@ -32,6 +32,7 @@ describe("keyboard shortcuts", () => {
       "trade.toggle": DEFAULT_SHORTCUTS["trade.toggle"],
       "storage.open": null,
       "travel.open": DEFAULT_SHORTCUTS["travel.open"],
+      "inventory.open": DEFAULT_SHORTCUTS["inventory.open"],
     });
   });
 

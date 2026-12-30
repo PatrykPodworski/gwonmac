@@ -1,0 +1,234 @@
+/**
+ * The Hub's Inventory row and page. The page itself is part of the lazy Tools
+ * bundle; this module loads it and connects it to the saved items, the
+ * character names of this session and the setting that turns saving on.
+ */
+import type { HubDestination, HubPresenter, HubRow, HubSource, HubViewMount } from "../shared/hub.js";
+import { matchHubRows, normaliseHubQuery, parseHubQuery } from "../shared/hub.js";
+import type { InventorySaving, InventoryViewHost, InventoryViewResume } from "../shared/inventory-view.js";
+import {
+  ITEM_GROUPS, ITEM_GROUP_NAMES, bagName, characterNames, filterInventory, inventoryHasData, inventoryTiles, itemDyes, itemTypeName,
+  type InventoryTile,
+} from "../shared/inventory.js";
+import { ITEM_PICTURE_ROUTE } from "../shared/contracts.js";
+import { TOOL_PRESENTATION } from "../shared/tool-presentation.js";
+import type { EmbeddedToolsBundle } from "../shared/tools-bundle-contracts.js";
+import type { ToolsGwNativeApi } from "../shared/contracts.js";
+import { requireToolsApi } from "./tools-native-api.js";
+import { ensureToolsStylesheet } from "./tools-stylesheet.js";
+
+type Mount = EmbeddedToolsBundle<HTMLElement>["mountInventory"];
+
+const ROW_DETAIL: Readonly<Record<InventorySaving, string>> = Object.freeze({
+  on: "Items of all your characters and your storage", off: "Saved items · saving is off",
+  failing: "Saved items · new items cannot be saved now", unavailable: "Saved items · saving does not work in this Guild Wars version",
+});
+/** The Hub shows the best few items; the rest are one row away, on the page. */
+const ITEMS_SHOWN = 8;
+
+export function createInventoryPage(input: Readonly<{
+  hub: HubPresenter<HTMLElement> & { direct(destination: HubDestination, open: () => void): void };
+  native: Pick<ToolsGwNativeApi, "inventory" | "hubSettings">;
+  load(): Promise<Mount>;
+  /** Whether new items reach the saved file while the setting is on. */
+  recording(): Exclude<InventorySaving, "off">;
+  /** The player deletes the saved items: a reading from before must not bring them back. */
+  onClear?(): void;
+}>) {
+  const { hub, native } = input;
+  const listeners = new Set<() => void>();
+  const refresh = () => { for (const listener of [...listeners]) listener(); };
+  const toolsOn = () => !!window.gwToolsSettings?.().gwonmacTools;
+  const saving = (): InventorySaving =>
+    toolsOn() && !!window.gwToolsSettings?.().inventoryEnabled ? input.recording() : "off";
+  /** The saved items, for the Hub's search. They keep the page reachable after the player turns saving off. */
+  let tiles: readonly InventoryTile[] = [];
+  let keys: readonly string[] = [];
+  let hasData = false;
+  let reading = 0;
+  let mount: Mount | null = null;
+  let disposed = false;
+
+  const checkData = () => {
+    const request = ++reading;
+    void native.inventory.get().then((document) => {
+      if (disposed || request !== reading) return;
+      tiles = inventoryTiles(document);
+      keys = Object.keys(document.characters);
+      hasData = inventoryHasData(document);
+      refresh();
+    }, () => { /* The page itself reports a file that cannot be read. */ });
+  };
+
+  function confirmClear() {
+    hub.showView("Delete saved items?", (target, back, footer) => {
+      const page = target.ownerDocument.createElement("section");
+      page.className = "hub-detail hub-confirm";
+      page.tabIndex = 0;
+      const question = target.ownerDocument.createElement("h2");
+      question.textContent = "Delete the saved items of this account?";
+      page.setAttribute("aria-label", question.textContent);
+      const consequence = target.ownerDocument.createElement("p");
+      consequence.textContent = saving() === "on"
+        ? "The list of every character and the storage goes from this Mac. Your items in Guild Wars stay. Saving stays on, so each character comes back when its items change or when you log in with it again."
+        : "The list of every character and the storage goes from this Mac. Your items in Guild Wars stay.";
+      page.append(question, consequence);
+      target.append(page);
+      footer.primary({ label: "Delete saved items", destructive: true, armed: true, run: async (task) => {
+        input.onClear?.();
+        await native.inventory.clear();
+        reading += 1;
+        tiles = [];
+        hasData = false;
+        refresh();
+        const receipt = "Deleted the saved items.";
+        if (task.live()) { back(); hub.notify(receipt); } else task.done(receipt);
+      } });
+      footer.secondary({ label: "Keep", run: back });
+      return () => page.remove();
+    });
+  }
+
+  const names = () => {
+    const list = window.gwCharacterList?.state;
+    return new Map(list?.status === "ready" ? list.characters.map(({ characterKey, name }) => [characterKey, name]) : []);
+  };
+  const host: InventoryViewHost = {
+    read: () => native.inventory.get(),
+    saving,
+    turnOn: () => native.hubSettings.update({ kind: "tool", tool: "inventory", enabled: true }),
+    rarityBorders: () => window.gwToolsSettings?.().inventoryRarityBorders ?? true,
+    askClear: confirmClear,
+    characterNames: names,
+    copy: (text) => native.inventory.copy(text),
+    subscribe(listener) {
+      listeners.add(listener);
+      const stopNames = window.gwCharacterList?.subscribe(listener);
+      return () => { listeners.delete(listener); stopNames?.(); };
+    },
+  };
+
+  function page(start?: InventoryViewResume): HubViewMount<HTMLElement> {
+    let resume = start;
+    return (target, back, footer) => {
+      let active = true;
+      let unmount = () => {};
+      const show = (loaded: Mount) => {
+        unmount = loaded(target, { host, back, footer, ...(resume ? { resume } : {}), ...(resume && resume === start ? { reveal: true } : {}), onRemember: (state) => { resume = state; } }).dispose;
+      };
+      if (mount) show(mount);
+      else {
+        const message = target.ownerDocument.createElement("p");
+        message.className = "hub-empty";
+        message.setAttribute("role", "status");
+        const retry = target.ownerDocument.createElement("button");
+        retry.type = "button";
+        retry.className = "ui-button";
+        retry.textContent = "Try again";
+        target.append(message, retry);
+        const attempt = () => {
+          message.textContent = "Loading Inventory…";
+          retry.hidden = true;
+          input.load().then((loaded) => {
+            mount = loaded;
+            if (!active) return;
+            message.remove();
+            retry.remove();
+            show(loaded);
+          }).catch(() => {
+            if (!active) return;
+            message.textContent = "Inventory could not load. Your saved items are unchanged.";
+            retry.hidden = false;
+            retry.focus();
+          });
+        };
+        retry.onclick = attempt;
+        attempt();
+        unmount = () => { message.remove(); retry.remove(); };
+      }
+      return () => { active = false; unmount(); };
+    };
+  }
+  const reachable = () => !disposed && toolsOn() && (saving() !== "off" || hasData);
+  const show = (start?: InventoryViewResume) => hub.showView(TOOL_PRESENTATION.inventory.label, page(start), reachable, "inventory");
+  const open = () => show();
+  const row = (): HubRow => ({
+    id: "inventory", title: TOOL_PRESENTATION.inventory.label,
+    detail: ROW_DETAIL[saving()],
+    group: "Tools", keywords: "items bags storage xunlai equipment materials export json", action: "Show inventory",
+    navigate: open, run: open,
+  });
+  /** Matches as the page does, over every group; an item whose name matches comes first. */
+  function itemRows(query: string): readonly HubRow[] {
+    const { term, text } = parseHubQuery(query);
+    const openRow = { ...row(), title: "Open Inventory" };
+    if (!term) return [openRow];
+    const known = characterNames(keys, names());
+    const ownerName = (key: string | null) => key === null ? "Storage" : known.get(key) ?? "Character";
+    const words = term.split(" ");
+    const rank = (tile: InventoryTile) => ITEM_GROUPS.indexOf(tile.group)
+      + (words.every((word) => normaliseHubQuery(tile.item.name).includes(word)) ? 0 : ITEM_GROUPS.length);
+    const found = [...filterInventory(tiles, { query: text, owner: null, place: null, type: null, rarities: [], group: null }, ownerName)]
+      .sort((a, b) => rank(a) - rank(b));
+    const start = (tile: InventoryTile): InventoryViewResume =>
+      ({ query: text, owner: null, place: null, type: null, rarities: [], group: tile.group, selected: tile.id, scroll: 0 });
+    const rows = found.slice(0, ITEMS_SHOWN).map((tile): HubRow => {
+      const { item, group, quantity, places } = tile;
+      const holders = [...new Set(places.map(({ owner, bag }) => owner === null ? bagName(bag) : ownerName(owner)))];
+      const go = () => show(start(tile));
+      return {
+        id: `item:${tile.id}`, title: quantity > 1 ? `${item.name} × ${quantity.toLocaleString("en-US")}` : item.name,
+        detail: [...(group === "world" ? [] : [ITEM_GROUP_NAMES[group]]), itemTypeName(item.type), holders.join(", ")].join(" · "),
+        group: "Items", action: "Show in Inventory", navigate: go, run: go,
+        ...(item.picture === null ? {} : { icon: `gw://app/${ITEM_PICTURE_ROUTE(item.picture, itemDyes(item.dye))}` }),
+      };
+    });
+    if (found.length <= ITEMS_SHOWN) return rows;
+    const all = () => show(start(found[0]!));
+    return [...rows, { id: "items:more", title: `All ${found.length} items`, detail: "Open Inventory with this search", group: "Items", action: "Show in Inventory", navigate: all, run: all }];
+  }
+  const source: HubSource = {
+    lookup: (id) => id === "inventory" && reachable() ? row() : undefined,
+    search: (query) => !reachable() ? [] : parseHubQuery(query).scope === "item" ? itemRows(query) : matchHubRows([row()], query),
+    setVisible(visible) { if (visible && toolsOn()) checkData(); },
+    subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+  };
+  const onCommand = (event: Event) => {
+    if (!reachable()) return;
+    event.preventDefault();
+    hub.direct("inventory", open);
+  };
+  const detach = hub.attach(source);
+  window.addEventListener("gw:inventory-open", onCommand);
+  window.addEventListener("gw:tools-settings", refresh);
+  return Object.freeze({
+    /** New items are on disk: an open page reads them. */
+    recorded() { checkData(); },
+    dispose() {
+      disposed = true;
+      window.removeEventListener("gw:tools-settings", refresh);
+      window.removeEventListener("gw:inventory-open", onCommand);
+      detach();
+      listeners.clear();
+    },
+  });
+}
+
+type InventoryPage = ReturnType<typeof createInventoryPage>;
+let mounted: InventoryPage | null = null;
+/**
+ * Connects the page to the Hub of this game window, once: the companion mounts
+ * it, and so do the Tools that run without one. Null without a Hub, or when the
+ * page is there already.
+ */
+export function mountInventoryPage(recording: () => Exclude<InventorySaving, "off">, onClear = () => {}): InventoryPage | null {
+  const hub = window.gwHub;
+  if (!hub || mounted) return null;
+  const page = createInventoryPage({ hub, native: requireToolsApi(), recording, onClear, load: async () => {
+    ensureToolsStylesheet(document);
+    const specifier = "./tools/tools-app.js";
+    return (await import(specifier) as EmbeddedToolsBundle<HTMLElement>).mountInventory;
+  } });
+  mounted = Object.freeze({ ...page, dispose() { mounted = null; page.dispose(); } });
+  return mounted;
+}

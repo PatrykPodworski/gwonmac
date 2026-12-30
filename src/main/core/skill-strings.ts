@@ -141,6 +141,18 @@ export function findLanguageFileIds(wasm: Uint8Array): readonly (readonly number
 }
 
 /**
+ * The archive files that hold the client's English text, in order.
+ *
+ * The current client has a 100th English file. Its number follows the 99 this
+ * module reads for one language, so it is the first number of the next row.
+ * Only text that Guild Wars added last, such as new items, is in that file.
+ */
+export function englishTextFiles(wasm: Uint8Array): readonly number[] | null {
+  const languages = findLanguageFileIds(wasm);
+  return languages && [...languages[0]!, languages[1]![0]!];
+}
+
+/**
  * One decoder for every record. A catalogue build walks about sixty shards of
  * 1,024 records; constructing this per record cost more than the decoding.
  */

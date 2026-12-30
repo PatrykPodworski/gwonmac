@@ -40,6 +40,7 @@ import { sanitiseTemplateName } from "./template-format.js";
 import { createTemplateFiles } from "./template-files.js";
 import { ensureToolsStylesheet } from "./tools-stylesheet.js";
 import { requireToolsApi } from "./tools-native-api.js";
+import { mountInventoryPage } from "./inventory-page.js";
 
 /**
  * Writes one build where the game's own template dialog will find it.
@@ -213,8 +214,8 @@ export function mountTradeInto(
 }
 
 /**
- * Mounts the saved-library-only Tools experience for an official client that
- * has no usable companion. This module already owns the Tools bundle boundary,
+ * Mounts the Tools that work on saved data alone, the Build Library and the
+ * Inventory page, for an official client that has no usable companion. This module already owns the Tools bundle boundary,
  * so it also owns the matching settings listener and teardown; the Emscripten
  * bootstrap only decides when this fallback is needed.
  */
@@ -241,9 +242,11 @@ export function mountHostOnlyTools(
       trade: settings.gwonmacTools && settings.tradeChat,
     });
   };
+  const inventory = mountInventoryPage(() => "unavailable");
   window.addEventListener("gw:tools-settings", syncEnabled);
   syncEnabled();
   return () => {
+    inventory?.dispose();
     window.removeEventListener("gw:tools-settings", syncEnabled);
     lifecycle.dispose();
   };

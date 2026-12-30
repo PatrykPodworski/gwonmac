@@ -477,6 +477,8 @@ export async function assertCleanupSafetyGates() {
             effectTimersEnabled: false,
             alcoholTimerEnabled: false,
             remindersEnabled: false,
+            inventoryEnabled: false,
+            inventoryRarityBorders: true,
             reminderCons: true,
             reminderPcons: true,
             reminderAlcohol: true,
@@ -892,6 +894,8 @@ export async function assertToolboxFoundationLifecycle() {
         effectTimersEnabled: false,
         alcoholTimerEnabled: false,
         remindersEnabled: false,
+        inventoryEnabled: false,
+        inventoryRarityBorders: true,
         reminderCons: true,
         reminderPcons: true,
         reminderAlcohol: true,
@@ -928,11 +932,13 @@ export async function assertToolboxFoundationLifecycle() {
               return 1;
             },
             enhancement_take_travel_toggle: () => 0,
-            enhancement_configure_trade_toggle: (enabled: number) => {
+            enhancement_configure_page_aliases: (enabled: number) => {
               tradeConfigurations.push(enabled);
+              // The native gate drops a pending page that is now off.
+              pendingTradeToggles &= enabled;
               return 1;
             },
-            enhancement_take_trade_toggle: () => {
+            enhancement_take_page_alias: () => {
               const pending = pendingTradeToggles;
               pendingTradeToggles = 0;
               return pending;
@@ -1483,6 +1489,8 @@ export async function assertRollbackAfterTablePublication() {
           effectTimersEnabled: false,
           alcoholTimerEnabled: false,
           remindersEnabled: false,
+          inventoryEnabled: false,
+          inventoryRarityBorders: true,
           reminderCons: true,
           reminderPcons: true,
           reminderAlcohol: true,

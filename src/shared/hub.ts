@@ -84,10 +84,10 @@ export type HubSource = Readonly<{
  * forms, so `Lion’s Arch` and `Lion's Arch` are one name (HUB-143). Diacritics stay.
  */
 export const normaliseHubQuery = (value: string): string => value.toLowerCase().replace(/[’‘ʼ]/gu, "'").replace(/[‐‑‒–—]/gu, '-').trim().replace(/\s+/gu, ' ');
-export const HUB_SCOPES = ['team', 'build', 'travel', 'char', 'whisper', 'invite', 'trade', 'acc'] as const;
+export const HUB_SCOPES = ['team', 'build', 'travel', 'char', 'whisper', 'invite', 'trade', 'item', 'acc'] as const;
 export type HubScope = typeof HUB_SCOPES[number];
 /** The other words players use for a scope (HUB-142); a closed list, so no phrase becomes a scope by accident. */
-const HUB_SCOPE_ALIASES: Readonly<Record<string, HubScope>> = { teams: 'team', builds: 'build', tp: 'travel', character: 'char', characters: 'char', account: 'acc', accounts: 'acc' };
+const HUB_SCOPE_ALIASES: Readonly<Record<string, HubScope>> = { teams: 'team', builds: 'build', tp: 'travel', character: 'char', characters: 'char', account: 'acc', accounts: 'acc', items: 'item', inv: 'item', inventory: 'item' };
 /**
  * `term` is normalised for matching; `text` keeps the typed capitalisation, e.g. for a character name.
  * A scope word followed by a space enters its scope with an empty term; a lone word is still a search.
@@ -147,10 +147,10 @@ export type HubViewFooter = Readonly<{ primary(action: HubViewAction | null): vo
 export type HubViewMount<Target> = (target: Target, back: () => void, footer: HubViewFooter) => () => void;
 
 /**
- * A page a direct shortcut opens (⌘T, ⌘E, ⌘B, Settings) or an action returns to (Accounts);
+ * A page a direct shortcut opens (⌘T, ⌘E, ⌘B, ⌘I, Settings) or an action returns to (Accounts);
  * every route to it names it, so `direct` finds it.
  */
-export type HubDestination = 'travel' | 'characters' | 'builds' | 'settings' | 'accounts';
+export type HubDestination = 'travel' | 'characters' | 'builds' | 'inventory' | 'settings' | 'accounts';
 
 export interface HubPresenter<Target> {
   close(): void;
