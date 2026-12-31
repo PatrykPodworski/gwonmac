@@ -21,6 +21,8 @@ export type InventoryViewHost = Readonly<{
   rarityBorders(): boolean;
   /** Opens the page that asks before it deletes the saved items. */
   askClear(): void;
+  /** Opens the page that asks before it removes one character, by the name the page shows. */
+  askRemove(characterKey: string, name: string): void;
   /** The names this game session knows, by character key. The saved file has none. */
   characterNames(): ReadonlyMap<string, string>;
   copy(text: string): Promise<void>;

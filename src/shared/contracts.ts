@@ -1239,6 +1239,7 @@ export const TOOLS_IPC = {
   inventoryGet: "gw:inventory:get",
   inventoryRecord: "gw:inventory:record",
   inventoryClear: "gw:inventory:clear",
+  inventoryRemove: "gw:inventory:remove",
   inventoryCopy: "gw:inventory:copy",
   buildLibraryGet: "gw:buildLibrary:get",
   buildLibrarySet: "gw:buildLibrary:set",
@@ -1509,6 +1510,7 @@ export interface ToolsNativeApiExtension {
     get(): Promise<InventoryDocument>;
     record(value: InventoryObservation): Promise<void>;
     clear(): Promise<void>;
+    remove(characterKey: string): Promise<void>;
     copy(text: string): Promise<void>;
   };
   buildLibrary: {
