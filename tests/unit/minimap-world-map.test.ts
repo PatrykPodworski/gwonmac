@@ -30,3 +30,18 @@ test("missing values count as closed", () => {
 test("a map that is already open covers the minimap at once", () => {
   assert.deepEqual(play(createWorldMapFade(), [[0, 10, 1, 5], [10, 12, 0, 5]]), [1, 0]);
 });
+
+test("a map that opens again with the same window number covers the minimap from its first event", () => {
+  assert.deepEqual(play(createWorldMapFade(), [
+    [0, 10, 0, 207], [100, 11, 0, 207], [200, 15, 0, 207], [300, 90, 0, 207], [380, 95, 1, 207], [2_000, 200, 1, 207],
+    [2_010, 201, 0, 207], [2_100, 230, 0, 207], [2_310, 260, 0, 207], [9_000, 260, 0, 207],
+    [9_010, 261, 0, 207], [9_110, 262, 0, 207], [9_210, 262, 0, 207], [9_290, 300, 1, 207],
+  ]), [0, 0, 0.5, 1, 1, 1, 0, 0, 0, 0, 0, 0.5, 1, 1]);
+});
+
+test("the last events of a map that was closed during its fade do not cover the minimap again", () => {
+  assert.deepEqual(play(createWorldMapFade(), [
+    [0, 10, 0, 207], [100, 11, 0, 207], [599, 60, 0, 207], [600, 61, 0, 207], [700, 62, 0, 207], [1_050, 63, 0, 207], [3_000, 63, 0, 207],
+    [3_010, 64, 0, 207], [3_110, 65, 0, 207],
+  ]), [0, 0, 1, 0, 0, 0, 0, 0, 0.5]);
+});
