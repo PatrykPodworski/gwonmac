@@ -75,7 +75,6 @@ describe("settings", () => {
       minimapHideCompass: true,
       minimapAllQuests: false,
       minimapLetters: true,
-      minimapSkillRanges: true,
       minimapQuestPath: true,
       minimapRotation: "camera",
       minimapShape: "circle",
@@ -140,11 +139,11 @@ describe("settings", () => {
   it("defaults the minimap off for existing settings and validates its choices", () => {
     const defaults = parseSettings({ cartographyEnabled: true });
     assert.deepEqual(
-      [defaults.minimapEnabled, defaults.minimapHideCompass, defaults.minimapAllQuests, defaults.minimapLetters, defaults.minimapSkillRanges, defaults.minimapQuestPath, defaults.minimapRotation, defaults.minimapShape, defaults.minimapRange, defaults.minimapPlacement],
-      [false, true, false, true, true, true, "camera", "circle", 5000, { corner: "top-right", x: 8, y: 8, size: 320, locked: true }],
+      [defaults.minimapEnabled, defaults.minimapHideCompass, defaults.minimapAllQuests, defaults.minimapLetters, defaults.minimapQuestPath, defaults.minimapRotation, defaults.minimapShape, defaults.minimapRange, defaults.minimapPlacement],
+      [false, true, false, true, true, "camera", "circle", 5000, { corner: "top-right", x: 8, y: 8, size: 320, locked: true }],
     );
     const patch = {
-      minimapEnabled: true, minimapHideCompass: false, minimapAllQuests: true, minimapLetters: false, minimapSkillRanges: false, minimapQuestPath: false, minimapRotation: "north", minimapShape: "square", minimapRange: 25_000, minimapMarkSize: 300,
+      minimapEnabled: true, minimapHideCompass: false, minimapAllQuests: true, minimapLetters: false, minimapQuestPath: false, minimapRotation: "north", minimapShape: "square", minimapRange: 25_000, minimapMarkSize: 300,
       minimapPlacement: { corner: "bottom-left", x: 0, y: 12.5, size: 800, locked: false },
     };
     assert.deepEqual(parseSettingsPatch(patch), patch);
@@ -153,7 +152,6 @@ describe("settings", () => {
       { minimapHideCompass: 1 },
       { minimapAllQuests: 1 },
       { minimapLetters: 1 },
-      { minimapSkillRanges: 1 },
       { minimapQuestPath: 1 },
       { minimapRotation: "south" },
       { minimapShape: "star" },
@@ -267,7 +265,6 @@ describe("settings", () => {
       minimapHideCompass: true,
       minimapAllQuests: false,
       minimapLetters: true,
-      minimapSkillRanges: true,
       minimapQuestPath: true,
       minimapRotation: "camera",
       minimapShape: "circle",
@@ -767,7 +764,6 @@ describe("settings", () => {
       "minimapRange",
       "minimapRotation",
       "minimapShape",
-      "minimapSkillRanges",
       "quickItemMove",
       "reminderAlcohol",
       "reminderAtEnd",
@@ -901,7 +897,6 @@ describe("settings", () => {
       minimapHideCompass: true,
       minimapAllQuests: false,
       minimapLetters: true,
-      minimapSkillRanges: true,
       minimapQuestPath: true,
       minimapRotation: "camera",
       minimapShape: "circle",

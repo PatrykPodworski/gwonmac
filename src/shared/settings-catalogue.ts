@@ -94,7 +94,6 @@ export const SETTINGS: readonly SettingEntry[] = [
   { id: "cartographyOverlayEnabled", section: "maps", label: "Walkable terrain", detail: "Shade areas you cannot walk on.", keywords: `walkability ${KEYS}` },
   { id: "minimapEnabled", section: "maps", label: "Minimap", detail: "A larger map of nearby characters in PvE areas.", keywords: "compass radar enemies dots" },
   { id: "minimapQuestPath", section: "maps", label: "Path to quest", detail: "Draw the way to your active quest on the minimap.", keywords: "minimap compass quest path route line objective" },
-  { id: "minimapSkillRanges", section: "maps", label: "Skill ranges", detail: "Show where Heart of Shadow and Shadow Walk take you.", keywords: "minimap shadow step heart of shadow vipers defense range" },
   { id: "minimapLetters", section: "maps", label: "Compass letters", detail: "Show N, E, S and W at the edge of the minimap.", keywords: "minimap compass north east south west letters" },
   { id: "minimapAllQuests", section: "maps", label: "All quests", detail: "Mark every quest of your log on the minimap.", keywords: "minimap compass quest log markers stars" },
   { id: "minimapHideCompass", section: "maps", label: "Hide the game Compass", detail: "Hides the Compass window of the game while the minimap is on", keywords: "minimap compass hide window original" },

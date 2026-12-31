@@ -43,8 +43,6 @@ export type MinimapContent = Readonly<{
   shape: MinimapShape;
   letters: boolean;
   markSize: number;
-  escape: boolean;
-  returnPlace: Readonly<{ x: number; y: number }> | null;
   marks: MinimapMarks;
   /** Pathing trapezoids of this map; the same array while the map does not change. */
   corners: Float32Array | null;
@@ -363,7 +361,7 @@ export function createMinimapOverlay(
       const scene = projectMinimap({
         size, range: current()!.range, direction: content.direction, player: content.player, pan,
         agents: content.agents, targetId: content.targetId, objective: content.objective, route: content.route, quests: content.quests, ranges: content.ranges, theme: content.theme,
-        ground, shape: content.shape, letters: content.letters, markSize: content.markSize, escape: content.escape, returnPlace: content.returnPlace, marks: content.marks,
+        ground, shape: content.shape, letters: content.letters, markSize: content.markSize, marks: content.marks,
       });
       if (scene === null) { hide(); return; }
       const dpr = view.devicePixelRatio;

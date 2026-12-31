@@ -103,7 +103,6 @@ export const fixtureSnapshot: LauncherSnapshot = {
     minimapHideCompass: true,
     minimapAllQuests: false,
     minimapLetters: true,
-    minimapSkillRanges: true,
     minimapQuestPath: true,
     minimapRotation: "camera",
     minimapShape: "circle",

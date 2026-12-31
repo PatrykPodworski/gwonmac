@@ -6,7 +6,7 @@ import { createAlcoholObservationInstallation, readCompanionAlcohol } from "./co
 import { createCompanionInventoryReader, createInventoryObservationInstallation } from "./companion-inventory-snapshot.js";
 import { createCompanionProgressReader, createProgressObservationInstallation } from "./companion-progress-snapshot.js";
 import { createAgentObservationInstallation, readCompanionAgents } from "./companion-agent-snapshot.js";
-import { clearMinimapAgents, updateMinimapAgents, updateMinimapEffects, updateMinimapSkills } from "./minimap-agent-state.js";
+import { clearMinimapAgents, updateMinimapAgents } from "./minimap-agent-state.js";
 import { createAlcoholTimerOverlay } from "./alcohol-timer-overlay.js";
 import { createNativeHudLayer } from "./native-hud-layer.js";
 import { createEliteMapInstallation } from "./elite-map-installation.js";
@@ -428,7 +428,6 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
     || (capabilities.alcoholObservation && remindersWant("alcohol"));
   const playerEffectsActive = () => capabilities.playerEffectObservation
     && (program === "effect-observer" || remindersWant("cons", "pcons")
-      || (agentsWanted() && snapshot().settings.minimapSkillRanges)
       || (((capabilities.nativeHudRendering && policy().effectTimers)
         || (alcoholRequested() && policy().alcoholTimer)) && capabilities.effectIconGeometry));
   const effectIconsActive = () => capabilities.effectIconGeometry
@@ -500,7 +499,6 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
   // The Hub's Progress page lives in the Travel app, which already owns the trip.
   const unsubscribeProgress = progress.subscribe(state => travel?.updateProgress(state));
   const unsubscribeAgents = agents.subscribe(updateMinimapAgents);
-  const unsubscribeMinimapEffects = playerEffects.subscribe(updateMinimapEffects);
   const unsubscribeReminders = [
     playerEffects.subscribe(state => {
       if (!remindersWant("cons", "pcons")) { consumableWatch = new Map(); return; }
@@ -517,7 +515,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
   const disposePresentation = () => runCleanupSteps(
     "Companion Tools presentation cleanup failed",
     [
-      () => { unsubscribeAgents(); unsubscribeMinimapEffects(); clearMinimapAgents(); },
+      () => { unsubscribeAgents(); clearMinimapAgents(); },
       () => { unsubscribeProgress();
         for (const unsubscribe of unsubscribeReminders) unsubscribe(); reminderChime.dispose(); chatPrint.setEnabled(false); },
       () => { readout?.dispose(); readout = null; },
@@ -687,7 +685,6 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
     toolbox?.setAvailable({ builds: policy().buildLibrary || authoring, trade: policy().tradeChat });
     if (!observingParty()) {
       party = { status: "waiting", party: { status: "waiting", playRegion: playRegion() } };
-      updateMinimapSkills(party);
       toolbox?.update(party);
     }
   };
@@ -843,7 +840,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
         },
       } : null,
       toolbox: foundation ? { enabled: observingParty,
-        update: (state) => { party = state; updateMinimapSkills(state); professionTrace?.poll(state); toolbox?.update(state); } } : null,
+        update: (state) => { party = state; professionTrace?.poll(state); toolbox?.update(state); } } : null,
       observeState,
       publishState: program === "target-observer",
       // Geometry is shared by both HUDs. Cooldowns must keep the slot feed

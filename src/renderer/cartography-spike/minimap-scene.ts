@@ -88,15 +88,11 @@ const DEAD_FRIEND = "#00640064";
 const SELF = "#ff8000";
 const DEAD_SELF = "#ff800064";
 const BOSS_SIZE = 125;
-/** Far zooms keep a character visible at 5 pixels and an item at 1.5 pixels. */
+/** Far zooms keep the GWToolbox++ size of a character at 5 pixels and of an item at 1.5 pixels. */
 const MIN_PIXELS_PER_UNIT = 0.05;
 const MIN_RADIUS = 1.5;
-const ESCAPE = "#881188";
-const ESCAPE_UNITS = 360;
-const CAST_UNITS = 1_248;
-const RETURN = "#800080";
-const RETURN_OPACITY = 200 / 255;
-const RETURN_LINE_OPACITY = 48 / 255;
+/** A mark size of 100% is this share of the GWToolbox++ sizes. */
+const DEFAULT_MARK_SCALE = 0.85;
 const COMPASS_UNITS = 5_000;
 const EARSHOT_UNITS = 1_012;
 const AREA_UNITS = 3_500;
@@ -154,10 +150,6 @@ export function projectMinimap(input: Readonly<{
   letters: boolean;
   /** Percent of the normal mark size. */
   markSize: number;
-  /** The player has a skill that moves away from the target. */
-  escape: boolean;
-  /** Where a shadow step returns the player. */
-  returnPlace: Readonly<{ x: number; y: number }> | null;
   marks: MinimapMarks;
 }>): MinimapScene | null {
   const length = Math.hypot(input.direction.x, input.direction.y);
@@ -168,7 +160,7 @@ export function projectMinimap(input: Readonly<{
   const scale = radius / input.range;
   const sin = input.direction.x / length;
   const cos = input.direction.y / length;
-  const markScale = input.markSize / 100;
+  const markScale = input.markSize / 100 * DEFAULT_MARK_SCALE;
   const pixelsPerUnit = Math.max(scale, MIN_PIXELS_PER_UNIT) * markScale;
 
   /** Pixels from the center; `down` grows toward the bottom of the screen. */
@@ -259,17 +251,6 @@ export function projectMinimap(input: Readonly<{
     lines.push(Object.freeze({
       x1: center + from.right, y1: center + from.down, x2: center + to.right, y2: center + to.down, color, opacity,
     }));
-  if (input.escape) {
-    rings.push(ring(selfX, selfY, ESCAPE_UNITS, ESCAPE, 1));
-    const target = input.agents.find(({ id }) => id === input.targetId);
-    if (target !== undefined && target.kind !== "item" && target.kind !== "gadget" && !target.dead && !input.player.dead) {
-      const x = input.player.x - target.x;
-      const y = input.player.y - target.y;
-      const distance = Math.hypot(x, y);
-      const away = (units: number) => place({ x: input.player.x + x / distance * units, y: input.player.y + y / distance * units });
-      if (distance > 0 && distance < CAST_UNITS) line(away(260), away(460), ESCAPE, 1);
-    }
-  }
   for (const { from, to, opacity } of input.marks.strokes) line(place(from), place(to), DRAWING, opacity);
   // The ring grows twice as fast in the first second. A ping outside the range stays at the edge.
   const pings = input.marks.pings.map(({ x, y, ageMs, color }) => {
@@ -279,15 +260,6 @@ export function projectMinimap(input: Readonly<{
       wave: (ageMs < 1_000 ? ageMs * 2 : ageMs) % 1_000 / 1_000,
     });
   });
-  if (input.returnPlace !== null) {
-    const { right, down } = place(input.returnPlace);
-    rings.push(ring(center + right, center + down, EARSHOT_UNITS, RETURN, RETURN_OPACITY));
-    line(place(input.returnPlace), self, RETURN, RETURN_LINE_OPACITY);
-    dots.unshift(Object.freeze({
-      x: center + right, y: center + down, radius: LOOKS.ally[1] * pixelsPerUnit, color: RETURN,
-      shape: "square", angle: 0, target: false,
-    }));
-  }
 
   /** The place where the direction to a world side meets the edge, moved inside by `inset`. */
   const edgeOf = (east: number, north: number, inset: number) => {

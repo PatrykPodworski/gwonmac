@@ -22,7 +22,7 @@ async function showMinimap(page: Page) {
     const content: Content = {
       direction: { x: 0, y: 1 }, player: { x: 0, y: 0, facing: { x: 0, y: 1 }, dead: false }, ranges: [], targetId: 2, objective: { x: -40_000, y: 0 },
       route: [{ x: 0, y: 0 }, { x: 0, y: -2_500 }, { x: -40_000, y: -2_500 }], theme: "color",
-      quests: [], shape: "circle", letters: true, markSize: 100, escape: false, returnPlace: null,
+      quests: [], shape: "circle", letters: true, markSize: 100,
       marks: { pings: [], strokes: [{ from: { x: 1_000, y: -3_500 }, to: { x: 3_000, y: -3_500 }, opacity: 1 }] },
       // Ground north of the player, with a slanted west side, and a separate place in the south-east.
       corners: Float32Array.of(-4_000, 5_000, 5_000, -1_000, 5_000, 0, 3_000, 4_000, -1_000, 3_000, 4_000, -2_000),
@@ -71,7 +71,7 @@ test("the minimap moves, resizes, zooms, locks and stays in place", async () => 
     const [red, green] = await color(page, 0.75, 0.5);
     expect([red! > 220, green! < 40]).toEqual([true, true]);
     // Its yellow target border follows the point of the tear to the east.
-    expect(await color(page, 0.786, 0.5)).toEqual([255, 255, 0]);
+    expect(await color(page, 0.781, 0.5)).toEqual([255, 255, 0]);
     // 2,000 units north, the slanted side is 2,200 units west: 0.28 of the width.
     expect(await color(page, 0.27, 0.3)).not.toEqual([153, 153, 153]);
     expect(await color(page, 0.29, 0.3)).toEqual([153, 153, 153]);

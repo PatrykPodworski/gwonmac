@@ -320,7 +320,6 @@ reachability kernel copies. Slanted walls therefore have no steps.
 `cartography-spike/minimap-scene.ts` owns the geometry,
 `cartography-spike/minimap-ground.ts` owns the ground image,
 `cartography-spike/minimap-route.ts` finds the path to the quest,
-`cartography-spike/minimap-player-skills.ts` owns skill marks,
 `cartography-spike/minimap-marks.ts` owns the age of pings and drawings,
 `cartography-spike/minimap-world-map.ts` finds the start of the World Map's fade,
 `cartography-spike/minimap-paint.ts` paints the scene,

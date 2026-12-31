@@ -336,7 +336,6 @@ declare global {
       minimapHideCompass: boolean;
       minimapAllQuests: boolean;
       minimapLetters: boolean;
-      minimapSkillRanges: boolean;
       minimapQuestPath: boolean;
       minimapRotation: AppSettings['minimapRotation'];
       minimapShape: AppSettings['minimapShape'];

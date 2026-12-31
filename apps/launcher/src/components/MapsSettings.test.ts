@@ -84,8 +84,6 @@ describe("Maps settings", () => {
     expect(save).toHaveBeenLastCalledWith({ minimapShape: "square" });
     await wrapper.get('[aria-label="Minimap path to quest"]').setValue(false);
     expect(save).toHaveBeenLastCalledWith({ minimapQuestPath: false });
-    await wrapper.get('[aria-label="Minimap skill ranges"]').setValue(false);
-    expect(save).toHaveBeenLastCalledWith({ minimapSkillRanges: false });
     await wrapper.get('[aria-label="Minimap compass letters"]').setValue(false);
     expect(save).toHaveBeenLastCalledWith({ minimapLetters: false });
     await wrapper.get('[aria-label="Minimap all quests"]').setValue(true);

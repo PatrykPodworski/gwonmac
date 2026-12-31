@@ -247,7 +247,6 @@ export interface LauncherSettings {
   readonly minimapHideCompass: boolean;
   readonly minimapAllQuests: boolean;
   readonly minimapLetters: boolean;
-  readonly minimapSkillRanges: boolean;
   readonly minimapQuestPath: boolean;
   readonly minimapRotation: AppSettings["minimapRotation"];
   readonly minimapShape: AppSettings["minimapShape"];
@@ -477,7 +476,7 @@ export function parseLauncherSettingsPatch(value: unknown): LauncherSettingsPatc
     "cartographyRevealMode",
     "cartographyPresetLibrary", "cartographyWalkabilityOpacity", "cartographyGridOpacity",
     "cartographyControlIdleOpacity", "eliteSkillsEnabled", "eliteMissionMapMarkers",
-    "minimapEnabled", "minimapHideCompass", "minimapAllQuests", "minimapLetters", "minimapSkillRanges", "minimapQuestPath", "minimapRotation", "minimapShape", "minimapRange", "minimapMarkSize", "minimapPlacement",
+    "minimapEnabled", "minimapHideCompass", "minimapAllQuests", "minimapLetters", "minimapQuestPath", "minimapRotation", "minimapShape", "minimapRange", "minimapMarkSize", "minimapPlacement",
   ], "launcher settings patch");
   const result: { -readonly [K in keyof LauncherSettings]?: LauncherSettings[K] } = {};
   if (source.uiStyle !== undefined) {
@@ -513,7 +512,7 @@ export function parseLauncherSettingsPatch(value: unknown): LauncherSettingsPatc
     "reminderCons", "reminderPcons", "reminderAlcohol", "reminderBeforeEnd", "reminderAtEnd", "reminderSound", "inventoryRarityBorders",
     "cartographyOverlayEnabled", "cartographyGridEnabled", "cartographyCompassGridEnabled", "compassRangeIndicatorsEnabled",
     "compassRangeEarshotEnabled", "compassRangeCastEnabled", "compassRangeSpiritEnabled", "compassRangeSpiritExtendedEnabled",
-    "eliteSkillsEnabled", "minimapEnabled", "minimapHideCompass", "minimapAllQuests", "minimapLetters", "minimapSkillRanges", "minimapQuestPath",
+    "eliteSkillsEnabled", "minimapEnabled", "minimapHideCompass", "minimapAllQuests", "minimapLetters", "minimapQuestPath",
   ] as const) {
     if (source[key] === undefined) continue;
     if (typeof source[key] !== "boolean") throw new Error(`${key} must be a boolean`);

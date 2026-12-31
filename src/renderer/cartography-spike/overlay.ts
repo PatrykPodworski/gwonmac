@@ -35,10 +35,9 @@ import { nativeMapTileProjection, nativeMapHoverProjection } from "./native-map-
 import type { createNativeCompassRangesLayer } from "./native-compass-ranges-layer.js";
 import type { NativeMapGraphicsLayer } from "./native-map-graphics-layer.js";
 import type { NativeCompassTerrainLayer } from "./native-compass-terrain-layer.js";
-import { readMinimapAgents, readMinimapPlayerSkills } from "../minimap-agent-state.js";
+import { readMinimapAgents } from "../minimap-agent-state.js";
 import { selectMinimapTarget } from "../minimap-actions.js";
 import { createMinimapOverlay } from "./minimap-overlay.js";
-import { createReturnPlace, hasEscapeSkill } from "./minimap-player-skills.js";
 import { createCompassMarks } from "./minimap-marks.js";
 import { createWorldMapFade } from "./minimap-world-map.js";
 import { createQuestRoute } from "./minimap-route.js";
@@ -219,7 +218,6 @@ export function mountCartographyOverlay(options: Readonly<{
     let terrain: WalkableTerrainSurface | null = null;
     let minimapCorners: Float32Array | null = null;
     const questRoute = createQuestRoute();
-    const returnPlace = createReturnPlace();
     let pointerX = Number.NaN;
     let pointerY = Number.NaN;
     let shiftHeld = false;
@@ -709,7 +707,6 @@ export function mountCartographyOverlay(options: Readonly<{
         minimapDirection = { x: compass.compassDirectionX, y: compass.compassDirectionY };
       }
       const instance = state.currentInstance;
-      const { effects, skills } = readMinimapPlayerSkills();
       const marks = compassMarks.update(agents?.mapId ?? null, agents?.marks ?? [], view.performance.now());
       minimap.update(agents === null ? null : {
         marks,
@@ -720,8 +717,6 @@ export function mountCartographyOverlay(options: Readonly<{
         shape: settings.minimapShape,
         letters: settings.minimapLetters,
         markSize: settings.minimapMarkSize,
-        escape: settings.minimapSkillRanges && hasEscapeSkill(skills),
-        returnPlace: returnPlace.update(agents.mapId, agents.player, settings.minimapSkillRanges ? effects : null),
         objective: agents.objective,
         route: settings.minimapQuestPath && instance.status === "ready" && instance.epoch.mapId === agents.mapId && minimapCorners !== null
           ? questRoute.update({ corners: minimapCorners, links: instance.walkableTerrain.links, start: instance.walkableTerrain.start },
