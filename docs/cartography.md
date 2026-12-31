@@ -287,13 +287,6 @@ A pale disc of 1,012 units around you, as on the Compass, shows where enemies no
 least 5 pixels in radius at the normal size. A ring of 5,000 units shows the Compass edge when the range is larger. A dead ally
 as the target has a ring that shows which enemies can notice a resurrection.
 
-**Skill ranges** adds purple marks for some skills of the player. With Heart of Shadow or
-Viper's Defense on the skill bar, a ring of 360 units shows how far the skill moves the player, and a short line
-shows the direction away from the target. While Shadow Walk or Shadow of Haste is active, a square
-shows the place of return, with its earshot ring. The place is the last position before the effect
-started. The skill bar comes from the party observation, and the effects from the player-effect
-observation. The minimap turns the latter on for this.
-
 Pings and drawings of the party on the Compass also show on the minimap. A ping is a red spot with a
 growing ring for three seconds. A drawing is a white line for five seconds. A ping outside the range
 stays at the edge. The kernel copies both from the game's own interface messages, so they also
