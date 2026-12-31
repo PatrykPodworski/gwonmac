@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { createInventoryPage } from "../../src/renderer/inventory-page.ts";
-import type { HubRow, HubSource } from "../../src/shared/hub.ts";
+import type { HubRow, HubSource, HubViewAction } from "../../src/shared/hub.ts";
 import type { InventoryViewOptions } from "../../src/shared/inventory-view.ts";
 import type { InventoryDocument, SavedItem } from "../../src/shared/inventory.ts";
 
@@ -29,6 +29,8 @@ let page: ReturnType<typeof createInventoryPage>;
 let source: HubSource;
 let recording: "on" | "failing" | "unavailable";
 let view: View | null = null;
+let saved: InventoryDocument;
+const calls: string[] = [];
 let playing: string | null;
 let characterChanged = () => {};
 const play = (key: string | null) => { playing = key; characterChanged(); };
@@ -42,13 +44,22 @@ beforeEach(async () => {
     gwCharacterList: { subscribe: () => () => {}, state: { status: "ready", characters: [...names].map(([characterKey, name]) => ({ characterKey, name })) } },
   }) });
   recording = "on";
+  saved = document;
   playing = "0000000000000001";
   page = createInventoryPage({
     recording: () => recording,
     player: { key: () => playing, subscribe: (listener) => { characterChanged = listener; return () => { characterChanged = () => {}; }; } },
-    hub: { attach: (next: HubSource) => { source = next; return () => {}; }, showView: (_title: string, next: View) => { view = next; },
+    hub: { attach: (next: HubSource) => { source = next; return () => {}; }, showView: (_title: string, next: View) => { view = next; }, notify: (message: string) => { calls.push(message); },
       direct: (_destination: string, open: () => void) => open() } as unknown as Input["hub"],
-    native: { inventory: { get: async () => document } } as unknown as Input["native"],
+    onForget: (key) => { calls.push(`forget ${key ?? "all"}`); },
+    native: { inventory: {
+      get: async () => saved,
+      clear: async () => { calls.push("clear"); saved = { formatVersion: 1, storage: null, characters: {} }; },
+      remove: async (key: string) => {
+        calls.push(`remove ${key}`);
+        saved = { ...saved, characters: Object.fromEntries(Object.entries(saved.characters).filter(([each]) => each !== key)) };
+      },
+    } } as unknown as Input["native"],
     load: async () => ((_target: unknown, options: InventoryViewOptions) => { opened.push(options); return { dispose() {} }; }) as unknown as Awaited<ReturnType<Input["load"]>>,
   });
   source.setVisible(true);
@@ -58,6 +69,7 @@ afterEach(() => {
   page.dispose();
   view = null;
   opened.length = 0;
+  calls.length = 0;
   if (original) Object.defineProperty(globalThis, "window", original);
   else Reflect.deleteProperty(globalThis, "window");
 });
@@ -74,6 +86,41 @@ async function mountOpened(): Promise<InventoryViewOptions> {
   await new Promise((resolve) => setImmediate(resolve));
   return opened.at(-1)!;
 }
+
+/** Mounts the page that asks, and gives its text and its named primary action. */
+function question() {
+  const texts: string[] = [];
+  let primary: HubViewAction | null = null;
+  const element = () => ({ append() {}, remove() {}, setAttribute() {}, set textContent(value: string) { texts.push(value); }, get textContent() { return texts.at(-1) ?? ""; } });
+  view!({ ...element(), ownerDocument: { createElement: element } } as unknown as HTMLElement, () => { calls.push("back"); },
+    { primary: (action) => { primary = action; }, secondary() {}, openActions() {} });
+  return { texts, primary: primary as HubViewAction | null };
+}
+
+describe("Inventory deletes", () => {
+  it("removes one character after a question that names it", async () => {
+    const { host } = await open(source.search("inventory")[0]!);
+    host.askRemove("0000000000000001", "Test Monk");
+    const { texts, primary } = question();
+    assert.deepEqual(calls, []);
+    assert.equal(texts[0], "Remove Test Monk from Inventory?");
+    assert.match(texts[1]!, /^The saved items and gold of Test Monk go from this Mac\..*storage.*other characters.*comes back/u);
+    assert.deepEqual([primary?.label, primary?.destructive, primary?.armed], ["Remove character", true, true]);
+    await primary!.run(task);
+    // The recorder forgets first, so no reading from before is sent after the removal.
+    assert.deepEqual(calls, ["forget 0000000000000001", "remove 0000000000000001", "back", "Removed Test Monk."]);
+    assert.deepEqual(titles("item fiery"), []);
+    assert.deepEqual(titles("item sword"), ["Accord Sword", "Zodiac Blade"]);
+  });
+
+  it("deletes everything", async () => {
+    const { host } = await open(source.search("inventory")[0]!);
+    host.askClear();
+    await question().primary!.run(task);
+    assert.deepEqual(calls, ["forget all", "clear", "back", "Deleted the saved items."]);
+    assert.deepEqual(titles("item sword"), []);
+  });
+});
 
 describe("Hub item search", () => {
   it("lists the stacks of every group with their holders, the world first", () => {

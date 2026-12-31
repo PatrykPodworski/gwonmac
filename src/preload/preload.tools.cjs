@@ -45,6 +45,7 @@ api.inventory = {
   get: () => ipcRenderer.invoke(IPC.inventoryGet),
   record: (value) => ipcRenderer.invoke(IPC.inventoryRecord, value),
   clear: () => ipcRenderer.invoke(IPC.inventoryClear),
+  remove: (characterKey) => ipcRenderer.invoke(IPC.inventoryRemove, characterKey),
   copy: (text) => ipcRenderer.invoke(IPC.inventoryCopy, text),
 };
 api.buildLibrary = {

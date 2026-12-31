@@ -27,6 +27,8 @@ export function inventoryFixture(empty: boolean): InventoryDocument {
       warrior: { seenAt: seen(50), preSearing: false, accord: false, gold: 100_000, items: [
         item(22, 0, 2, "Chaos Axe", { rarity: "uncommon", details: [["basic", "Slashing Dmg: 6-28 (Requires 9 Axe Mastery)"]] }), stack(1, 4, 11, "Iron Ingots", 8),
         item(1, 5, 24, "A Shield Whose Very Long Name Does Not Fit On One Line", { rarity: "enhance" }),
+        ...([[9, "Tactics"], [9, "Strength"], [12, "Tactics"]] as const).map(([level, attribute], index) =>
+          item(1, 6 + index, 24, `${attribute} Shield ${level}`, { details: [["basic", "Armor: 16"], ["dull", ` (Requires ${level} ${attribute})`]] })),
       ] },
       // This character never went through the Searing.
       0: { seenAt: seen(300), preSearing: true, accord: false, gold: 61, items: [item(1, 0, 34, "Miniature Jade Armor", { rarity: "rare" }), stack(1, 1, 11, "Iron Ingots", 3)] },

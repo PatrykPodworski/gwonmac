@@ -7,6 +7,7 @@ import {
   EMPTY_INVENTORY, INVENTORY_CHARACTER_LIMIT, isStorageBag, parseInventoryDocument,
   type InventoryDocument, type InventoryObservation, type SavedItem,
 } from "../../shared/inventory.js";
+import type { TravelCharacterKey } from "../../shared/travel-history.js";
 import { writeAtomicJson } from "./atomic-file.js";
 import { deleteCorruptBackups, quarantineCorruptDocument } from "./corrupt-document.js";
 import { Mutex } from "./mutex.js";
@@ -26,6 +27,7 @@ async function read(path: string): Promise<InventoryDocument> {
 export class InventoryStore {
   readonly #locks = new Map<string, Mutex>();
   readonly #clears = new Map<string, number>();
+  readonly #removals = new Map<string, number>();
   #dropped = 0;
   #lock(path: string): Mutex {
     let lock = this.#locks.get(path);
@@ -36,11 +38,12 @@ export class InventoryStore {
     return this.#lock(path).run(() => read(path));
   }
   /**
-   * Changes with each delete, and when the player turns saving off. A save
-   * passes the version from before its slow work, so both win over it.
+   * Changes with each delete of everything or of this character, and when the
+   * player turns saving off. A save passes the version from before its slow
+   * work, so all of them win over it.
    */
-  version(path: string): number {
-    return this.#dropped + (this.#clears.get(path) ?? 0);
+  version(path: string, characterKey: TravelCharacterKey): number {
+    return this.#dropped + (this.#clears.get(path) ?? 0) + (this.#removals.get(`${path}\n${characterKey}`) ?? 0);
   }
   /** Saves that started before this moment are not written. */
   dropPending(): void {
@@ -54,13 +57,13 @@ export class InventoryStore {
     path: string,
     observation: Pick<InventoryObservation, "characterKey" | "storage" | "preSearing" | "accord" | "gold">,
     items: readonly SavedItem[],
-    version = this.version(path),
+    version = this.version(path, observation.characterKey),
     seenAt = new Date().toISOString(),
   ): Promise<void> {
     return this.#lock(path).run(async () => {
-      if (version !== this.version(path)) return;
-      const document = await read(path);
       const { characterKey, preSearing, gold } = observation;
+      if (version !== this.version(path, characterKey)) return;
+      const document = await read(path);
       const known = Object.hasOwn(document.characters, characterKey) ? document.characters[characterKey] : undefined;
       if (!known && Object.keys(document.characters).length >= INVENTORY_CHARACTER_LIMIT) {
         throw new Error("This account has reached its saved character limit");
@@ -83,6 +86,17 @@ export class InventoryStore {
       };
       // The reader sets aside a file it does not accept, so such a file must never be written.
       await writeAtomicJson(path, parseInventoryDocument(next));
+    });
+  }
+  /** Deletes one character. The storage belongs to all of them, so it stays. */
+  remove(path: string, characterKey: TravelCharacterKey): Promise<void> {
+    const id = `${path}\n${characterKey}`;
+    this.#removals.set(id, (this.#removals.get(id) ?? 0) + 1);
+    return this.#lock(path).run(async () => {
+      const document = await read(path);
+      if (!Object.hasOwn(document.characters, characterKey)) return;
+      const characters = Object.fromEntries(Object.entries(document.characters).filter(([key]) => key !== characterKey));
+      await writeAtomicJson(path, { ...document, characters });
     });
   }
   clear(path: string): Promise<void> {

@@ -113,11 +113,12 @@ export function createToolsRuntime(input: Readonly<{
       if (client === null) throw new Error("Guild Wars is not ready");
       if (!isFeatureEnabled("inventory")) throw new AllowlistError("Inventory is disabled");
       // The texts can need a download. A change of settings waits for the gate, so only the write holds it.
-      const version = inventory.version(path);
+      const version = inventory.version(path, value.characterKey);
       const items = await itemsOf(client).describe(value.items, value.sex);
       await runFeature("inventory", "Inventory", () => inventory.record(path, value, items, version));
     },
     clearInventory: (win) => inventory.clear(input.accounts.inventoryPathFor(win)),
+    removeInventoryCharacter: (win, characterKey) => inventory.remove(input.accounts.inventoryPathFor(win), characterKey),
     copyInventory: async (text) => clipboard.writeText(text),
     tradeChat,
     getTradeSaved: () => tradeSaved.get(),

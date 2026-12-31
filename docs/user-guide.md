@@ -148,8 +148,14 @@ loaded it. Press **Command-I**, type `/inv` in chat, or open Hub and choose
 The line around an item shows its rarity; turn off **Show rarity borders** in the
 same place to hide the colours.
 Search by name, attribute, property or profession, or filter by character, place,
-type and one or more rarities. **Reset filters** clears the filters and keeps the
-search. Characters that cannot share items with the rest have a list
+type and one or more rarities. For all weapons or one weapon type, offhands and
+shields included, **Requires** filters by the attribute level an item needs: choose
+one or more values, or **None** for weapons without a requirement. When the weapons
+need different attributes, a list also filters by attribute. A new type clears both.
+**Reset filters** clears the filters and keeps the
+search. The **Filters** button folds the filters away to show more items, and
+shows how many kinds of filter are in use. gwonmac remembers your choice. In a small
+Hub window the filters start closed and open over the items. Characters that cannot share items with the rest have a list
 of their own: Pre-Searing, Melandru's Accord (**Accord**), and Accord characters
 still in Pre-Searing. A list appears only while it has a character. The page starts
 on the list of the character you play, or on **World** while that character has no
@@ -164,7 +170,10 @@ clipboard as JSON for a spreadsheet or an AI assistant. The copy includes
 character names; the saved file does not. Turning Inventory off stops saving and
 keeps the saved items. After a Guild Wars update the page can say that your items
 cannot be read yet; the saved items stay usable. **Delete saved items…** in **Actions**
-removes them after a confirmation.
+removes them after a confirmation. To remove only one character, such as one you
+deleted in Guild Wars, choose it in the filter, then **Remove this character…** in
+**Actions**. The storage and all other characters stay. If you play the character
+again while Inventory is on, it is saved again.
 Use one gwonmac account profile for each Guild Wars account. Inventory cannot tell
 two Guild Wars accounts in one profile apart: it mixes their characters and gold,
 and the storage of one replaces the storage of the other.
