@@ -4,7 +4,7 @@
  */
 export const COMPANION_ABI = Object.freeze({
   kernel: 28,
-  config: Object.freeze({ bytes: 588 }),
+  config: Object.freeze({ bytes: 628 }),
   snapshot: Object.freeze({ abi: 4, bytes: 64 }),
   friends: Object.freeze({ abi: 1, bytes: 12_312, slots: 128, nameUnits: 20 }),
   whispers: Object.freeze({ abi: 2, bytes: 9_828, snapshotBytes: 9_236, slots: 32, nameUnits: 20, messageUnits: 120 }),
@@ -19,6 +19,7 @@ export const COMPANION_ABI = Object.freeze({
   alcohol: Object.freeze({ abi: 1, bytes: 32 }),
   progress: Object.freeze({ abi: 1, bytes: 18_616, missionSets: 4, titles: 3, areaRows: 900, areaWords: 5 }),
   inventory: Object.freeze({ abi: 5, bytes: 139_788, bags: 23, items: 640, poolWords: 24_576 }),
+  agents: Object.freeze({ abi: 1, bytes: 9_788, records: 256 }),
   playerEffects: Object.freeze({ abi: 1, bytes: 1_572, records: 64 }),
   effectIcons: Object.freeze({ abi: 2, bytes: 1_340, records: 64 }),
 });
@@ -39,6 +40,7 @@ export const COMPANION_FEATURE_BITS = Object.freeze({
   alcoholObservation: 1 << 12,
   progressObservation: 1 << 13,
   inventoryObservation: 1 << 14,
+  agentObservation: 1 << 15,
 });
 
 export const COMPANION_DISPATCH_KINDS = Object.freeze({

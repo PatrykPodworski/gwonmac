@@ -28,6 +28,7 @@ import {
   type EnhancementCharacterListLayout,
   type EnhancementObservationBaseLayout,
   type EnhancementPartySkillbarLayout,
+  type EnhancementAgentLayout,
   type EnhancementPlayRegionLayout,
   type EnhancementPlayerEffectLayout,
   type EnhancementProgressLayout,
@@ -168,6 +169,9 @@ export function enhancementConfigWords(
         case "progress":
           value = build.progressObservation?.layout[field.key];
           break;
+        case "agents":
+          value = build.agentObservation?.layout[field.key];
+          break;
         default: {
           const unreachable: never = field;
           return unreachable;
@@ -215,6 +219,13 @@ type ProgressIndexedAccessor = Readonly<{
   functionIndex: number;
   params: readonly ["i32"];
   results: readonly ["i32"];
+  bodySha256: string;
+}>;
+
+type AgentFieldAccessor = Readonly<{
+  functionIndex: number;
+  params: readonly string[];
+  results: readonly string[];
   bodySha256: string;
 }>;
 
@@ -427,6 +438,33 @@ export interface KnownEnhancementBuild {
     results: readonly [];
     bodySha256: string;
   }>;
+  /** Native functions behind the minimap commands; see enhancement-minimap-proof.ts. */
+  minimapActions?: Readonly<{
+    findAgent: Readonly<{
+      functionIndex: number;
+      params: readonly ["i32"];
+      results: readonly ["i32"];
+      bodySha256: string;
+    }>;
+    selectTarget: Readonly<{
+      functionIndex: number;
+      params: readonly ["i32"];
+      results: readonly [];
+      bodySha256: string;
+    }>;
+    selector: Readonly<{
+      functionIndex: number;
+      params: readonly ["i32", "i32"];
+      results: readonly [];
+      bodySha256: string;
+    }>;
+    setWindowVisible: Readonly<{
+      functionIndex: number;
+      params: readonly ["i32", "i32"];
+      results: readonly [];
+      bodySha256: string;
+    }>;
+  }>;
   /** Narrow whisper authority shares the exact native sender proof. */
   whisperChat?: KnownEnhancementBuild["resignAction"];
   chatAliases?: Readonly<{
@@ -474,6 +512,25 @@ export interface KnownEnhancementBuild {
       vanquishedAreas: ProgressFieldAccessor;
       titlePoints: ProgressIndexedAccessor;
       areaInfo: ProgressIndexedAccessor;
+    }>;
+  }>;
+  /** Side, state, facing, health and class of a living agent, and the quest log. */
+  agentObservation?: Readonly<{
+    layout: EnhancementAgentLayout;
+    accessors: Readonly<{
+      side: AgentFieldAccessor;
+      nameColor: AgentFieldAccessor;
+      deadStatus: AgentFieldAccessor;
+      setActiveQuest: AgentFieldAccessor;
+      runDirection: AgentFieldAccessor;
+      displayedHealth: AgentFieldAccessor;
+      bossGlow: AgentFieldAccessor;
+      questMarker: AgentFieldAccessor;
+      targetFilter: AgentFieldAccessor;
+      classRecord: AgentFieldAccessor;
+      profession: AgentFieldAccessor;
+      compassDraw: AgentFieldAccessor;
+      compassPing: AgentFieldAccessor;
     }>;
   }>;
   /**
@@ -709,10 +766,13 @@ export function supportedEnhancementCapabilities(
     whisperChat: playRegionObservation && gameThread && build.uiDispatcher !== undefined
       && build.chatFiltering !== undefined && build.whisperChat !== undefined,
     resignAction: playRegionObservation && gameThread && build.resignAction !== undefined,
+    minimapActions: playRegionObservation && gameThread && build.minimapActions !== undefined,
     chatPrint: playRegionObservation && gameThread && build.uiDispatcher !== undefined
       && build.chatFiltering !== undefined && build.chatPrint !== undefined,
     progressObservation: playRegionObservation && observationBase
       && build.progressObservation !== undefined,
+    agentObservation: playRegionObservation && observationBase && build.uiDispatcher !== undefined
+      && build.agentObservation !== undefined,
   });
   // Evidence locators decide only what they proved. The shared registry owns
   // every dependency and closes the available set in one canonical place.

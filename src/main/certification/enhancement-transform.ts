@@ -170,9 +170,11 @@ function resolveEnhancementTransform(
   const chatAliases = build.chatAliases!;
   const chatFiltering = build.chatFiltering!;
   const resignAction = build.resignAction!;
+  const minimapActions = build.minimapActions!;
   const whisperChat = build.whisperChat!;
   const chatPrint = build.chatPrint!;
   const hasActionQueue = capabilities.whisperChat || capabilities.resignAction || capabilities.chatPrint
+    || capabilities.minimapActions
     || capabilities.teamApply
     || capabilities.travelAction
     || capabilities.xunlaiAction
@@ -398,6 +400,11 @@ function resolveEnhancementTransform(
     resolveHook("Resign native sender", resignAction.functionIndex, resignAction.params, resignAction.results);
     if (bodyHash(resignAction.functionIndex) !== resignAction.bodySha256) fail("Resign native sender changed");
   }
+  if (capabilities.minimapActions) {
+    for (const [name, fact] of Object.entries(minimapActions)) {
+      resolveCertifiedHook(`minimap ${name}`, fact, "certified identity");
+    }
+  }
   const storageSlashParserHook = capabilities.chatAliases
     ? resolveHook(
         "storage slash parser",
@@ -453,6 +460,11 @@ function resolveEnhancementTransform(
   if (capabilities.progressObservation) {
     for (const [name, fact] of Object.entries(build.progressObservation!.accessors)) {
       resolveCertifiedHook(`progress ${name} accessor`, fact, "certified identity");
+    }
+  }
+  if (capabilities.agentObservation) {
+    for (const [name, fact] of Object.entries(build.agentObservation!.accessors)) {
+      resolveCertifiedHook(`agent ${name} reader`, fact, "certified identity");
     }
   }
   const packetSender = capabilities.teamApply
@@ -621,6 +633,7 @@ function resolveEnhancementTransform(
     travelAction,
     gameThread,
     resignAction,
+    minimapActions,
     whisperChat,
     chatPrint,
     chatAliases,
@@ -695,6 +708,8 @@ function assembleEnhancementTransform(
   const whisperPointerGlobalIndex = capabilities.whisperChat ? allocateGlobals(1) : 0;
   const whisperEnabledGlobalIndex = capabilities.whisperChat ? allocateGlobals(1) : 0;
   const resignEnabledGlobalIndex = capabilities.resignAction ? allocateGlobals(1) : 0;
+  const minimapEnabledGlobalIndex = capabilities.minimapActions ? allocateGlobals(1) : 0;
+  const minimapTargetGlobalIndex = capabilities.minimapActions ? allocateGlobals(1) : 0;
   const chatPrintPointerGlobalIndex = capabilities.chatPrint ? allocateGlobals(1) : 0;
   const chatPrintEnabledGlobalIndex = capabilities.chatPrint ? allocateGlobals(1) : 0;
   const pagesEnabledGlobalIndex = capabilities.chatAliases ? allocateGlobals(1) : 0;
@@ -751,6 +766,7 @@ function assembleEnhancementTransform(
   const whisperEnqueueTypeIndex = capabilities.whisperChat ? appendType({ params: [], results: [0x7f] }) : null;
   const resignConfigureTypeIndex = capabilities.resignAction ? appendType({ params: [0x7f], results: [0x7f] }) : null;
   const resignEnqueueTypeIndex = capabilities.resignAction ? appendType({ params: [], results: [0x7f] }) : null;
+  const minimapActionTypeIndex = capabilities.minimapActions ? appendType({ params: [0x7f], results: [0x7f] }) : null;
   const chatPrintConfigureTypeIndex = capabilities.chatPrint ? appendType({ params: [0x7f, 0x7f], results: [0x7f] }) : null;
   const chatPrintEnqueueTypeIndex = capabilities.chatPrint ? appendType({ params: [], results: [0x7f] }) : null;
   const pageConfigureTypeIndex = capabilities.chatAliases
@@ -903,6 +919,7 @@ function assembleEnhancementTransform(
       whisperEnqueue: whisperEnqueueTypeIndex,
       resignConfigure: resignConfigureTypeIndex,
       resignEnqueue: resignEnqueueTypeIndex,
+      minimapAction: minimapActionTypeIndex,
       chatPrintConfigure: chatPrintConfigureTypeIndex,
       chatPrintEnqueue: chatPrintEnqueueTypeIndex,
       pageTake: pageTakeTypeIndex,
@@ -923,6 +940,8 @@ function assembleEnhancementTransform(
       whisperPointer: whisperPointerGlobalIndex,
       whisperEnabled: whisperEnabledGlobalIndex,
       resignEnabled: resignEnabledGlobalIndex,
+      minimapEnabled: minimapEnabledGlobalIndex,
+      minimapTarget: minimapTargetGlobalIndex,
       chatPrintPointer: chatPrintPointerGlobalIndex,
       chatPrintEnabled: chatPrintEnabledGlobalIndex,
       pagesEnabled: pagesEnabledGlobalIndex,

@@ -28,6 +28,8 @@ const base: ClientSession = {
         whisperChat: { status: "off" },
         chatPrint: { status: "off" },
         progressObservation: { status: "off" },
+        agentObservation: { status: "off" },
+        minimapActions: { status: "off" },
       playRegionObservation: { status: "off" },
         preGameControls: { status: "off" },
         characterSwitchAction: { status: "off" },

@@ -5,6 +5,8 @@
 import { createAlcoholObservationInstallation, readCompanionAlcohol } from "./companion-alcohol-snapshot.js";
 import { createCompanionInventoryReader, createInventoryObservationInstallation } from "./companion-inventory-snapshot.js";
 import { createCompanionProgressReader, createProgressObservationInstallation } from "./companion-progress-snapshot.js";
+import { createAgentObservationInstallation, readCompanionAgents } from "./companion-agent-snapshot.js";
+import { clearMinimapAgents, updateMinimapAgents } from "./minimap-agent-state.js";
 import { createAlcoholTimerOverlay } from "./alcohol-timer-overlay.js";
 import { createNativeHudLayer } from "./native-hud-layer.js";
 import { createEliteMapInstallation } from "./elite-map-installation.js";
@@ -45,6 +47,7 @@ import { createInventoryRecorder } from "./inventory-recorder.js";
 import { requireToolsApi } from "./tools-native-api.js";
 import { createPartyInvite, type PartyInvite } from "./party-invite.js";
 import { createWhisperSurface } from "./whisper-surface.js";
+import { installMinimapActions } from "./minimap-actions.js";
 import { installResignCommand } from "./resign.js";
 import type { StorageInstallation } from "./enhancement-storage-installation.js";
 import type { TravelInstallation } from "./enhancement-travel-installation.js";
@@ -145,6 +148,7 @@ export async function prepareToolsCompanionExtension(
     // The item layout was proved with these two capabilities; no other build publishes items.
     capabilities.quickItemMove && capabilities.playRegionObservation,
   );
+  const agents = createAgentObservationInstallation(capabilities.agentObservation);
   const playerEffects = createPlayerEffectObservationInstallation(
     capabilities.playerEffectObservation,
   );
@@ -202,6 +206,7 @@ export async function prepareToolsCompanionExtension(
       | (capabilities.alcoholObservation ? COMPANION_FEATURE_BITS.alcoholObservation : 0)
       | (capabilities.progressObservation ? COMPANION_FEATURE_BITS.progressObservation : 0)
       | (inventory.available ? COMPANION_FEATURE_BITS.inventoryObservation : 0)
+      | (capabilities.agentObservation ? COMPANION_FEATURE_BITS.agentObservation : 0)
       | skills.certifiedFeatureFlags
       | (capabilities.playerEffectObservation
         ? COMPANION_FEATURE_BITS.playerEffectObservation : 0)
@@ -227,6 +232,7 @@ export async function prepareToolsCompanionExtension(
       alcohol.allocate(malloc);
       progress.allocate(malloc);
       inventory.allocate(malloc);
+      agents.allocate(malloc);
       playerEffects.allocate(malloc);
       effectIcons.allocate(malloc);
       storage?.allocate(malloc);
@@ -238,6 +244,7 @@ export async function prepareToolsCompanionExtension(
         || !alcohol.allocated
         || !progress.allocated
         || !inventory.allocated
+        || !agents.allocated
         || !playerEffects.allocated
         || !effectIcons.allocated
         || (storage !== null && !storage.region().pointer)
@@ -276,6 +283,7 @@ export async function prepareToolsCompanionExtension(
       ...(alcohol.region == null ? [] : [alcohol.region]),
       ...(progress.region == null ? [] : [progress.region]),
       ...(inventory.region == null ? [] : [inventory.region]),
+      ...(agents.region == null ? [] : [agents.region]),
       ...(playerEffects.region == null ? [] : [playerEffects.region]),
       ...(effectIcons.region == null ? [] : [effectIcons.region]),
       ...(storage === null ? [] : [storage.region()]),
@@ -285,6 +293,7 @@ export async function prepareToolsCompanionExtension(
       get alcohol() { return alcohol.region === null ? EMPTY_REGION : { pointer: alcohol.pointer, bytes: alcohol.bytes }; },
       get progress() { return progress.region === null ? EMPTY_REGION : { pointer: progress.pointer, bytes: progress.bytes }; },
       get inventory() { return inventory.region === null ? EMPTY_REGION : { pointer: inventory.pointer, bytes: inventory.bytes }; },
+      get agents() { return agents.region === null ? EMPTY_REGION : { pointer: agents.pointer, bytes: agents.bytes }; },
       get whispers() { return { pointer: whispers.pointer, bytes: whispers.bytes }; },
       get friends() { return friendPointer === 0 ? EMPTY_REGION : { pointer: friendPointer, bytes: COMPANION_ABI.friends.bytes }; },
       friendRoot: friendManifest?.root ?? 0,
@@ -308,9 +317,10 @@ export async function prepareToolsCompanionExtension(
     },
     activate(context) {
       const session = activateTools({ mapExports: exports, context, capabilities, program, foundation, observeState,
-        skills, slots, cooldowns, playerEffects, effectIcons, alcohol, progress, inventory, enqueue, traceReader, teamCommands, storage,
+        skills, slots, cooldowns, playerEffects, effectIcons, alcohol, progress, inventory, agents, enqueue, traceReader, teamCommands, storage,
         travel, configurePages, takePage, configureChatFilters, friendPointer,
-        resignExports: capabilities.resignAction ? exports : null, whispers, chatPrint,
+        resignExports: capabilities.resignAction ? exports : null,
+        minimapExports: capabilities.minimapActions ? exports : null, whispers, chatPrint,
         quickItemMove, quickItemMovePointer });
       activated = true;
       return session;
@@ -325,6 +335,7 @@ export async function prepareToolsCompanionExtension(
         () => alcohol.release(free),
         () => progress.release(free),
         () => inventory.release(free),
+        () => agents.release(free),
         () => playerEffects.release(free),
         () => effectIcons.release(free),
         () => whispers.dispose(free),
@@ -348,6 +359,7 @@ type ToolsInput = Readonly<{
   cooldowns: ReturnType<typeof tools.createSkillOverlaysInstallation>["cooldowns"];
   alcohol: ReturnType<typeof createAlcoholObservationInstallation>;
   progress: ReturnType<typeof createProgressObservationInstallation>;
+  agents: ReturnType<typeof createAgentObservationInstallation>;
   playerEffects: ReturnType<typeof createPlayerEffectObservationInstallation>;
   inventory: ReturnType<typeof createInventoryObservationInstallation>;
   effectIcons: ReturnType<typeof createEffectIconGeometryInstallation>;
@@ -355,6 +367,7 @@ type ToolsInput = Readonly<{
   traceReader: ProfessionCommandTraceReader | null;
   teamCommands: typeof TeamCommandsModule | null;
   resignExports: WebAssembly.Exports | null;
+  minimapExports: WebAssembly.Exports | null;
   whispers: WhisperInstallation;
   chatPrint: ChatPrintInstallation;
   storage: StorageInstallation | null;
@@ -369,11 +382,13 @@ type ToolsInput = Readonly<{
 
 function activateTools(input: ToolsInput): CompanionExtensionSession {
   const { context, capabilities, program, foundation, observeState, skills,
-    slots, cooldowns, playerEffects, effectIcons, alcohol, progress, inventory, enqueue, traceReader, teamCommands, storage, travel,
+    slots, cooldowns, playerEffects, effectIcons, alcohol, progress, inventory, agents, enqueue, traceReader, teamCommands, storage, travel,
     configurePages, takePage, configureChatFilters } = input;
   const readProgress = createCompanionProgressReader();
   const readInventory = createCompanionInventoryReader();
   const progressWanted = () => capabilities.progressObservation && policy().progress;
+  const agentsWanted = () => capabilities.agentObservation
+    && policy().cartography && snapshot().settings.minimapEnabled;
   const whispers = input.whispers;
   const whisperSession = createWhisperSession(whispers.send);
   const unsubscribeWhispers = whispers.subscribe((messages, missed) => whisperSession.observe(messages, missed));
@@ -384,6 +399,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
   let whisperSurface: ReturnType<typeof createWhisperSurface> | null = null;
   let whisperCharacter: string | null = null;
   const resign = input.resignExports ? installResignCommand(input.resignExports) : null;
+  const minimapActions = input.minimapExports ? installMinimapActions(input.minimapExports) : null;
   let activeFriendPointer = input.friendPointer;
   let activeQuickItemMovePointer = input.quickItemMovePointer;
   const { memory, core, kernel, playRegions } = context;
@@ -482,6 +498,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
   };
   // The Hub's Progress page lives in the Travel app, which already owns the trip.
   const unsubscribeProgress = progress.subscribe(state => travel?.updateProgress(state));
+  const unsubscribeAgents = agents.subscribe(updateMinimapAgents);
   const unsubscribeReminders = [
     playerEffects.subscribe(state => {
       if (!remindersWant("cons", "pcons")) { consumableWatch = new Map(); return; }
@@ -498,6 +515,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
   const disposePresentation = () => runCleanupSteps(
     "Companion Tools presentation cleanup failed",
     [
+      () => { unsubscribeAgents(); clearMinimapAgents(); },
       () => { unsubscribeProgress();
         for (const unsubscribe of unsubscribeReminders) unsubscribe(); reminderChime.dispose(); chatPrint.setEnabled(false); },
       () => { readout?.dispose(); readout = null; },
@@ -512,6 +530,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
       () => { unsubscribeAlcohol?.(); unsubscribeAlcoholGeometry?.(); alcoholOverlay?.dispose(); alcoholOverlay = null; },
       () => hud?.dispose(),
       () => { resign?.dispose(); },
+      () => { minimapActions?.dispose(); },
       () => { partyInvite?.dispose(); partyInvite = null; },
       () => { inventoryRecorder?.dispose(); inventoryRecorder = null; inventoryPage?.dispose(); inventoryPage = null; },
       () => { hubPeople?.dispose(); hubPeople = null; },
@@ -642,6 +661,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
       | (alcoholObserved() ? COMPANION_FEATURE_BITS.alcoholObservation : 0)
       | (progressWanted() ? COMPANION_FEATURE_BITS.progressObservation : 0)
       | (inventory.available && policy().inventory ? COMPANION_FEATURE_BITS.inventoryObservation : 0)
+      | (agentsWanted() ? COMPANION_FEATURE_BITS.agentObservation : 0)
       | (playerEffectsActive() ? COMPANION_FEATURE_BITS.playerEffectObservation : 0)
       | (effectIconsActive() ? COMPANION_FEATURE_BITS.effectIconGeometry : 0)
       | (activeFriendPointer !== 0 && observingFriends
@@ -687,6 +707,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
     // The region can be inactive already, and then it reports no change.
     if (!featureActivationRequested("inventory", snapshot().settings)) inventoryRecorder?.discard();
     else if (!inventory.active) inventoryRecorder?.paused();
+    agents.setActive(agentsWanted());
     chatPrint.setEnabled(remindersWant("cons", "pcons", "alcohol"));
     alcoholOverlay?.setSettings(snapshot().settings.alcoholTimerPosition, policy().alcoholTimer && alcoholRequested());
     playerEffects.setActive(playerEffectsActive());
@@ -694,6 +715,12 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
     effectOverlay?.setEnabled(policy().effectTimers && effectIconsActive());
     syncObservers();
     resign?.update(policy().resign);
+    // Without agent facts there is no minimap to replace the Compass.
+    const { gwonmacTools, cartographyEnabled, minimapEnabled, minimapHideCompass } = snapshot().settings;
+    const hideCompass = capabilities.agentObservation && gwonmacTools && cartographyEnabled
+      && minimapEnabled && minimapHideCompass;
+    minimapActions?.update(agentsWanted(), hideCompass && playRegion() === "unknown" ? null
+      : hideCompass && playRegion() === "pve");
     const region = snapshot().playRegionState;
     if (region.status === "ready" && region.characterKey !== null) {
       if (whisperCharacter !== null && whisperCharacter !== region.characterKey) {
@@ -792,7 +819,9 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
         { poll: () => { if (alcohol.active) alcohol.sink?.update(readCompanionAlcohol(memory.buffer, alcohol.pointer)); }, enabled: () => alcohol.active },
         { poll: () => { if (progress.active) progress.sink?.update(readProgress(memory.buffer, progress.pointer)); }, enabled: () => progress.active },
         { poll: () => { inventory.sink?.update(readInventory(memory.buffer, inventory.pointer)); }, enabled: () => inventory.active },
+        { poll: () => { if (agents.active) agents.sink?.update(readCompanionAgents(memory.buffer, agents.pointer)); }, enabled: () => agents.active },
         { poll: () => whispers.poll(), enabled: () => true },
+        ...(minimapActions === null ? [] : [{ poll: () => minimapActions.poll(), enabled: () => true }]),
         { poll: () => chatPrint.poll(), enabled: () => chatPrint.enabled },
         ...(activeFriendPointer === 0 ? [] : [{ poll: pollFriends, enabled: () => true }]),
         ...(travel === null ? [] : [{
@@ -910,6 +939,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
         () => { alcohol.release(free); alcohol.dispose(); },
         () => { progress.release(free); progress.dispose(); },
         () => { inventory.release(free); inventory.dispose(); },
+        () => { agents.release(free); agents.dispose(); },
         () => { playerEffects.release(free); playerEffects.dispose(); },
         () => { effectIcons.release(free); effectIcons.dispose(); },
       ]);

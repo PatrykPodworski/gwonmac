@@ -55,6 +55,7 @@ function rendererCheckout(): string {
   write("src/renderer/character-switch.css", "character-css");
   write("src/renderer/hub.css", "hub-css");
   write("src/renderer/loading.css", "css");
+  write("src/renderer/minimap.css", "css");
   write("src/renderer/fonts.css", "font-css");
   write("src/renderer/fonts/COPYING-QUALITYPE", "licence");
   write("src/renderer/fonts/QTFrizQuad.otf", "font");
@@ -173,6 +174,7 @@ describe("scripts/copy-renderer.mjs only copies assets", () => {
       "images/playstation-controller-prompts.png",
       "index.html",
       "loading.css",
+      "minimap.css",
       ...currencyImages.map(image => `shared/${image}`).sort(),
       "shared/images/professions/1.png",
       "shared/images/professions/10.png",

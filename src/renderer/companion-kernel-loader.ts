@@ -68,6 +68,8 @@ type CompanionKernelInit = (
   progressBytes: number,
   inventoryPointer: number,
   inventoryBytes: number,
+  agentPointer: number,
+  agentBytes: number,
 ) => number;
 
 type CompanionKernelDispatch = (
@@ -108,6 +110,7 @@ type CompanionKernelRequest = Readonly<{
     alcohol?: KernelRegion;
     progress?: KernelRegion;
     inventory?: KernelRegion;
+    agents?: KernelRegion;
   }>;
 }>;
 
@@ -197,6 +200,7 @@ function bindCompanionKernel(
     || Number((exports.companion_alcohol_bytes as () => number)()) !== COMPANION_ABI.alcohol.bytes
     || Number((exports.companion_progress_bytes as () => number)()) !== COMPANION_ABI.progress.bytes
     || Number((exports.companion_inventory_bytes as () => number)()) !== COMPANION_ABI.inventory.bytes
+    || Number((exports.companion_agent_bytes as () => number)()) !== COMPANION_ABI.agents.bytes
     || effectIconBytes() !== COMPANION_EFFECT_ICON_BYTES
   ) {
     throw new Error("Companion kernel rejected its ABI");
@@ -237,6 +241,8 @@ function bindCompanionKernel(
     regions.progress?.bytes ?? 0,
     regions.inventory?.pointer ?? 0,
     regions.inventory?.bytes ?? 0,
+    regions.agents?.pointer ?? 0,
+    regions.agents?.bytes ?? 0,
   ) !== 1) {
     throw new Error("Companion kernel rejected its ABI");
   }

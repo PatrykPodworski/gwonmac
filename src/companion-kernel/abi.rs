@@ -44,6 +44,7 @@ pub(crate) const FEATURE_ALCOHOL_OBSERVATION: u32 = 1 << 12;
 pub(crate) const ALCOHOL_BYTES: u32 = 32;
 pub(crate) const FEATURE_PROGRESS_OBSERVATION: u32 = 1 << 13;
 pub(crate) const FEATURE_INVENTORY_OBSERVATION: u32 = 1 << 14;
+pub(crate) const FEATURE_AGENT_OBSERVATION: u32 = 1 << 15;
 pub(crate) const KNOWN_FEATURES: u32 = FEATURE_NATIVE_CURSOR
     | FEATURE_GAME_SNAPSHOT
     | FEATURE_TOOLBOX_FOUNDATION
@@ -58,7 +59,8 @@ pub(crate) const KNOWN_FEATURES: u32 = FEATURE_NATIVE_CURSOR
     | FEATURE_WHISPER_OBSERVATION
     | FEATURE_ALCOHOL_OBSERVATION
     | FEATURE_PROGRESS_OBSERVATION
-    | FEATURE_INVENTORY_OBSERVATION;
+    | FEATURE_INVENTORY_OBSERVATION
+    | FEATURE_AGENT_OBSERVATION;
 
 pub(crate) const CHARACTER_LIST_BYTES: u32 = size_of::<CharacterListSnapshot>() as u32;
 pub(crate) const CHARACTER_LIST_MAGIC: u32 = 0x4843_5747;
@@ -116,6 +118,26 @@ pub(crate) const FLAG_INVENTORY_PRE_SEARING: u32 = 1 << 4;
 pub(crate) const FLAG_INVENTORY_GOLD: u32 = 1 << 5;
 /// The character is in Melandru's Accord. It means nothing without the appearance flag.
 pub(crate) const FLAG_INVENTORY_ACCORD: u32 = 1 << 6;
+
+pub(crate) const AGENT_BYTES: u32 = size_of::<AgentSnapshot>() as u32;
+pub(crate) const AGENT_MAGIC: u32 = 0x4147_5747;
+pub(crate) const AGENT_ABI_AND_SIZE: u32 = (AGENT_BYTES << 16) | 1;
+pub(crate) const FLAG_AGENTS_READY: u32 = 1 << 0;
+pub(crate) const FLAG_AGENTS_LOADING: u32 = 1 << 1;
+pub(crate) const FLAG_AGENTS_TRUNCATED: u32 = 1 << 2;
+pub(crate) const FLAG_AGENTS_OBJECTIVE: u32 = 1 << 3;
+pub(crate) const AGENT_RECORDS: usize = 256;
+pub(crate) const MARK_RECORDS: usize = 16;
+pub(crate) const MARK_POINTS: usize = 16;
+pub(crate) const AGENT_DEAD: u32 = 1 << 8;
+pub(crate) const AGENT_PLAYER: u32 = 1 << 9;
+pub(crate) const AGENT_BOSS: u32 = 1 << 10;
+pub(crate) const AGENT_QUEST: u32 = 1 << 11;
+pub(crate) const AGENT_HURT: u32 = 1 << 12;
+pub(crate) const AGENT_ITEM: u32 = 7;
+pub(crate) const AGENT_GADGET: u32 = 8;
+pub(crate) const AGENT_PROFESSION_SHIFT: u32 = 24;
+pub(crate) const QUEST_RECORDS: usize = 32;
 
 pub(crate) const SKILL_SLOT_BYTES: u32 = size_of::<SkillSlotSnapshot>() as u32;
 pub(crate) const SKILL_SLOT_MAGIC: u32 = 0x534b_5747;
@@ -400,6 +422,16 @@ pub(crate) struct Layout {
     /// Two world-map icon rectangles (left, top, right, bottom), the second
     /// directly after the first. Explorable areas have only these, no point.
     pub(crate) area_info_icon: u32,
+    pub(crate) agent_status: u32,
+    pub(crate) agent_login_number: u32,
+    pub(crate) agent_allegiance: u32,
+    pub(crate) world_active_quest: u32,
+    pub(crate) world_quest_log: u32,
+    pub(crate) agent_facing: u32,
+    pub(crate) agent_health: u32,
+    pub(crate) agent_traits: u32,
+    pub(crate) agent_profession: u32,
+    pub(crate) world_npcs: u32,
 }
 
 impl Layout {
@@ -539,6 +571,16 @@ impl Layout {
         area_info_y: 0,
         area_info_name: 0,
         area_info_icon: 0,
+        agent_status: 0,
+        agent_login_number: 0,
+        agent_allegiance: 0,
+        world_active_quest: 0,
+        world_quest_log: 0,
+        agent_facing: 0,
+        agent_health: 0,
+        agent_traits: 0,
+        agent_profession: 0,
+        world_npcs: 0,
     };
 }
 
@@ -621,6 +663,54 @@ pub(crate) struct ProgressSnapshot {
     /// `props, points` per Cartographer title.
     pub(crate) titles: [[u32; 2]; 3],
     pub(crate) areas: [[u32; PROGRESS_AREA_WORDS]; PROGRESS_AREA_ROWS],
+}
+
+/// One agent. `state` holds the certified side (1-6), `AGENT_ITEM` or
+/// `AGENT_GADGET` in its low byte, then the `AGENT_*` bits, then the
+/// profession. `facing` is the cosine and sine of its direction. `model` is the creature number, zero for a player or a thing.
+#[derive(Clone, Copy)]
+#[repr(C)]
+pub(crate) struct AgentRecord {
+    pub(crate) id: u32,
+    pub(crate) state: u32,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) facing: [f32; 2],
+    pub(crate) model: u32,
+}
+
+#[repr(C)]
+pub(crate) struct AgentSnapshot {
+    pub(crate) magic: u32,
+    pub(crate) abi_and_size: u32,
+    pub(crate) sequence: u32,
+    pub(crate) flags: u32,
+    pub(crate) map_id: u32,
+    pub(crate) count: u32,
+    pub(crate) player_x: f32,
+    pub(crate) player_y: f32,
+    pub(crate) objective_x: f32,
+    pub(crate) objective_y: f32,
+    pub(crate) player_state: u32,
+    pub(crate) player_facing: [f32; 2],
+    /// Markers of the quests that are not active.
+    pub(crate) quest_count: u32,
+    pub(crate) quests: [[f32; 2]; QUEST_RECORDS],
+    pub(crate) agents: [AgentRecord; AGENT_RECORDS],
+    /// Number of the newest mark; mark `n` is in slot `(n - 1) % MARK_RECORDS`.
+    pub(crate) mark_count: u32,
+    pub(crate) marks: [MarkRecord; MARK_RECORDS],
+}
+
+/// One ping or a part of one drawing on the Compass, in the game's own units.
+/// `player` is zero for a ping of the game, and `session` is then its color.
+#[repr(C)]
+pub(crate) struct MarkRecord {
+    pub(crate) id: u32,
+    pub(crate) player: u32,
+    pub(crate) session: u32,
+    pub(crate) count: u32,
+    pub(crate) points: [[u32; 2]; MARK_POINTS],
 }
 
 #[repr(C)]
@@ -801,7 +891,8 @@ pub(crate) struct PartySnapshot {
     pub(crate) character_skills: [u32; SKILL_UNLOCK_WORDS],
 }
 
-const _: [(); 588] = [(); size_of::<Layout>()];
+const _: [(); 628] = [(); size_of::<Layout>()];
+const _: [(); 9788] = [(); size_of::<AgentSnapshot>()];
 const _: [(); 18616] = [(); size_of::<ProgressSnapshot>()];
 const _: [(); 72] = [(); size_of::<CharacterRecord>()];
 const _: [(); 4632] = [(); size_of::<CharacterListSnapshot>()];

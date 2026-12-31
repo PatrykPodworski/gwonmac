@@ -16,7 +16,7 @@
 use core::panic::PanicInfo;
 use core::ptr::{read_volatile, write_volatile};
 
-const ABI: u32 = 3;
+const ABI: u32 = 5;
 const MAGIC: u32 = 0x5257_4347; // GCWR
 const STATUS_READY: u32 = 1;
 const STATUS_INVALID_INPUT: u32 = 2;
@@ -52,7 +52,18 @@ const VISUAL_WORDS: u32 = MAX_VISUAL_RASTER_CELLS / 32;
 // reachable ground and all navmesh ground at continent-cell resolution.
 const REACHABLE_CELL_BITS: u32 = VISUAL_BITS;
 const NAVMESH_CELL_BITS: u32 = REACHABLE_CELL_BITS + CELL_WORDS * 4;
-const REGION_BYTES: u32 = VISUAL_BITS + VISUAL_WORDS * 4;
+// Every pathing trapezoid as six world coordinates, in plane order: top left,
+// top right and top, then bottom left, bottom right and bottom.
+const CORNERS: u32 = VISUAL_BITS + VISUAL_WORDS * 4;
+const CORNER_BYTES: u32 = 24;
+// Two words, the link count and the player's trapezoid, then every way from one
+// reachable trapezoid to another as a pair of u16 trapezoid numbers.
+const LINKS: u32 = CORNERS + MAX_TRAPS * CORNER_BYTES;
+const LINK_PAIRS: u32 = LINKS + 8;
+const MAX_LINKS: u32 = 262_144;
+/// The link count of a map with more links, or the player off the ground.
+const NONE: u32 = u32::MAX;
+const REGION_BYTES: u32 = LINK_PAIRS + MAX_LINKS * 4;
 
 const GAME_CONTEXT_SLOT: u32 = 6;
 const MAP_CONTEXT: u32 = 0x14;
@@ -567,7 +578,7 @@ unsafe fn enqueue(
     trap: u32,
     expected_plane: u32,
     tail: &mut u32,
-) -> Result<(), u32> {
+) -> Result<u32, u32> {
     let Some((actual_plane, global_index)) = locate(planes, plane_count, trap) else {
         return Err(STATUS_UNAVAILABLE);
     };
@@ -575,7 +586,7 @@ unsafe fn enqueue(
         return Err(STATUS_UNAVAILABLE);
     }
     if unsafe { bit(region, VISITED_BITS, global_index).ok_or(STATUS_UNAVAILABLE)? } {
-        return Ok(());
+        return Ok(global_index);
     }
     if *tail >= MAX_TRAPS {
         return Err(STATUS_TRAPEZOID_LIMIT);
@@ -586,6 +597,20 @@ unsafe fn enqueue(
         store_u32(add(region, QUEUE_PLANES + *tail * 4).ok_or(STATUS_LIMIT)?, expected_plane);
     }
     *tail += 1;
+    Ok(global_index)
+}
+
+unsafe fn link(region: u32, from: u32, to: u32) -> Result<(), u32> {
+    let count_at = add(region, LINKS).ok_or(STATUS_LIMIT)?;
+    let count = unsafe { u32_at(count_at) }.ok_or(STATUS_UNAVAILABLE)?;
+    if count >= MAX_LINKS {
+        unsafe { store_u32(count_at, NONE) };
+        return Ok(());
+    }
+    unsafe {
+        store_u32(add(region, LINK_PAIRS + count * 4).ok_or(STATUS_LIMIT)?, from | to << 16);
+        store_u32(count_at, count + 1);
+    }
     Ok(())
 }
 
@@ -606,6 +631,7 @@ unsafe fn expand_portal(
     planes: &[Plane; MAX_PLANES],
     plane_index: u32,
     portal_index: u16,
+    from_index: u32,
     from: (f32, f32),
     doorway_count: u32,
     tail: &mut u32,
@@ -642,7 +668,10 @@ unsafe fn expand_portal(
         if unsafe { crosses_doorway(region, doorway_count, from, to) } {
             continue;
         }
-        unsafe { enqueue(region, planes, context.map_count, trap, target_plane, tail)? };
+        unsafe {
+            let to = enqueue(region, planes, context.map_count, trap, target_plane, tail)?;
+            link(region, from_index, to)?;
+        }
     }
     Ok(())
 }
@@ -898,7 +927,7 @@ fn positive_ceil(value: f32) -> Option<u32> {
     Some(if value > truncated as f32 { truncated.checked_add(1)? } else { truncated })
 }
 
-/** Rasterize every pathing trapezoid for presentation, independent of reachability. */
+/** Rasterize and copy every pathing trapezoid for presentation, independent of reachability. */
 unsafe fn rasterize_terrain(
     region: u32,
     planes: &[Plane; MAX_PLANES],
@@ -931,11 +960,19 @@ unsafe fn rasterize_terrain(
         fit.ok_or(STATUS_VISUAL_RASTER_LIMIT)?
     };
     unsafe { clear_words(region, VISUAL_BITS, VISUAL_WORDS) };
+    let mut copied = 0_u32;
     for plane_index in 0..plane_count {
       let plane = unsafe { *planes.get_unchecked(plane_index as usize) };
       for trap_index in 0..plane.trap_count {
         let trap = indexed(plane.traps, trap_index, TRAP_BYTES).ok_or(STATUS_LIMIT)?;
         let values = unsafe { trap_values(trap).ok_or(STATUS_UNAVAILABLE)? };
+        // `load_planes` already refused a map with more than MAX_TRAPS.
+        let corners = indexed(add(region, CORNERS).ok_or(STATUS_LIMIT)?, copied, CORNER_BYTES)
+            .ok_or(STATUS_LIMIT)?;
+        for (index, value) in values.into_iter().enumerate() {
+            unsafe { store_f32(corners + index as u32 * 4, value) };
+        }
+        copied += 1;
         let map_x = |game_x: f32| anchor_x + game_x / GAME_UNITS_PER_MAP_UNIT;
         let map_y = |game_y: f32| anchor_y - game_y / GAME_UNITS_PER_MAP_UNIT;
         let min_x = map_x(values[0]).min(map_x(values[1])).min(map_x(values[3])).min(map_x(values[4]));
@@ -1138,6 +1175,7 @@ unsafe fn classify(
         let (start_trap, start_plane) = start.ok_or(STATUS_NO_START)?;
         unsafe {
             clear_words(region, VISITED_BITS, VISITED_WORDS);
+            store_u32(add(region, LINKS).ok_or(STATUS_LIMIT)?, 0);
         }
         let doorway_count = unsafe { build_doorways(region, context)? };
         let mut tail = 0_u32;
@@ -1147,20 +1185,24 @@ unsafe fn classify(
             let trap = unsafe { u32_at(add(region, QUEUE_POINTERS + head * 4).ok_or(STATUS_LIMIT)?).ok_or(STATUS_UNAVAILABLE)? };
             let plane_index = unsafe { u32_at(add(region, QUEUE_PLANES + head * 4).ok_or(STATUS_LIMIT)?).ok_or(STATUS_UNAVAILABLE)? };
             let from = unsafe { centre(trap).ok_or(STATUS_UNAVAILABLE)? };
+            let (_, from_index) = locate(&planes, context.map_count, trap).ok_or(STATUS_UNAVAILABLE)?;
             for field in [0x04_u32, 0x08, 0x0c, 0x10] {
                 let Some(adjacent) = (unsafe { pointer_at(add(trap, field).ok_or(STATUS_UNAVAILABLE)?, TRAP_BYTES) }) else {
                     continue;
                 };
                 let to = unsafe { centre(adjacent).ok_or(STATUS_UNAVAILABLE)? };
                 if unsafe { crosses_doorway(region, doorway_count, from, to) } { continue; }
-                unsafe { enqueue(region, &planes, context.map_count, adjacent, plane_index, &mut tail)? };
+                unsafe {
+                    let to = enqueue(region, &planes, context.map_count, adjacent, plane_index, &mut tail)?;
+                    link(region, from_index, to)?;
+                }
             }
             let left = unsafe { u16_at(add(trap, 0x14).ok_or(STATUS_UNAVAILABLE)?).ok_or(STATUS_UNAVAILABLE)? };
             let right = unsafe { u16_at(add(trap, 0x16).ok_or(STATUS_UNAVAILABLE)?).ok_or(STATUS_UNAVAILABLE)? };
             unsafe {
-                expand_portal(region, context, &planes, plane_index, left, from, doorway_count, &mut tail)?;
+                expand_portal(region, context, &planes, plane_index, left, from_index, from, doorway_count, &mut tail)?;
                 if right != left {
-                    expand_portal(region, context, &planes, plane_index, right, from, doorway_count, &mut tail)?;
+                    expand_portal(region, context, &planes, plane_index, right, from_index, from, doorway_count, &mut tail)?;
                 }
             }
             head += 1;
@@ -1178,6 +1220,10 @@ unsafe fn classify(
         }
         (tail, doorway_count)
     };
+    let start_index = start
+        .and_then(|(trap, _)| locate(&planes, context.map_count, trap))
+        .map_or(NONE, |(_, index)| index);
+    unsafe { store_u32(add(region, LINKS + 4).ok_or(STATUS_LIMIT)?, start_index) };
     unsafe { clear_words(region, CELL_BITS, CELL_WORDS) };
     let ground_cells = unsafe {
         rasterize(

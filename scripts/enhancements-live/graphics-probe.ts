@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import type { Page } from "playwright";
+import { readAgents, type AgentProbeLayout, type AgentProbeProjection } from "./agent-probe.js";
 import { projectLiveResult } from "./result.js";
 
 export type GraphicsProbeSample = Readonly<{
@@ -57,6 +58,7 @@ export type GraphicsProbeEvidence = Readonly<{
     label: string;
     screenshot: string;
     sample: GraphicsProbeSample;
+    agents: AgentProbeProjection | null;
   }>>;
 }>;
 
@@ -163,10 +165,12 @@ export async function runGraphicsProbeSession({
   page,
   repositoryRoot,
   cadence,
+  agentLayout,
 }: {
   page: Page;
   repositoryRoot: string;
   cadence: { ticks: number; elapsedMs: number };
+  agentLayout: AgentProbeLayout | null;
 }): Promise<GraphicsProbeSession> {
   const runId = new Date().toISOString().replaceAll(/[:.]/g, "-");
   const outputDir = path.join(
@@ -183,13 +187,25 @@ export async function runGraphicsProbeSession({
     label: string;
     screenshot: string;
     sample: GraphicsProbeSample;
+    agents: AgentProbeProjection | null;
   }> = [];
 
   console.log(`Graphics evidence directory: ${outputDir}`);
   console.log(JSON.stringify({
     checkpoint: "graphics-probe-ready",
     please: "follow the named Mission Map matrix; wait one second after each visual change before capture",
-    suggestedSequence: compassRangeCalibration
+    suggestedSequence: agentLayout !== null
+      ? [
+          "capture outpost-crowded",
+          "capture explorable-idle",
+          "capture enemies-near",
+          "capture enemy-killed",
+          "capture compass-visible-before-rotate",
+          "capture compass-visible-after-rotate",
+          "capture compass-hidden-before-rotate",
+          "capture compass-hidden-after-rotate",
+        ]
+      : compassRangeCalibration
       ? [
           "capture ranges-default",
           "capture ranges-compass-moved",
@@ -266,6 +282,7 @@ export async function runGraphicsProbeSession({
       }
 
       const sample = await readGraphicsProjection(page);
+      const agents = agentLayout === null ? null : await readAgents(page, agentLayout);
       await mkdir(outputDir, { recursive: true });
       captureCount += 1;
       const stem = `capture-${String(captureCount).padStart(3, "0")}-${label}`;
@@ -274,9 +291,9 @@ export async function runGraphicsProbeSession({
       await writeFile(path.join(outputDir, screenshot), screenshotBytes);
       await writeFile(
         path.join(outputDir, `${stem}.json`),
-        JSON.stringify(sample, null, 2),
+        JSON.stringify({ ...sample, agents }, null, 2),
       );
-      captures.push({ label, screenshot, sample });
+      captures.push({ label, screenshot, sample, agents });
       console.log(JSON.stringify({
         checkpoint: "graphics-captured",
         capture: captures.length,
@@ -290,6 +307,8 @@ export async function runGraphicsProbeSession({
         compassRanges: sample.compassRanges,
         exploration: sample.exploration,
         cartographyModel: sample.cartographyModel,
+        compassFrame: sample.compassFrame,
+        agentCounts: agents?.counts ?? null,
       }));
     }
   } finally {

@@ -208,6 +208,24 @@ const CAPABILITY_DEFINITIONS = Object.freeze([
     configOwners: ["observation", "progress"],
     hooks: [],
   },
+  {
+    // Display-only: nearby agents, quest markers, and pings and drawings on the
+    // Compass for the minimap. It never gains a command export.
+    id: "agentObservation",
+    requiresAll: ["playRegionObservation"],
+    requiresAny: [],
+    configOwners: ["observation", "agents"],
+    hooks: ["ui"],
+  },
+  {
+    // Two fixed commands: select one agent as the target, and hide or show the
+    // Compass window. The window number is not the renderer's to choose.
+    id: "minimapActions",
+    requiresAll: ["playRegionObservation"],
+    requiresAny: [],
+    configOwners: [],
+    hooks: [],
+  },
 ] as const);
 for (const contract of CAPABILITY_DEFINITIONS) {
   Object.freeze(contract.requiresAll);
@@ -307,6 +325,8 @@ export const NO_ENHANCEMENT_CAPABILITIES: EnhancementCapabilities = Object.freez
   nativeHudRendering: false,
   chatPrint: false,
   progressObservation: false,
+  agentObservation: false,
+  minimapActions: false,
 });
 
 function isExactBooleanRecord<Key extends string>(
@@ -353,6 +373,8 @@ export function parseEnhancementCapabilities(
     nativeHudRendering: value.nativeHudRendering,
     chatPrint: value.chatPrint,
     progressObservation: value.progressObservation,
+    agentObservation: value.agentObservation,
+    minimapActions: value.minimapActions,
   });
 }
 
@@ -389,7 +411,7 @@ export const ENHANCEMENT_CAPABILITY_PRESETS = Object.freeze({
   // Developer-only session: exact player effects plus the already-certified
   // roster projection needed to correlate later party-effect evidence.
   effectObserver: capabilitiesFromMask(0xc204),
-  all: capabilitiesFromMask(0x3fffff),
+  all: capabilitiesFromMask(0xffffff),
 });
 
 /** The two capability sets shipped by Core and Tools release launches. */
@@ -404,7 +426,7 @@ export {
   ENHANCEMENT_LAYOUT_WORD_COUNT,
   ENHANCEMENT_PARTY_DIRTY_MESSAGE_COUNT,
 } from "./enhancement-config.js";
-export const ENHANCEMENT_TRANSFORM_ABI = 75;
+export const ENHANCEMENT_TRANSFORM_ABI = 77;
 
 /** The bit of each chat command that opens a page of the host. */
 export const PAGE_ALIAS = Object.freeze({ trade: 1, inventory: 2 });

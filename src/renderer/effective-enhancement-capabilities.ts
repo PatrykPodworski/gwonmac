@@ -28,6 +28,8 @@ export function effectiveCapabilities(
       features.effectIconGeometry.status === "available",
     alcoholObservation: features.alcoholObservation.status === "available",
     progressObservation: features.progressObservation.status === "available",
+    agentObservation: features.agentObservation.status === "available",
+    minimapActions: features.minimapActions.status === "available",
     playRegionObservation:
       features.playRegionObservation.status === "available",
     preGameControls: features.preGameControls.status === "available",

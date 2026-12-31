@@ -220,6 +220,20 @@ their opacity. The center icon stays white; the outer border shows whether
 ranges are on. Hover a visible ring to see its short name. Settings → Maps
 provides the same saved controls. The ranges work without opening the Mission Map.
 
+**Minimap** shows a larger map of nearby characters and walkable terrain in PvE
+areas. Turn it on in **Settings → Maps**. You are orange, enemies are red, allies
+and players are green, neutral creatures are blue, and dead enemies are black. The
+point of a mark shows where the character looks. Bosses are larger, and quest
+givers are stars. Choose whether it turns with your camera or keeps north up.
+Scroll over it to zoom, or hold Shift and drag to look around. Hold Control and click a mark to select it as your target. A yellow border marks your target, and a green star or edge
+arrow marks your active quest. **Path to quest** draws the way to it when it is on
+this map. A pale circle shows where enemies notice you. **Compass edge** shows how far the game's Compass reaches when you zoom out further. **Resurrection range** shows which enemies can notice a resurrection of the dead ally you target. The minimap fades out while the World Map is open.
+The minimap can also be square, and **Mark size** changes the size of the marks.
+Select **Adjust position and size** to drag it or pull its corner.
+Select its lock when you are done. The game's Compass is hidden while the minimap is
+on. Turn off **Hide the game Compass** to keep both. The minimap shows the pings and drawings of
+your party, but you need the Compass to make your own or to place hero flags.
+
 Choose Cartographer, Synthwave, or Monochrome. Custom styles can change colors,
 line widths, patterns, unseen-cell markers, and inspection ranges. A normal
 unseen marker means the loaded map has ground within reveal range. Grey hatching

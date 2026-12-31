@@ -227,6 +227,97 @@ The Cartography and Compass-range controls form one centred stack. A lone
 available control remains centred by itself. Both menus use the same size,
 spacing, idle visibility, and outward-facing placement.
 
+## Minimap
+
+The minimap is a separate, optional PvE window on top of the game. It is off by
+default. It shows characters, items, and gadgets around the player, walkable
+ground, and the selected Compass ranges. It follows the look of the GWToolbox++
+minimap. **Rotation** follows the camera or keeps north up. **Shape** is a circle or a
+square. **Compass letters** shows N, E, S and W.
+**Range** is the distance from the player to the edge, from 1,500 to 25,000 units.
+**Mark size** changes all marks, from 50% to 300%.
+
+The current target has a yellow border. The active quest has a star, or an arrow at
+the edge when it is outside the range. **All quests** also marks the other quests of the log in dark green; it is
+off by default. The minimap fades out in 0.2 seconds when the World Map opens, and fades in
+in 0.3 seconds, together with the map, when it closes. The game marks the map as open only after its fade, so the
+minimap starts at the first event of the new map window.
+
+**Path to quest** draws the way from you to the objective. It is on by default. The
+reachability kernel copies each way between two reachable trapezoids, so the path
+obeys closed gates and bridges, and stops at travel doorways. The path search
+runs in the minimap. It measures the way to the objective from every crossing between two trapezoids once,
+again only when the objective, the map, or a gate changes. The line then follows the player
+without a new search, and is pulled tight around the corners. A map of 6,317 trapezoids takes about 90 ms, in parts of 4 ms
+for each frame. The kernel links every trapezoid on one side of a portal to every one on the other side;
+a link between two that do not touch costs extra. The game reports the trapezoid of the player five times a second, so the
+search checks it against the position. There is no line when the
+nearest reachable ground is more than 1,500 units from the objective, for example because
+it is on another map.
+
+Scroll over the circle to zoom. The game does not receive that scroll. Hold
+Shift and drag to look at other ground. The view returns when the player moves. Hold
+Control and click to select the nearest character within 600 units of that place. A
+locked minimap passes every other click to the game. **Adjust position and size** unlocks it:
+drag to move, pull the corner to resize, then select the lock. The box keeps its distance from the nearest corner of the game window.
+
+The companion kernel publishes at most 256 agents, characters first. Each has a
+position, a facing, a kind, and state bits: dead, player, boss, quest giver, and
+90% health or less. A character also has its profession, and a
+non-player its creature number. The kernel skips a character that the game's own target filter hides.
+It also publishes at most 32 markers of other quests, and the last 16 pings and drawing parts. It never publishes a name, a
+health value, or a pointer. It publishes only in PvE with a known player. A map load, a PvP map, a
+torn publication, or 500 ms without an update hides the minimap. The fields
+are proved from thirteen official functions; a changed function withdraws only
+`agentObservation`.
+
+| Mark | Meaning |
+| --- | --- |
+| Orange, with a point | You, and the direction you look |
+| Red, dark red | Enemy, enemy at 90% health or less |
+| Large, in a profession color | Boss |
+| Green, light green, star | Ally or player, other character, quest giver |
+| Olive, small teal, blue | Spirit or pet, minion, neutral creature |
+| Black, faint green | Dead enemy, dead friend |
+| Small blue squares | Items and gadgets |
+| Orange arrow at the edge | North |
+
+A pale disc of 1,012 units around you, as on the Compass, shows where enemies notice you. Characters are at
+least 4.25 pixels in radius at the normal size. **Compass edge** is a ring of 5,000 units and shows
+only when the range is larger. **Resurrection range** is a ring around a dead ally who is the target: enemies in it can notice a resurrection.
+
+Pings and drawings of the party on the Compass also show on the minimap. A ping is a red spot with a
+growing ring for three seconds. A drawing is a white line for five seconds. A ping outside the range
+stays at the edge. The kernel copies both from the game's own interface messages, so they also
+arrive while the Compass is hidden. You cannot ping or draw on the minimap: show the Compass for that.
+
+**Hide the game Compass** hides the native Compass while the minimap is on. It is on by
+default. It uses the game's own window preference, the same one as in the interface
+settings of the game. The Compass comes back when the minimap turns off or a PvP area
+starts. If the game closes first, the Compass stays hidden: turn the minimap on
+and off, or use the interface settings of the game. The camera direction still updates while the Compass is hidden. The
+Compass ranges stay available on the minimap, but the round controls beside
+the Compass disappear. Use Settings → Maps instead.
+
+The two commands, select a target and hide or show the Compass, form the capability
+`minimapActions`. They wait in the shared mailbox and run on the game thread. A select
+runs only when the agent still exists. The renderer gives an agent number or a yes/no;
+the window number is fixed in the transform. The commands need a known PvE area, except that the
+Compass can always be shown again. Four exact official functions prove them; a changed
+function withdraws only `minimapActions`, and the minimap continues without them.
+
+The ground is one image for each map, drawn from the pathing trapezoids that the
+reachability kernel copies. Slanted walls therefore have no steps.
+
+`cartography-spike/minimap-scene.ts` owns the geometry,
+`cartography-spike/minimap-ground.ts` owns the ground image,
+`cartography-spike/minimap-route.ts` finds the path to the quest,
+`cartography-spike/minimap-marks.ts` owns the age of pings and drawings,
+`cartography-spike/minimap-world-map.ts` finds the start of the World Map's fade,
+`cartography-spike/minimap-paint.ts` paints the scene,
+`minimap-actions.ts` owns the two commands, and
+`cartography-spike/minimap-overlay.ts` owns the window.
+
 ## Safety and lifecycle
 
 Raw WASM addresses never reach the renderer. A generation mismatch, loading,

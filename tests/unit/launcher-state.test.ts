@@ -63,6 +63,19 @@ describe("launcher presentation state", () => {
     assert.throws(() => parseLauncherSettingsPatch({ eliteSkillsEnabled: 0 }));
     assert.throws(() => parseLauncherSettingsPatch({ eliteMissionMapMarkers: "boss" }));
   });
+  it("validates the minimap settings", () => {
+    const patch = {
+      minimapEnabled: true, minimapHideCompass: false, minimapAllQuests: true, minimapLetters: false, minimapCompassEdge: false, minimapResurrectRange: false, minimapQuestPath: false, minimapRotation: "north", minimapShape: "square", minimapRange: 2_000, minimapMarkSize: 150,
+      minimapPlacement: { corner: "top-right", x: 8, y: 8, size: 400, locked: false },
+    };
+    assert.deepEqual(parseLauncherSettingsPatch(patch), patch);
+    assert.throws(() => parseLauncherSettingsPatch({ minimapEnabled: 1 }));
+    assert.throws(() => parseLauncherSettingsPatch({ minimapRotation: "east" }));
+    assert.throws(() => parseLauncherSettingsPatch({ minimapShape: "star" }));
+    assert.throws(() => parseLauncherSettingsPatch({ minimapRange: 25_001 }));
+    assert.throws(() => parseLauncherSettingsPatch({ minimapMarkSize: 301 }));
+    assert.throws(() => parseLauncherSettingsPatch({ minimapPlacement: { ...patch.minimapPlacement, size: 10 } }));
+  });
   it("validates Compass range visibility and opacity settings", () => {
     const patch = {
       compassRangeIndicatorsEnabled: true,

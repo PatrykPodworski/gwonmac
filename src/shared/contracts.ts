@@ -18,6 +18,7 @@
 import { DEFAULT_ALCOHOL_TIMER_POSITION, type AlcoholTimerPosition } from "./alcohol-timer.js";
 import type { EliteWikiRequest } from "./elite-wiki.js";
 import type { EliteMissionMapMarkers } from "./elite-map-settings.js";
+import { DEFAULT_MINIMAP_MARK_SIZE, DEFAULT_MINIMAP_PLACEMENT, DEFAULT_MINIMAP_RANGE, type MinimapPlacement, type MinimapRotation, type MinimapShape } from "./minimap-settings.js";
 import type { EliteTracking, EliteUpdate } from "./elite-skills.js";
 import type { InventoryDocument, InventoryObservation } from "./inventory.js";
 import type { SettingsTarget } from "./settings-catalogue.js";
@@ -436,6 +437,19 @@ export interface AppSettings {
   eliteSkillsEnabled: boolean;
   /** Capture locations that the Mission Map shows during play. */
   eliteMissionMapMarkers: EliteMissionMapMarkers;
+  /** Show a larger map of nearby characters and terrain in PvE. */
+  minimapEnabled: boolean;
+  minimapHideCompass: boolean;
+  minimapAllQuests: boolean;
+  minimapLetters: boolean;
+  minimapCompassEdge: boolean;
+  minimapResurrectRange: boolean;
+  minimapQuestPath: boolean;
+  minimapRotation: MinimapRotation;
+  minimapShape: MinimapShape;
+  minimapRange: number;
+  minimapMarkSize: number;
+  minimapPlacement: MinimapPlacement;
   /** Master opt-in for the optional executable Tools Beta capability. */
   gwonmacTools: boolean;
   /** Show the saved Build Library and allow its app shortcut. */
@@ -573,6 +587,9 @@ export const RENDERER_WRITABLE_SETTINGS = [
   "cartographyRevealMode",
   "eliteSkillsEnabled",
   "eliteMissionMapMarkers",
+  "minimapRange",
+  "minimapMarkSize",
+  "minimapPlacement",
   "characterSwitchProfession",
   "characterSwitchLevel",
   "characterSwitchLocation",
@@ -645,6 +662,18 @@ export const DEFAULT_SETTINGS: AppSettings = {
   cartographyControlIdleOpacity: 35,
   eliteSkillsEnabled: true,
   eliteMissionMapMarkers: "saved",
+  minimapEnabled: false,
+  minimapHideCompass: true,
+  minimapAllQuests: false,
+  minimapLetters: true,
+  minimapCompassEdge: true,
+  minimapResurrectRange: true,
+  minimapQuestPath: true,
+  minimapRotation: "camera",
+  minimapShape: "circle",
+  minimapRange: DEFAULT_MINIMAP_RANGE,
+  minimapMarkSize: DEFAULT_MINIMAP_MARK_SIZE,
+  minimapPlacement: DEFAULT_MINIMAP_PLACEMENT,
   gwonmacTools: false,
   buildLibrary: true,
   tradeChat: true,
@@ -879,6 +908,8 @@ export interface ClientCompatibility {
     quickItemMove: OptionalFeatureStatus;
     chatPrint: OptionalFeatureStatus;
     progressObservation: OptionalFeatureStatus;
+    agentObservation: OptionalFeatureStatus;
+    minimapActions: OptionalFeatureStatus;
   }>;
 }
 

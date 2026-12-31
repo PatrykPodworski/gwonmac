@@ -70,6 +70,41 @@ describe("Maps settings", () => {
     expect(save).toHaveBeenCalledWith({ compassRangeTheme: "monochrome" });
   });
 
+  it("saves the minimap choices and starts or resets positioning", async () => {
+    const save = vi.fn(async () => undefined);
+    const placement = { corner: "bottom-left", x: 30, y: 40, size: 500, locked: true } as const;
+    const wrapper = mount(MapsSettings, { props: { settings: { ...fixtureSnapshot.settings, minimapPlacement: placement }, save } });
+    expect(wrapper.get('[aria-label="Minimap position"] button').attributes("disabled")).toBeDefined();
+    await wrapper.get('[aria-label="Minimap"]').setValue(true);
+    expect(save).toHaveBeenLastCalledWith({ minimapEnabled: true });
+    await wrapper.setProps({ settings: { ...fixtureSnapshot.settings, minimapEnabled: true, minimapPlacement: placement } });
+    await wrapper.get('[aria-label="Minimap rotation"]').setValue("north");
+    expect(save).toHaveBeenLastCalledWith({ minimapRotation: "north" });
+    await wrapper.get('[aria-label="Minimap shape"]').setValue("square");
+    expect(save).toHaveBeenLastCalledWith({ minimapShape: "square" });
+    await wrapper.get('[aria-label="Minimap path to quest"]').setValue(false);
+    expect(save).toHaveBeenLastCalledWith({ minimapQuestPath: false });
+    await wrapper.get('[aria-label="Minimap compass letters"]').setValue(false);
+    expect(save).toHaveBeenLastCalledWith({ minimapLetters: false });
+    await wrapper.get('[aria-label="Minimap Compass edge"]').setValue(false);
+    expect(save).toHaveBeenLastCalledWith({ minimapCompassEdge: false });
+    await wrapper.get('[aria-label="Minimap resurrection range"]').setValue(false);
+    expect(save).toHaveBeenLastCalledWith({ minimapResurrectRange: false });
+    await wrapper.get('[aria-label="Minimap all quests"]').setValue(true);
+    expect(save).toHaveBeenLastCalledWith({ minimapAllQuests: true });
+    await wrapper.get('[aria-label="Minimap hide the game Compass"]').setValue(false);
+    expect(save).toHaveBeenLastCalledWith({ minimapHideCompass: false });
+    await wrapper.get('[aria-label="Minimap range value"]').setValue("7000");
+    expect(save).toHaveBeenLastCalledWith({ minimapRange: 7000 });
+    await wrapper.get('[aria-label="Minimap mark size value"]').setValue("150");
+    expect(save).toHaveBeenLastCalledWith({ minimapMarkSize: 150 });
+    const buttons = wrapper.get('[aria-label="Minimap position"]').findAll("button");
+    await buttons[0]!.trigger("click");
+    expect(save).toHaveBeenLastCalledWith({ minimapPlacement: { ...placement, locked: false } });
+    await buttons[1]!.trigger("click");
+    expect(save).toHaveBeenLastCalledWith({ minimapPlacement: { corner: "top-right", x: 8, y: 8, size: 320, locked: true } });
+  });
+
   it("saves the Elite Skills choices and disables Mission Map markers while the planner is off", async () => {
     const save = vi.fn(async () => undefined);
     const wrapper = mount(MapsSettings, { props: { settings: fixtureSnapshot.settings, save } });

@@ -99,8 +99,10 @@ export const LOCAL_FEATURE_INVARIANTS = Object.freeze({
   whisperChat: Object.freeze([...SHARED_FEATURE_INVARIANTS, "whisper.native-chat-path"] as const),
   alcoholObservation: Object.freeze([...SHARED_FEATURE_INVARIANTS, "alcohol.post-process-producer"] as const),
   resignAction: Object.freeze([...SHARED_FEATURE_INVARIANTS, "resign.native-chat-path"] as const),
+  minimapActions: Object.freeze([...SHARED_FEATURE_INVARIANTS, "minimap.native-commands"] as const),
   chatPrint: Object.freeze([...SHARED_FEATURE_INVARIANTS, "chat.print-validator"] as const),
   progressObservation: Object.freeze([...SHARED_FEATURE_INVARIANTS, "progress.field-accessors"] as const),
+  agentObservation: Object.freeze([...SHARED_FEATURE_INVARIANTS, "agents.field-readers"] as const),
   chatAliases: Object.freeze([
     ...SHARED_FEATURE_INVARIANTS,
     "local.ui-dispatcher",
@@ -233,10 +235,14 @@ export interface LocalFeatureCertificateMap {
   readonly alcoholObservation: Readonly<{ core: EnhancementProofCore }> & RequiredBuildFact<"alcoholObservation">;
   readonly resignAction: Readonly<{ core: EnhancementProofCore }>
     & RequiredBuildFact<"playRegionObservation" | "gameThread" | "resignAction">;
+  readonly minimapActions: Readonly<{ core: EnhancementProofCore }>
+    & RequiredBuildFact<"playRegionObservation" | "gameThread" | "minimapActions">;
   readonly chatPrint: Readonly<{ core: EnhancementProofCore }>
     & RequiredBuildFact<"playRegionObservation" | "gameThread" | "uiDispatcher" | "chatFiltering" | "chatPrint">;
   readonly progressObservation: Readonly<{ core: EnhancementProofCore }>
     & RequiredBuildFact<"playRegionObservation" | "observationBase" | "progressObservation">;
+  readonly agentObservation: Readonly<{ core: EnhancementProofCore }>
+    & RequiredBuildFact<"playRegionObservation" | "observationBase" | "uiDispatcher" | "agentObservation">;
   readonly chatAliases: Readonly<{ core: EnhancementProofCore }>
     & RequiredBuildFact<"uiDispatcher" | "chatAliases">;
   readonly skillSlotGeometry: Readonly<{ core: EnhancementProofCore }>
@@ -483,6 +489,12 @@ export function localFeatureVerdictsForBuild(
     ? Object.freeze({ core, playRegionObservation: build.playRegionObservation,
         gameThread: build.gameThread, resignAction: build.resignAction })
     : null;
+  const minimapActions = effective?.minimapActions && core !== null
+      && build?.playRegionObservation !== undefined
+      && build.gameThread !== undefined && build.minimapActions !== undefined
+    ? Object.freeze({ core, playRegionObservation: build.playRegionObservation,
+        gameThread: build.gameThread, minimapActions: build.minimapActions })
+    : null;
   const chatPrint = effective?.chatPrint && core !== null
       && build?.playRegionObservation !== undefined && build.gameThread !== undefined
       && build.uiDispatcher !== undefined && build.chatFiltering !== undefined && build.chatPrint !== undefined
@@ -493,6 +505,12 @@ export function localFeatureVerdictsForBuild(
       && build.progressObservation !== undefined
     ? Object.freeze({ core, playRegionObservation: build.playRegionObservation,
         observationBase: build.observationBase, progressObservation: build.progressObservation })
+    : null;
+  const agentObservation = effective?.agentObservation && core !== null
+      && build?.playRegionObservation !== undefined && build.observationBase !== undefined
+      && build.uiDispatcher !== undefined && build.agentObservation !== undefined
+    ? Object.freeze({ core, playRegionObservation: build.playRegionObservation,
+        observationBase: build.observationBase, uiDispatcher: build.uiDispatcher, agentObservation: build.agentObservation })
     : null;
   const chatAliases = effective?.chatAliases && core !== null
       && build?.uiDispatcher !== undefined
@@ -641,6 +659,10 @@ export function localFeatureVerdictsForBuild(
       inputSha256, requested.resignAction, resignAction,
       failures.resignAction, "resign.native-chat-path",
     ),
+    minimapActions: featureVerdict<"minimapActions">(
+      inputSha256, requested.minimapActions, minimapActions,
+      failures.minimapActions, "minimap.native-commands",
+    ),
     chatPrint: featureVerdict<"chatPrint">(
       inputSha256, requested.chatPrint, chatPrint,
       failures.chatPrint, "chat.print-validator",
@@ -648,6 +670,10 @@ export function localFeatureVerdictsForBuild(
     progressObservation: featureVerdict<"progressObservation">(
       inputSha256, requested.progressObservation, progressObservation,
       failures.progressObservation, "progress.field-accessors",
+    ),
+    agentObservation: featureVerdict<"agentObservation">(
+      inputSha256, requested.agentObservation, agentObservation,
+      failures.agentObservation, "agents.field-readers",
     ),
     chatAliases: featureVerdict<"chatAliases">(
       inputSha256,

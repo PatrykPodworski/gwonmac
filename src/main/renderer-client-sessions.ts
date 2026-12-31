@@ -60,6 +60,8 @@ function projectCompatibility(
       quickItemMove: status("quickItemMove"),
       chatPrint: status("chatPrint"),
       progressObservation: status("progressObservation"),
+      agentObservation: status("agentObservation"),
+      minimapActions: status("minimapActions"),
     }),
   });
 }

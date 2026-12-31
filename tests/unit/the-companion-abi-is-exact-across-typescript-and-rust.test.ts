@@ -35,6 +35,7 @@ const FEATURE_NAMES = Object.freeze({
   alcoholObservation: "FEATURE_ALCOHOL_OBSERVATION",
   progressObservation: "FEATURE_PROGRESS_OBSERVATION",
   inventoryObservation: "FEATURE_INVENTORY_OBSERVATION",
+  agentObservation: "FEATURE_AGENT_OBSERVATION",
 } as const);
 
 const DISPATCH_NAMES = Object.freeze({

@@ -310,6 +310,7 @@ export const ADDRESSES = Object.freeze({
   alcohol: 0x6_3000,
   progress: 0x6_4000,
   inventory: 0x10_0000,
+  agents: 0x6_a000,
   whispers: 0x6_0000,
   friends: 0x5_0000,
   friendRoot: 0x5_4000,
@@ -567,6 +568,8 @@ export type KernelInit = (
   progressSize: number,
   inventoryPointer: number,
   inventorySize: number,
+  agentPointer: number,
+  agentSize: number,
 ) => number;
 export type KernelDispatch = (
   kind: number,
@@ -701,6 +704,16 @@ export async function createKernel(
     areaInfoY: 0x44,
     areaInfoName: 0x74,
     areaInfoIcon: 0x48,
+    agentStatus: 0x13c,
+    agentLoginNumber: 0x184,
+    agentAllegiance: 0x1b5,
+    worldActiveQuest: 0x528,
+    worldQuestLog: 0x52c,
+    agentFacing: 0x50,
+    agentHealth: 0x134,
+    agentTraits: 0x15c,
+    agentProfession: 0x10e,
+    worldNpcs: 0x7fc,
   } as const)) {
     setConfigField(
       config,
@@ -816,6 +829,8 @@ export async function createKernel(
         (features & COMPANION_FEATURE_BITS.progressObservation) !== 0 ? COMPANION_ABI.progress.bytes : 0,
         (features & COMPANION_FEATURE_BITS.inventoryObservation) !== 0 ? ADDRESSES.inventory : 0,
         (features & COMPANION_FEATURE_BITS.inventoryObservation) !== 0 ? COMPANION_ABI.inventory.bytes : 0,
+        (features & COMPANION_FEATURE_BITS.agentObservation) !== 0 ? ADDRESSES.agents : 0,
+        (features & COMPANION_FEATURE_BITS.agentObservation) !== 0 ? COMPANION_ABI.agents.bytes : 0,
       );
     },
     tick: (skillBarFrameId = 0, skillTimer = 0, effectsFrameHash = 0) => exports.dispatch(

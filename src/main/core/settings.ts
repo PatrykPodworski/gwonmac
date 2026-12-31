@@ -35,6 +35,7 @@ import {
 } from "../../shared/contracts.js";
 import { isDigest } from "../../shared/digest.js";
 import { isEliteMissionMapMarkers } from "../../shared/elite-map-settings.js";
+import { isMinimapPlacement, isMinimapRotation, isMinimapShape, MINIMAP_MARK_SIZE_MAX, MINIMAP_MARK_SIZE_MIN, MINIMAP_RANGE_MAX, MINIMAP_RANGE_MIN } from "../../shared/minimap-settings.js";
 import { AppError } from "../../shared/errors.js";
 import { parseCalculatorRates } from '../../shared/hub-calculator.js';
 import { isHubShortcuts } from '../../shared/hub-preferences.js';
@@ -244,6 +245,24 @@ export function parseSettings(raw: unknown): AppSettings {
     }
     out.eliteMissionMapMarkers = src.eliteMissionMapMarkers;
   }
+  if ("minimapRotation" in src) {
+    if (!isMinimapRotation(src.minimapRotation)) throw new AppError("bad_settings", "settings.minimapRotation is invalid");
+    out.minimapRotation = src.minimapRotation;
+  }
+  if ("minimapShape" in src) {
+    if (!isMinimapShape(src.minimapShape)) throw new AppError("bad_settings", "settings.minimapShape is invalid");
+    out.minimapShape = src.minimapShape;
+  }
+  if ("minimapMarkSize" in src) {
+    out.minimapMarkSize = asBoundedInteger(src.minimapMarkSize, "minimapMarkSize", MINIMAP_MARK_SIZE_MIN, MINIMAP_MARK_SIZE_MAX);
+  }
+  if ("minimapRange" in src) {
+    out.minimapRange = asBoundedInteger(src.minimapRange, "minimapRange", MINIMAP_RANGE_MIN, MINIMAP_RANGE_MAX);
+  }
+  if ("minimapPlacement" in src) {
+    if (!isMinimapPlacement(src.minimapPlacement)) throw new AppError("bad_settings", "settings.minimapPlacement is invalid");
+    out.minimapPlacement = { ...src.minimapPlacement };
+  }
   if ("calculatorRates" in src) {
     try { out.calculatorRates = parseCalculatorRates(src.calculatorRates); }
     catch { throw new AppError("bad_settings", "settings.calculatorRates is invalid"); }
@@ -302,6 +321,13 @@ export function parseSettings(raw: unknown): AppSettings {
     "compassRangeSpiritEnabled",
     "compassRangeSpiritExtendedEnabled",
     "eliteSkillsEnabled",
+    "minimapEnabled",
+    "minimapHideCompass",
+    "minimapAllQuests",
+    "minimapLetters",
+    "minimapCompassEdge",
+    "minimapResurrectRange",
+    "minimapQuestPath",
     "buildLibrary",
     "tradeChat",
     "xunlaiStorage",

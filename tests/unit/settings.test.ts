@@ -71,6 +71,18 @@ describe("settings", () => {
       cartographyControlIdleOpacity: 35,
       eliteSkillsEnabled: true,
       eliteMissionMapMarkers: "saved",
+      minimapEnabled: false,
+      minimapHideCompass: true,
+      minimapAllQuests: false,
+      minimapLetters: true,
+      minimapCompassEdge: true,
+      minimapResurrectRange: true,
+      minimapQuestPath: true,
+      minimapRotation: "camera",
+      minimapShape: "circle",
+      minimapRange: 5000,
+      minimapMarkSize: 100,
+      minimapPlacement: { corner: "top-right", x: 8, y: 8, size: 320, locked: true },
       hubShortcuts: [],
       calculatorRates: { mode: 'automatic', ecto: '', armbrace: '', zkey: '' },
       gwonmacTools: false,
@@ -124,6 +136,45 @@ describe("settings", () => {
     assert.equal(parseSettings({ cartographyGridEnabled: true }).cartographyCompassGridEnabled, false);
     assert.deepEqual(parseSettingsPatch({ cartographyCompassGridEnabled: true }), { cartographyCompassGridEnabled: true });
     assert.throws(() => parseSettingsPatch({ cartographyCompassGridEnabled: "true" }), AppError);
+  });
+
+  it("defaults the minimap off for existing settings and validates its choices", () => {
+    const defaults = parseSettings({ cartographyEnabled: true });
+    assert.deepEqual(
+      [defaults.minimapEnabled, defaults.minimapHideCompass, defaults.minimapAllQuests, defaults.minimapLetters, defaults.minimapCompassEdge, defaults.minimapResurrectRange, defaults.minimapQuestPath, defaults.minimapRotation, defaults.minimapShape, defaults.minimapRange, defaults.minimapPlacement],
+      [false, true, false, true, true, true, true, "camera", "circle", 5000, { corner: "top-right", x: 8, y: 8, size: 320, locked: true }],
+    );
+    const patch = {
+      minimapEnabled: true, minimapHideCompass: false, minimapAllQuests: true, minimapLetters: false, minimapCompassEdge: false, minimapResurrectRange: false, minimapQuestPath: false, minimapRotation: "north", minimapShape: "square", minimapRange: 25_000, minimapMarkSize: 300,
+      minimapPlacement: { corner: "bottom-left", x: 0, y: 12.5, size: 800, locked: false },
+    };
+    assert.deepEqual(parseSettingsPatch(patch), patch);
+    for (const bad of [
+      { minimapEnabled: "true" },
+      { minimapHideCompass: 1 },
+      { minimapAllQuests: 1 },
+      { minimapLetters: 1 },
+      { minimapCompassEdge: 1 },
+      { minimapResurrectRange: 1 },
+      { minimapQuestPath: 1 },
+      { minimapRotation: "south" },
+      { minimapShape: "star" },
+      { minimapRange: 1_499 },
+      { minimapRange: 25_001 },
+      { minimapMarkSize: 49 },
+      { minimapMarkSize: 301 },
+      { minimapPlacement: { ...patch.minimapPlacement, size: 159 } },
+      { minimapPlacement: { ...patch.minimapPlacement, size: 801 } },
+      { minimapPlacement: { ...patch.minimapPlacement, corner: "middle" } },
+      { minimapPlacement: { ...patch.minimapPlacement, extra: 1 } },
+    ]) assert.throws(() => parseSettingsPatch(bad), AppError, JSON.stringify(bad));
+  });
+
+  it("lets a game window save the minimap range and placement, not its switch", () => {
+    const placement = { corner: "top-left", x: 1, y: 2, size: 200, locked: true };
+    assert.deepEqual(parseRendererSettingsPatch({ minimapRange: 3_000, minimapPlacement: placement }),
+      { minimapRange: 3_000, minimapPlacement: placement });
+    assert.throws(() => parseRendererSettingsPatch({ minimapEnabled: true }), AppError);
   });
 
   it("defaults Elite Skills on for existing settings and validates its Mission Map markers", () => {
@@ -214,6 +265,18 @@ describe("settings", () => {
       cartographyControlIdleOpacity: 35,
       eliteSkillsEnabled: true,
       eliteMissionMapMarkers: "saved",
+      minimapEnabled: false,
+      minimapHideCompass: true,
+      minimapAllQuests: false,
+      minimapLetters: true,
+      minimapCompassEdge: true,
+      minimapResurrectRange: true,
+      minimapQuestPath: true,
+      minimapRotation: "camera",
+      minimapShape: "circle",
+      minimapRange: 5000,
+      minimapMarkSize: 100,
+      minimapPlacement: { corner: "top-right", x: 8, y: 8, size: 320, locked: true },
       hubShortcuts: [],
       calculatorRates: { mode: 'automatic', ecto: '', armbrace: '', zkey: '' },
       gwonmacTools: false,
@@ -697,6 +760,18 @@ describe("settings", () => {
       "inventoryRarityBorders",
       "lastUpdateCheckAt",
       "memoryWarningPosition",
+      "minimapAllQuests",
+      "minimapCompassEdge",
+      "minimapEnabled",
+      "minimapHideCompass",
+      "minimapLetters",
+      "minimapMarkSize",
+      "minimapPlacement",
+      "minimapQuestPath",
+      "minimapRange",
+      "minimapResurrectRange",
+      "minimapRotation",
+      "minimapShape",
       "quickItemMove",
       "reminderAlcohol",
       "reminderAtEnd",
@@ -826,6 +901,18 @@ describe("settings", () => {
       cartographyControlIdleOpacity: 35,
       eliteSkillsEnabled: true,
       eliteMissionMapMarkers: "saved",
+      minimapEnabled: false,
+      minimapHideCompass: true,
+      minimapAllQuests: false,
+      minimapLetters: true,
+      minimapCompassEdge: true,
+      minimapResurrectRange: true,
+      minimapQuestPath: true,
+      minimapRotation: "camera",
+      minimapShape: "circle",
+      minimapRange: 5000,
+      minimapMarkSize: 100,
+      minimapPlacement: { corner: "top-right", x: 8, y: 8, size: 320, locked: true },
       hubShortcuts: [],
       calculatorRates: { mode: 'automatic', ecto: '', armbrace: '', zkey: '' },
       gwonmacTools: false,

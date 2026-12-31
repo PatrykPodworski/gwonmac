@@ -3,7 +3,9 @@
  * It rejects stale, malformed, and cross-input proof messages.
  */
 import { isAlcoholObservationProof } from "./enhancement-alcohol-proof.js";
+import { isAgentObservationProof } from "./enhancement-agent-proof.js";
 import { isNativeHudRenderingProof } from "./native-hud-transform.js";
+import { isMinimapActionProof } from "./enhancement-minimap-proof.js";
 import { isResignNativeSender } from "./enhancement-resign-proof.js";
 import { isDeepStrictEqual } from "node:util";
 import { isDigest } from "../../shared/digest.js";
@@ -154,8 +156,10 @@ function featureFailuresFromVerdicts(
   const alcoholObservation = refusalForFeature("alcoholObservation", verdicts.alcoholObservation);
   const whisperChat = refusalForFeature("whisperChat", verdicts.whisperChat);
   const resignAction = refusalForFeature("resignAction", verdicts.resignAction);
+  const minimapActions = refusalForFeature("minimapActions", verdicts.minimapActions);
   const chatPrint = refusalForFeature("chatPrint", verdicts.chatPrint);
   const progressObservation = refusalForFeature("progressObservation", verdicts.progressObservation);
+  const agentObservation = refusalForFeature("agentObservation", verdicts.agentObservation);
   const chatAliases = refusalForFeature("chatAliases", verdicts.chatAliases);
   const chatFiltering = refusalForFeature(
     "chatFiltering",
@@ -213,6 +217,8 @@ function featureFailuresFromVerdicts(
     || resignAction === null
     || chatPrint === null
     || progressObservation === null
+    || agentObservation === null
+    || minimapActions === null
   ) return null;
   return Object.freeze({
     ...(nativeCursor ? { nativeCursor } : {}),
@@ -237,6 +243,8 @@ function featureFailuresFromVerdicts(
     ...(resignAction ? { resignAction } : {}),
     ...(chatPrint ? { chatPrint } : {}),
     ...(progressObservation ? { progressObservation } : {}),
+    ...(agentObservation ? { agentObservation } : {}),
+    ...(minimapActions ? { minimapActions } : {}),
   });
 }
 
@@ -735,6 +743,8 @@ function isAutomaticSemanticBuild(
     !build.playRegionObservation || !build.gameThread
     || !isResignNativeSender(build.resignAction)
   )) return false;
+  if (build.minimapActions !== undefined && (!build.playRegionObservation || !build.gameThread
+    || !isMinimapActionProof(build.minimapActions))) return false;
   // The validator may move between builds; its exact body and signature may not.
   if (build.chatPrint !== undefined && (build.gameThread === undefined || build.chatFiltering === undefined
     || !isIndex(build.chatPrint.validator?.functionIndex)
@@ -746,6 +756,8 @@ function isAutomaticSemanticBuild(
       && isDeepStrictEqual(build.progressObservation!.layout, baseline.progressObservation.layout)
       && isDeepStrictEqual(withoutIndices(build.progressObservation!.accessors),
         withoutIndices(baseline.progressObservation.accessors))))) return false;
+  if (build.agentObservation !== undefined && (!build.playRegionObservation || !build.observationBase || !build.uiDispatcher
+    || !isAgentObservationProof(build.agentObservation))) return false;
   if (build.quickItemMove !== undefined && !ENHANCEMENT_BUILDS.some(baseline =>
     baseline.sha256 === build.sha256
     && isDeepStrictEqual(build.quickItemMove, baseline.quickItemMove))) return false;

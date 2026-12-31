@@ -35,6 +35,8 @@ export const UNSUPPORTED_ALL_CAPABILITIES: EnhancementCapabilities = Object.free
     whisperChat: false,
     chatPrint: false,
     progressObservation: false,
+    agentObservation: false,
+    minimapActions: false,
 });
 export const CURSOR_ONLY: EnhancementCapabilities = Object.freeze({
   nativeCursor: true,
@@ -59,6 +61,8 @@ export const CURSOR_ONLY: EnhancementCapabilities = Object.freeze({
     whisperChat: false,
     chatPrint: false,
     progressObservation: false,
+    agentObservation: false,
+    minimapActions: false,
 });
 export const CURSOR_TARGET: EnhancementCapabilities = Object.freeze({
   nativeCursor: true,
@@ -83,6 +87,8 @@ export const CURSOR_TARGET: EnhancementCapabilities = Object.freeze({
     whisperChat: false,
     chatPrint: false,
     progressObservation: false,
+    agentObservation: false,
+    minimapActions: false,
 });
 export const TARGET_ONLY: EnhancementCapabilities = Object.freeze({
   nativeCursor: false,
@@ -107,6 +113,8 @@ export const TARGET_ONLY: EnhancementCapabilities = Object.freeze({
     whisperChat: false,
     chatPrint: false,
     progressObservation: false,
+    agentObservation: false,
+    minimapActions: false,
 });
 export const STORAGE_ONLY: EnhancementCapabilities = Object.freeze({
   nativeCursor: false,
@@ -131,6 +139,8 @@ export const STORAGE_ONLY: EnhancementCapabilities = Object.freeze({
     whisperChat: false,
     chatPrint: false,
     progressObservation: false,
+    agentObservation: false,
+    minimapActions: false,
 });
 export const CURSOR_TOOLBOX: EnhancementCapabilities = Object.freeze({
   nativeCursor: true,
@@ -155,6 +165,8 @@ export const CURSOR_TOOLBOX: EnhancementCapabilities = Object.freeze({
     whisperChat: false,
     chatPrint: false,
     progressObservation: false,
+    agentObservation: false,
+    minimapActions: false,
 });
 export const NO_CAPABILITIES: EnhancementCapabilities = Object.freeze({
   nativeCursor: false,
@@ -179,6 +191,8 @@ export const NO_CAPABILITIES: EnhancementCapabilities = Object.freeze({
     whisperChat: false,
     chatPrint: false,
     progressObservation: false,
+    agentObservation: false,
+    minimapActions: false,
 });
 export const CURSOR_TOOLBOX_COMMANDS: EnhancementCapabilities = Object.freeze({
   nativeCursor: true,
@@ -203,6 +217,8 @@ export const CURSOR_TOOLBOX_COMMANDS: EnhancementCapabilities = Object.freeze({
     whisperChat: false,
     chatPrint: false,
     progressObservation: false,
+    agentObservation: false,
+    minimapActions: false,
 });
 export const CURSOR_TARGET_TOOLBOX_COMMANDS: EnhancementCapabilities = Object.freeze({
   nativeCursor: true,
@@ -227,6 +243,8 @@ export const CURSOR_TARGET_TOOLBOX_COMMANDS: EnhancementCapabilities = Object.fr
     whisperChat: false,
     chatPrint: false,
     progressObservation: false,
+    agentObservation: false,
+    minimapActions: false,
 });
 export const CURSOR_TOOLBOX_STORAGE: EnhancementCapabilities = Object.freeze({
   nativeCursor: true,
@@ -251,6 +269,8 @@ export const CURSOR_TOOLBOX_STORAGE: EnhancementCapabilities = Object.freeze({
     whisperChat: false,
     chatPrint: false,
     progressObservation: false,
+    agentObservation: false,
+    minimapActions: false,
 });
 export const PARTY_DIRTY_MESSAGES = Object.freeze([
   0x1000_0038,

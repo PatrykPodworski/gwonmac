@@ -79,6 +79,9 @@ const READY_KERNEL: CartographyReachabilitySnapshot = Object.freeze({
     width: 2,
     height: 2,
     words: Uint32Array.of(0b1111),
+    corners: Float32Array.of(0, 1, 1, 0, 1, 0),
+    links: new Uint16Array(),
+    start: 0,
   }),
 });
 

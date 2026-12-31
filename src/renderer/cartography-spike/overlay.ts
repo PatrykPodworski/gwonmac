@@ -35,6 +35,13 @@ import { nativeMapTileProjection, nativeMapHoverProjection } from "./native-map-
 import type { createNativeCompassRangesLayer } from "./native-compass-ranges-layer.js";
 import type { NativeMapGraphicsLayer } from "./native-map-graphics-layer.js";
 import type { NativeCompassTerrainLayer } from "./native-compass-terrain-layer.js";
+import { readMinimapAgents } from "../minimap-agent-state.js";
+import { selectMinimapTarget } from "../minimap-actions.js";
+import { createMinimapOverlay } from "./minimap-overlay.js";
+import { createCompassMarks } from "./minimap-marks.js";
+import { createWorldMapFade } from "./minimap-world-map.js";
+import { createQuestRoute } from "./minimap-route.js";
+import { MINIMAP_NORTH, type MinimapDirection } from "./minimap-scene.js";
 import {
   projectMissionMapContentBox,
 } from "./map-projections.js";
@@ -152,6 +159,12 @@ export function mountCartographyOverlay(options: Readonly<{
       },
     });
     cleanup.push(() => compassRangeControls.dispose());
+    const minimap = createMinimapOverlay(options.parent, options.canvas, ({ placement, range }) =>
+      options.persist({ minimapPlacement: placement, minimapRange: range }), selectMinimapTarget);
+    cleanup.push(() => minimap.dispose());
+    let minimapDirection: MinimapDirection = MINIMAP_NORTH;
+    const compassMarks = createCompassMarks();
+    const worldMapFade = createWorldMapFade();
     let previewGridOpacity: number | null = null;
     let previewWalkabilityOpacity: number | null = null;
     const controls = createCartographyOverlayControls({
@@ -203,6 +216,8 @@ export function mountCartographyOverlay(options: Readonly<{
     let knowledgeWrites: Promise<void> = Promise.resolve();
     let terrainKey = "";
     let terrain: WalkableTerrainSurface | null = null;
+    let minimapCorners: Float32Array | null = null;
+    const questRoute = createQuestRoute();
     let pointerX = Number.NaN;
     let pointerY = Number.NaN;
     let shiftHeld = false;
@@ -434,6 +449,7 @@ export function mountCartographyOverlay(options: Readonly<{
       if (disposition !== "layers") {
         terrainKey = "";
         terrain = null;
+        minimapCorners = null;
         hideAllLayers();
         return;
       }
@@ -493,6 +509,7 @@ export function mountCartographyOverlay(options: Readonly<{
           ? createWalkableTerrainSurface(document, state.currentInstance.walkableTerrain)
           : null;
         terrainKey = terrain === null ? "" : nextTerrainKey;
+        minimapCorners = state.currentInstance.status === "ready" ? state.currentInstance.walkableTerrain.corners : null;
       }
       const isExplored = (x: number, y: number): boolean | null => {
         if (state.continent.status !== "ready") return null;
@@ -674,9 +691,55 @@ export function mountCartographyOverlay(options: Readonly<{
       });
     };
 
+    /** Agents exist only in PvE with a known player, so they decide whether it shows. */
+    const targetOn = (mapId: number): number | null => {
+      const observed = options.modelSources.companion();
+      return observed?.status === "ready" && observed.targetValid && observed.mapId === mapId ? observed.targetId : null;
+    };
+
+    const renderMinimap = (): void => {
+      const settings = options.settings();
+      const covered = worldMapFade.update(options.modelSources.worldMap.diagnostics(), view.performance.now());
+      const agents = settings.minimapEnabled ? readMinimapAgents() : null;
+      const compass = presentation.compass;
+      // The camera direction stays current while the player hides the Compass.
+      if (compass !== null && Math.hypot(compass.compassDirectionX, compass.compassDirectionY) > 0.99) {
+        minimapDirection = { x: compass.compassDirectionX, y: compass.compassDirectionY };
+      }
+      const instance = state.currentInstance;
+      const marks = compassMarks.update(agents?.mapId ?? null, agents?.marks ?? [], view.performance.now());
+      minimap.update(agents === null ? null : {
+        marks,
+        direction: settings.minimapRotation === "north" ? MINIMAP_NORTH : minimapDirection,
+        player: agents.player,
+        agents: agents.agents,
+        targetId: targetOn(agents.mapId),
+        shape: settings.minimapShape,
+        letters: settings.minimapLetters,
+        compassEdge: settings.minimapCompassEdge,
+        resurrectRange: settings.minimapResurrectRange,
+        markSize: settings.minimapMarkSize,
+        objective: agents.objective,
+        route: settings.minimapQuestPath && instance.status === "ready" && instance.epoch.mapId === agents.mapId && minimapCorners !== null
+          ? questRoute.update({ corners: minimapCorners, links: instance.walkableTerrain.links, start: instance.walkableTerrain.start },
+            agents.player, agents.objective)
+          : questRoute.update(null, agents.player, null),
+        quests: settings.minimapAllQuests ? agents.quests : [],
+        ranges: visibleCompassRanges(settings, (id) => previewRangeOpacity.get(id) ?? null),
+        theme: settings.compassRangeTheme,
+        corners: instance.status === "ready" && instance.epoch.mapId === agents.mapId ? minimapCorners : null,
+      }, { placement: settings.minimapPlacement, range: settings.minimapRange }, covered);
+    };
+
     const update = (): void => {
       if (disposed) return;
       render();
+      try {
+        renderMinimap();
+      } catch (cause) {
+        minimap.update(null, { placement: options.settings().minimapPlacement, range: options.settings().minimapRange }, 0);
+        console.error("[cartography] minimap rendering failed", cause);
+      }
       if (!disposed) animationFrame = view.requestAnimationFrame(update);
     };
     startupTimer = view.setTimeout(() => {

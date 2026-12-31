@@ -48,6 +48,7 @@
     "recon:compass-cartography": "GW_LIVE_SMOKE=1 pnpm enhancements:live -- --scenario graphics-probe --leave-open",
     "recon:cartography-live": "GW_LIVE_SMOKE=1 GW_CARTOGRAPHY_LIVE=1 pnpm enhancements:live -- --scenario cartography-probe --leave-open",
     "recon:compass-ranges": "GW_LIVE_SMOKE=1 GW_COMPASS_RANGE_LIVE=1 pnpm enhancements:live -- --scenario cartography-probe --leave-open",
+    "recon:agents": "GW_LIVE_SMOKE=1 GW_AGENT_PROBE_LIVE=1 pnpm enhancements:live -- --scenario cartography-probe",
     "recon:client-anchors": "node --import ./scripts/ts-hook.mjs scripts/compass-cartography-static-recon.ts",
     "recon:pathing-certification": "node --import ./scripts/ts-hook.mjs scripts/pathing-certification-recon.ts",
     "certification": "node --import ./scripts/ts-hook.mjs src/tools/certification.ts",

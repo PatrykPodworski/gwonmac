@@ -39,6 +39,7 @@ use core::panic::PanicInfo;
 use core::ptr::{read_volatile, write_volatile};
 
 mod abi;
+mod agents;
 mod character_identity;
 mod character_list;
 mod cursor;
@@ -744,6 +745,8 @@ pub unsafe extern "C" fn companion_init(
     progress_size: u32,
     inventory_ptr: u32,
     inventory_size: u32,
+    agent_ptr: u32,
+    agent_size: u32,
 ) -> u32 {
     if features == 0
         || features & !KNOWN_FEATURES != 0
@@ -787,6 +790,8 @@ pub unsafe extern "C" fn companion_init(
         || !valid_region(features & FEATURE_PROGRESS_OBSERVATION != 0, progress_ptr, progress_size, PROGRESS_BYTES)
         || features & FEATURE_INVENTORY_OBSERVATION != 0 && features & FEATURE_PLAY_REGION_OBSERVATION == 0
         || !valid_region(features & FEATURE_INVENTORY_OBSERVATION != 0, inventory_ptr, inventory_size, INVENTORY_BYTES)
+        || features & FEATURE_AGENT_OBSERVATION != 0 && features & FEATURE_PLAY_REGION_OBSERVATION == 0
+        || !valid_region(features & FEATURE_AGENT_OBSERVATION != 0, agent_ptr, agent_size, AGENT_BYTES)
         || config_size != CONFIG_BYTES
         || config_ptr & 3 != 0
         || !contains(config_ptr, config_size)
@@ -864,6 +869,7 @@ pub unsafe extern "C" fn companion_init(
         if features & FEATURE_WHISPER_OBSERVATION != 0 { whispers::initialize(whisper_ptr); }
         if features & FEATURE_PROGRESS_OBSERVATION != 0 { progress::initialize(progress_ptr); }
         if features & FEATURE_INVENTORY_OBSERVATION != 0 { inventory::initialize(inventory_ptr); }
+        if features & FEATURE_AGENT_OBSERVATION != 0 { agents::initialize(agent_ptr); }
         SNAPSHOT_PTR = snapshot_ptr;
         LAYOUT = layout;
         FEATURES = features;
@@ -967,6 +973,9 @@ pub unsafe extern "C" fn companion_dispatch(kind: u32, a: u32, b: u32, c: u32, d
             if active & FEATURE_INVENTORY_OBSERVATION != 0 {
                 unsafe { inventory::tick(layout, TICK_COUNT) };
             }
+            if active & FEATURE_AGENT_OBSERVATION != 0 {
+                unsafe { agents::tick(layout) };
+            }
             if active & FEATURE_FRIEND_OBSERVATION != 0 {
                 unsafe { friends::tick(layout) };
             }
@@ -1003,6 +1012,9 @@ pub unsafe extern "C" fn companion_dispatch(kind: u32, a: u32, b: u32, c: u32, d
                 }
                 if ACTIVE_FEATURES & FEATURE_PLAYER_EFFECT_OBSERVATION != 0 {
                     player_effects::observe_ui(layout, a);
+                }
+                if ACTIVE_FEATURES & FEATURE_AGENT_OBSERVATION != 0 {
+                    agents::observe_ui(layout, a, b);
                 }
             }
         }
@@ -1151,3 +1163,6 @@ pub extern "C" fn companion_progress_bytes() -> u32 { PROGRESS_BYTES }
 
 #[no_mangle]
 pub extern "C" fn companion_inventory_bytes() -> u32 { INVENTORY_BYTES }
+
+#[no_mangle]
+pub extern "C" fn companion_agent_bytes() -> u32 { AGENT_BYTES }

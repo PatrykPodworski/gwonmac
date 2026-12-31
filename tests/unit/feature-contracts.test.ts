@@ -160,12 +160,14 @@ test("the capability registry is the ordered wire vocabulary", () => {
     { id: "nativeHudRendering", requiresAll: [], requiresAny: ["skillSlotGeometry", "effectIconGeometry"], configOwners: [], hooks: [] },
     { id: "chatPrint", requiresAll: ["playRegionObservation", "chatFiltering"], requiresAny: [], configOwners: [], hooks: [] },
     { id: "progressObservation", requiresAll: ["playRegionObservation"], requiresAny: [], configOwners: ["observation", "progress"], hooks: [] },
+    { id: "agentObservation", requiresAll: ["playRegionObservation"], requiresAny: [], configOwners: ["observation", "agents"], hooks: ["ui"] },
+    { id: "minimapActions", requiresAll: ["playRegionObservation"], requiresAny: [], configOwners: [], hooks: [] },
   ]);
   assert.deepEqual(
     ENHANCEMENT_CAPABILITY_CONTRACTS.map(({ id }) => id),
     ENHANCEMENT_CAPABILITY_FIELDS,
   );
-  assert.equal(new Set(ENHANCEMENT_CAPABILITY_FIELDS).size, 22);
+  assert.equal(new Set(ENHANCEMENT_CAPABILITY_FIELDS).size, 24);
   for (const contract of ENHANCEMENT_CAPABILITY_CONTRACTS) {
     assert.equal(Object.isFrozen(contract), true, contract.id);
     assert.equal(Object.isFrozen(contract.requiresAll), true, contract.id);
@@ -215,14 +217,15 @@ test("dependency pruning is derived from capability contracts", () => {
       ui: contract.id === "partyObservation"
         || contract.id === "playerEffectObservation"
         || contract.id === "whisperChat"
-        || contract.id === "alcoholObservation",
+        || contract.id === "alcoholObservation"
+        || contract.id === "agentObservation",
     }, contract.id);
   }
 });
 
 test("cooldown owns the reusable player skillbar core without Party", () => {
-  assert.equal(ENHANCEMENT_CONFIG_WORD_COUNT * Uint32Array.BYTES_PER_ELEMENT, 588);
-  assert.equal(ENHANCEMENT_LAYOUT_WORD_COUNT, 130);
+  assert.equal(ENHANCEMENT_CONFIG_WORD_COUNT * Uint32Array.BYTES_PER_ELEMENT, 628);
+  assert.equal(ENHANCEMENT_LAYOUT_WORD_COUNT, 140);
   assert.equal(ENHANCEMENT_LAYOUT_OWNERSHIP_IS_EXHAUSTIVE, true);
   assert.equal(
     new Set(ENHANCEMENT_LAYOUT_FIELDS).size,

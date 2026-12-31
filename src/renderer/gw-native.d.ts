@@ -332,6 +332,18 @@ declare global {
       compassRangeIndicatorsEnabled: boolean;
       eliteSkillsEnabled: boolean;
       eliteMissionMapMarkers: AppSettings['eliteMissionMapMarkers'];
+      minimapEnabled: boolean;
+      minimapHideCompass: boolean;
+      minimapAllQuests: boolean;
+      minimapLetters: boolean;
+      minimapCompassEdge: boolean;
+      minimapResurrectRange: boolean;
+      minimapQuestPath: boolean;
+      minimapRotation: AppSettings['minimapRotation'];
+      minimapShape: AppSettings['minimapShape'];
+      minimapRange: number;
+      minimapMarkSize: number;
+      minimapPlacement: AppSettings['minimapPlacement'];
       skillKeyBindings: AppSettings['skillKeyBindings'];
       skillKeyLabelsEnabled: boolean;
       skillCooldownOverlayEnabled: boolean;

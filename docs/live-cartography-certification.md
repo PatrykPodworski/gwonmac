@@ -33,6 +33,38 @@ diagnostics. It must not store texture pixels or WASM pointers.
 | Move or resize Compass | `capture compass-relocated` | Overlay follows the frame and remains pointer-transparent. |
 | Toggle reveal range | `capture compass-reveal-ranges` | Off hides persistent bounds; Normal and Bird's Eye use the intended 3×3 and 7×7 footprints. |
 
+### Minimap
+
+Enable **Minimap** in Settings → Maps. Compare it with the native Compass.
+
+| Action | Pass condition |
+| --- | --- |
+| Stand in an outpost | Dots match the Compass. Terrain matches the ground around you. |
+| Turn the camera | The map turns with the Compass. **North up** keeps it still. |
+| Walk along a wall | Your dot stays on walkable terrain at the wall. |
+| Meet and kill enemies | Red marks darken when hurt and turn black when dead. |
+| Turn your character | The point of your mark follows. |
+| Meet a boss, a quest giver, a chest, a dropped item | A larger mark, a star, and small blue squares. |
+| Shift-drag, then walk | The view moves, then returns after one second. The game gets no click. |
+| Change map, enter PvP | The minimap disappears at once and shows no old dots. |
+| Turn on the minimap | The game's Compass disappears. The minimap still turns with the camera. |
+| Turn off **Hide the game Compass**, or the minimap | The Compass comes back at its old place. |
+| Enter a PvP area | The Compass comes back. In the next PvE area it hides again. |
+| Control-click an enemy, an ally, and empty ground | The nearest character becomes the target. Empty ground changes nothing. The game gets no click. |
+| Click through a locked minimap | The game receives the click. |
+| Scroll over a locked minimap | The minimap zooms. The game camera does not. |
+| Select a target | A yellow border marks the same agent. |
+| Follow an active quest | The arrow agrees with the Compass. It becomes a star near the objective. |
+| Walk toward the objective, also over bridges and stairs | A green line follows walkable ground, starts at you, and gets shorter. It does not jump. |
+| Pick a quest on another map | There is an arrow or no mark, and no line. |
+| Walk up to an enemy | It notices you at the pale circle. |
+| Compare the characters with the screen | No mark stands where the game shows nobody. |
+| Meet bosses of different professions | Each has the color of its profession. |
+| Turn on **All quests** | Each quest with a place on this map has a dark green mark. |
+| Show the Compass, then ping and draw on it | The same place gets a red ring, and the same line appears in white. |
+| Hide the Compass, then let a party member ping | The minimap shows the ping. |
+| Open and close the World Map | The minimap fades out and in together with it. |
+
 ### Compass ranges
 
 Enable **Compass ranges** and run `pnpm recon:compass-ranges`. The rings must
