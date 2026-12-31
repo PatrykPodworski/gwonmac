@@ -250,6 +250,7 @@ const INVOCATIONS: Invocation[] = [
     channel: IPC.inventoryRecord,
   },
   { path: "inventory.clear", args: [], channel: IPC.inventoryClear },
+  { path: "inventory.remove", args: ["0123456789abcdef"], channel: IPC.inventoryRemove },
   { path: "inventory.copy", args: ["{}"], channel: IPC.inventoryCopy },
   { path: "trade.subscribe", args: ["kamadan"], channel: IPC.tradeSubscribe },
   { path: "trade.unsubscribe", args: [], channel: IPC.tradeUnsubscribe },

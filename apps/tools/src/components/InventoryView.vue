@@ -116,6 +116,10 @@ const owners = computed(() => Object.entries(saved.value?.characters ?? {})
   .filter(([, snapshot]) => characterGroup(snapshot) === group.value)
   .map(([key, snapshot]) => ({ key, name: ownerName(key), seenAt: snapshot.seenAt }))
   .sort((a, b) => a.name.localeCompare(b.name)));
+// A character that was removed, or that changed its group, leaves the list.
+watch(owners, (next) => {
+  if (owner.value && !next.some(({ key }) => key === owner.value)) owner.value = "";
+});
 const hasData = computed(() => saved.value !== null && inventoryHasData(saved.value));
 const tiles = computed(() => saved.value === null ? [] : inventoryTiles(saved.value));
 const where = computed(() => ({
@@ -231,12 +235,14 @@ async function copy(which: "shown" | "all"): Promise<void> {
     feedback.value = `Copied ${list.length} item${list.length === 1 ? "" : "s"} as JSON.`;
   } catch { feedback.value = "The items could not be copied. Try again."; }
 }
-watch([shown, filtered, hasData], () => {
+watch([shown, filtered, hasData, where], () => {
   const { footer } = props.options;
   if (!hasData.value) { footer.secondary(null); return; }
+  const character = where.value.owner;
   footer.secondary([
     ...(filtered.value ? [{ label: `Copy ${shown.value.length} shown as JSON`, disabled: shown.value.length === 0, run: () => copy("shown") }] : []),
     { label: "Copy all as JSON", run: () => copy("all") },
+    ...(character === null ? [] : [{ label: "Remove this character…", destructive: true, run: () => host.askRemove(character, ownerName(character)) }]),
     { label: "Delete saved items…", destructive: true, run: () => host.askClear() },
   ]);
 }, { immediate: true });

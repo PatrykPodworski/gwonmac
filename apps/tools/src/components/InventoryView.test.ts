@@ -15,7 +15,7 @@ function view(input: Readonly<{ empty?: boolean; saving?: InventorySaving; resum
   const back = vi.fn();
   const remember = vi.fn();
   const host: InventoryViewHost = {
-    read: async () => inventoryFixture(input.empty ?? false), saving: () => input.saving ?? "on", turnOn: vi.fn(async () => {}), rarityBorders: () => true, askClear: vi.fn(),
+    read: async () => inventoryFixture(input.empty ?? false), saving: () => input.saving ?? "on", turnOn: vi.fn(async () => {}), rarityBorders: () => true, askClear: vi.fn(), askRemove: vi.fn(),
     characterNames: () => new Map([["monk", "Test Monk"], ["warrior", "Test Warrior"]]), copy: async (text) => { copied.push(text); },
     subscribe: (listener) => { notify = listener; return () => {}; }, ...input.host,
   };
@@ -353,6 +353,38 @@ describe("InventoryView", () => {
     const [shown, all] = page.copied.map((text) => JSON.parse(text) as { items: { name: string }[] });
     expect(shown!.items.map(({ name }) => name)).toEqual(["Salvage Kit"]);
     expect(all!.items).toHaveLength(75);
+  });
+
+  it("offers to remove the chosen character only", async () => {
+    let document = inventoryFixture(false);
+    const page = view({ host: { read: async () => document } });
+    await flushPromises();
+    const labels = () => page.actions.map(({ label }) => label);
+    expect(labels()).toEqual(["Copy all as JSON", "Delete saved items…"]);
+    const [owner, place] = page.wrapper.findAll("select");
+    await owner!.setValue("warrior");
+    expect(labels()).toEqual(["Copy 6 shown as JSON", "Copy all as JSON", "Remove this character…", "Delete saved items…"]);
+    // The list of the shared storage belongs to no character.
+    await place!.setValue("storage");
+    expect(labels()).not.toContain("Remove this character…");
+    await place!.setValue("");
+    await owner!.setValue("monk");
+    await page.run("Remove this character…");
+    expect(page.host.askRemove).toHaveBeenCalledExactlyOnceWith("monk", "Test Monk");
+    expect(page.host.askClear).not.toHaveBeenCalled();
+    document = { ...document, characters: { warrior: document.characters.warrior! } };
+    page.notify();
+    await flushPromises();
+    expect((owner!.element as HTMLSelectElement).value).toBe("");
+    expect(page.labels()).toContain("Chaos Axe");
+    expect(labels()).toEqual(["Copy all as JSON", "Delete saved items…"]);
+  });
+
+  it("shows all characters when the remembered one was removed", async () => {
+    const page = view({ resume: { query: "", owner: "removed", place: null, type: null, rarities: [], requirements: [], attribute: null, group: "world", selected: null, scroll: 0 } });
+    await flushPromises();
+    expect((page.wrapper.findAll("select")[0]!.element as HTMLSelectElement).value).toBe("");
+    expect(page.labels()).toContain("Chaos Axe");
   });
 
   it("offers to turn saving on and to delete, and reads again after a save", async () => {
