@@ -245,6 +245,7 @@ export function mountHubFixture(target: HTMLElement) {
     let document = inventoryFixture(inventoryState === 'empty');
     createInventoryPage({ hub, recording: () => inventoryState === 'failing' || inventoryState === 'unavailable' ? inventoryState : 'on', load: async () => mountInventory, native: { ...window.gwNative, hubSettings,
       inventory: { get: async () => document, record: async () => {}, clear: async () => { record('INVENTORY.CLEAR'); document = inventoryFixture(true); },
+        remove: async (key: string) => { record('INVENTORY.REMOVE'); document = { ...document, characters: Object.fromEntries(Object.entries(document.characters).filter(([each]) => each !== key)) }; },
         copy: async (text: string) => { target.dataset.copied = text; } },
     } as Parameters<typeof createInventoryPage>[0]['native'] });
   }

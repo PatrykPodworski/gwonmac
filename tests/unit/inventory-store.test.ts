@@ -82,7 +82,7 @@ test("only loaded storage bags are replaced, and only by characters that share t
 test("a delete wins over a save that started before it, and takes the copies set aside", async (context) => {
   const { root, file, store } = await temporary(context);
   await writeFile(file, "broken");
-  const before = store.version(file);
+  const before = store.version(file, first);
   await store.get(file);
   assert.equal((await readdir(root)).length, 1);
   await store.clear(file);
@@ -91,10 +91,45 @@ test("a delete wins over a save that started before it, and takes the copies set
   await store.record(file, { ...world, storage: [] }, [item(1, "Kit")]);
   assert.deepEqual(await readdir(root), ["inventory.json"]);
   // Off and on again while a save was under way: its reading is from before.
-  const pending = store.version(file);
+  const pending = store.version(file, first);
   store.dropPending();
   await store.record(file, { ...world, storage: [] }, [item(1, "Axe")], pending);
   assert.deepEqual((await store.get(file)).characters[first]?.items.map(({ name }) => name), ["Kit"]);
+});
+
+test("removing a character keeps the storage and all others, and wins over its save that was under way", async (context) => {
+  const { file, store } = await temporary(context);
+  const saved = async () => {
+    const { storage, characters } = await store.get(file);
+    return [storage?.gold, storage?.items.map(({ name }) => name), Object.entries(characters).map(([key, { items }]) => [key, items.map(({ name }) => name)])];
+  };
+  await store.record(file, { ...world, gold: { character: 40, storage: 900 }, storage: [8] }, [item(1, "Kit"), item(8, "Sword")]);
+  await store.record(file, { ...world, characterKey: second, storage: [] }, [item(1, "Axe")]);
+  const removed = store.version(file, first);
+  const other = store.version(file, second);
+  await store.remove(file, first);
+  assert.deepEqual(await saved(), [900, ["Sword"], [[second, ["Axe"]]]]);
+
+  await store.record(file, { ...world, storage: [8] }, [item(1, "Kit"), item(8, "Bow")], removed);
+  assert.deepEqual(await saved(), [900, ["Sword"], [[second, ["Axe"]]]]);
+  // The save of another character that was under way is still written.
+  await store.record(file, { ...world, characterKey: second, storage: [] }, [item(1, "Staff")], other);
+  assert.deepEqual(await saved(), [900, ["Sword"], [[second, ["Staff"]]]]);
+  // Played again, the character is saved again.
+  await store.record(file, { ...world, storage: [] }, [item(1, "Kit")]);
+  assert.deepEqual((await saved())[2], [[second, ["Staff"]], [first, ["Kit"]]]);
+});
+
+test("a removed character frees its place", async (context) => {
+  const { file, store } = await temporary(context);
+  const key = (index: number) => travelCharacterKey(index.toString(16).padStart(16, "0"));
+  for (let index = 0; index < 64; index += 1) await store.record(file, { ...world, characterKey: key(index), storage: [] }, []);
+  const next = { ...world, characterKey: key(64), storage: [] };
+  await assert.rejects(store.record(file, next, []), /saved character limit/u);
+  await store.remove(file, key(7));
+  await store.record(file, next, []);
+  const keys = Object.keys((await store.get(file)).characters);
+  assert.deepEqual([keys.length, keys.includes(key(7)), keys.includes(key(64))], [64, false, true]);
 });
 
 test("a save that the reader would refuse keeps the saved file", async (context) => {

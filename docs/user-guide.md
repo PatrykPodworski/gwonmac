@@ -166,7 +166,10 @@ clipboard as JSON for a spreadsheet or an AI assistant. The copy includes
 character names; the saved file does not. Turning Inventory off stops saving and
 keeps the saved items. After a Guild Wars update the page can say that your items
 cannot be read yet; the saved items stay usable. **Delete saved items…** in **Actions**
-removes them after a confirmation.
+removes them after a confirmation. To remove only one character, such as one you
+deleted in Guild Wars, choose it in the filter, then **Remove this character…** in
+**Actions**. The storage and all other characters stay. If you play the character
+again while Inventory is on, it is saved again.
 Use one gwonmac account profile for each Guild Wars account. Inventory cannot tell
 two Guild Wars accounts in one profile apart: it mixes their characters and gold,
 and the storage of one replaces the storage of the other.

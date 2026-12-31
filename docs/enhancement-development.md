@@ -77,7 +77,9 @@ Current integrated features are:
   storage bags that the game had loaded are replaced. When a game file fails to
   load, the save is refused and tried again. After a minute without a save the
   page says so; it also does when the items, or the character's Accord, stay
-  unreadable for that long. A delete wins over a save that started before it.
+  unreadable for that long. A delete, of everything or of one character, wins
+  over a save that started before it. No character is removed automatically,
+  because one profile can hold two Guild Wars accounts.
   Closing the window drops a change from the last two seconds.
   It moves, sells and changes nothing. Off by default. Command-I and `/inv` open
   the page. `/inv` and `/trade` share one native gate, with a bit for each page.

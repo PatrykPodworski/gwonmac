@@ -32,8 +32,8 @@ export function createInventoryPage(input: Readonly<{
   load(): Promise<Mount>;
   /** Whether new items reach the saved file while the setting is on. */
   recording(): Exclude<InventorySaving, "off">;
-  /** The player deletes the saved items: a reading from before must not bring them back. */
-  onClear?(): void;
+  /** The player deletes the saved items of one character, or all: a reading from before must not bring them back. */
+  onForget?(characterKey?: string): void;
 }>) {
   const { hub, native } = input;
   const listeners = new Set<() => void>();
@@ -49,9 +49,9 @@ export function createInventoryPage(input: Readonly<{
   let mount: Mount | null = null;
   let disposed = false;
 
-  const checkData = () => {
+  const checkData = (): Promise<void> => {
     const request = ++reading;
-    void native.inventory.get().then((document) => {
+    return native.inventory.get().then((document) => {
       if (disposed || request !== reading) return;
       tiles = inventoryTiles(document);
       keys = Object.keys(document.characters);
@@ -60,34 +60,47 @@ export function createInventoryPage(input: Readonly<{
     }, () => { /* The page itself reports a file that cannot be read. */ });
   };
 
-  function confirmClear() {
-    hub.showView("Delete saved items?", (target, back, footer) => {
+  function confirm(ask: Readonly<{ title: string; question: string; consequence: string; label: string; receipt: string; run(): Promise<void> }>) {
+    hub.showView(ask.title, (target, back, footer) => {
       const page = target.ownerDocument.createElement("section");
       page.className = "hub-detail hub-confirm";
       page.tabIndex = 0;
       const question = target.ownerDocument.createElement("h2");
-      question.textContent = "Delete the saved items of this account?";
-      page.setAttribute("aria-label", question.textContent);
+      question.textContent = ask.question;
+      page.setAttribute("aria-label", ask.question);
       const consequence = target.ownerDocument.createElement("p");
-      consequence.textContent = saving() === "on"
-        ? "The list of every character and the storage goes from this Mac. Your items in Guild Wars stay. Saving stays on, so each character comes back when its items change or when you log in with it again."
-        : "The list of every character and the storage goes from this Mac. Your items in Guild Wars stay.";
+      consequence.textContent = ask.consequence;
       page.append(question, consequence);
       target.append(page);
-      footer.primary({ label: "Delete saved items", destructive: true, armed: true, run: async (task) => {
-        input.onClear?.();
-        await native.inventory.clear();
-        reading += 1;
-        tiles = [];
-        hasData = false;
-        refresh();
-        const receipt = "Deleted the saved items.";
-        if (task.live()) { back(); hub.notify(receipt); } else task.done(receipt);
+      footer.primary({ label: ask.label, destructive: true, armed: true, run: async (task) => {
+        await ask.run();
+        await checkData();
+        if (task.live()) { back(); hub.notify(ask.receipt); } else task.done(ask.receipt);
       } });
       footer.secondary({ label: "Keep", run: back });
       return () => page.remove();
     });
   }
+  const confirmClear = () => confirm({
+    title: "Delete saved items?", question: "Delete the saved items of this account?",
+    consequence: `The list of every character and the storage goes from this Mac. Your items in Guild Wars stay.${
+      saving() === "on" ? " Saving stays on, so each character comes back when its items change or when you log in with it again." : ""}`,
+    label: "Delete saved items", receipt: "Deleted the saved items.",
+    async run() {
+      input.onForget?.();
+      await native.inventory.clear();
+    },
+  });
+  const confirmRemove = (characterKey: string, name: string) => confirm({
+    title: "Remove this character?", question: `Remove ${name} from Inventory?`,
+    consequence: `The saved items and gold of ${name} go from this Mac. The saved storage, your other characters and your items in Guild Wars stay.${
+      saving() === "on" ? " Saving stays on, so the character comes back when its items change or when you log in with it again." : ""}`,
+    label: "Remove character", receipt: `Removed ${name}.`,
+    async run() {
+      input.onForget?.(characterKey);
+      await native.inventory.remove(characterKey);
+    },
+  });
 
   const names = () => {
     const list = window.gwCharacterList?.state;
@@ -99,6 +112,7 @@ export function createInventoryPage(input: Readonly<{
     turnOn: () => native.hubSettings.update({ kind: "tool", tool: "inventory", enabled: true }),
     rarityBorders: () => window.gwToolsSettings?.().inventoryRarityBorders ?? true,
     askClear: confirmClear,
+    askRemove: confirmRemove,
     characterNames: names,
     copy: (text) => native.inventory.copy(text),
     subscribe(listener) {
@@ -190,7 +204,7 @@ export function createInventoryPage(input: Readonly<{
   const source: HubSource = {
     lookup: (id) => id === "inventory" && reachable() ? row() : undefined,
     search: (query) => !reachable() ? [] : parseHubQuery(query).scope === "item" ? itemRows(query) : matchHubRows([row()], query),
-    setVisible(visible) { if (visible && toolsOn()) checkData(); },
+    setVisible(visible) { if (visible && toolsOn()) void checkData(); },
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
   };
   const onCommand = (event: Event) => {
@@ -203,7 +217,7 @@ export function createInventoryPage(input: Readonly<{
   window.addEventListener("gw:tools-settings", refresh);
   return Object.freeze({
     /** New items are on disk: an open page reads them. */
-    recorded() { checkData(); },
+    recorded() { void checkData(); },
     dispose() {
       disposed = true;
       window.removeEventListener("gw:tools-settings", refresh);
@@ -221,10 +235,10 @@ let mounted: InventoryPage | null = null;
  * it, and so do the Tools that run without one. Null without a Hub, or when the
  * page is there already.
  */
-export function mountInventoryPage(recording: () => Exclude<InventorySaving, "off">, onClear = () => {}): InventoryPage | null {
+export function mountInventoryPage(recording: () => Exclude<InventorySaving, "off">, onForget: (characterKey?: string) => void = () => {}): InventoryPage | null {
   const hub = window.gwHub;
   if (!hub || mounted) return null;
-  const page = createInventoryPage({ hub, native: requireToolsApi(), recording, onClear, load: async () => {
+  const page = createInventoryPage({ hub, native: requireToolsApi(), recording, onForget, load: async () => {
     ensureToolsStylesheet(document);
     const specifier = "./tools/tools-app.js";
     return (await import(specifier) as EmbeddedToolsBundle<HTMLElement>).mountInventory;

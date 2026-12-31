@@ -753,7 +753,7 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
   // Saved items stay usable when this client's items cannot be read.
   inventoryPage = prepare(() => mountInventoryPage(() =>
     !inventory.available ? "unavailable" : inventoryRecorder?.failing() ? "failing" : "on",
-  () => inventoryRecorder?.forget()));
+  characterKey => inventoryRecorder?.forget(characterKey)));
   if (inventoryPage && inventory.available) {
     const { recorded } = inventoryPage;
     const native = requireToolsApi();
