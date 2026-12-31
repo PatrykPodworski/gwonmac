@@ -385,7 +385,7 @@ export function inventoryJson(
   const savedAt = JSON.stringify(Object.fromEntries([...owners].map((owner) => [ownerName(owner), seenAt(owner)])));
   const money = JSON.stringify({ total: goldTotal(gold), places: Object.fromEntries(gold.map(({ owner, amount }) => [ownerName(owner), amount])) });
   const lines = tiles.map(({ item, quantity, group, places }) => JSON.stringify({
-    name: item.name, quantity, type: itemTypeName(item.type), rarity: item.rarity, details: detailsText(item) || null,
+    name: item.name, quantity, type: itemTypeName(item.type), rarity: item.rarity === "enhance" ? "magical" : item.rarity, details: detailsText(item) || null,
     profession: professionName(item.profession), valueEach: item.value, customized: item.customized,
     ...(group === "world" ? {} : { group: ITEM_GROUP_NAMES[group] }),
     places: places.map((place) => ({ owner: ownerName(place.owner), location: bagName(place.bag), slot: place.slot + 1, quantity: place.quantity })),

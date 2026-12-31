@@ -110,6 +110,14 @@ describe("Inventory tiles", () => {
     assert.throws(() => parseInventoryCopy(""));
     assert.throws(() => parseInventoryCopy({}));
   });
+
+  it("copies the saved enhance rarity as magical and keeps an unknown one null", () => {
+    const saved = parseInventoryDocument({ ...document, characters: {}, storage: { ...document.storage, items: [
+      item({ name: "Blue Shield", type: 24, rarity: "enhance" }), item({ slot: 1, name: "Odd Trophy", type: 30, rarity: null }),
+    ] } });
+    const copied = JSON.parse(inventoryJson(inventoryTiles(saved), [], saved, ownerName)) as { items: { name: string; rarity: string | null }[] };
+    assert.deepEqual(copied.items.map(({ name, rarity }) => [name, rarity]), [["Blue Shield", "magical"], ["Odd Trophy", null]]);
+  });
 });
 
 describe("Inventory input", () => {

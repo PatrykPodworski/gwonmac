@@ -49,19 +49,29 @@ describe("InventoryView", () => {
     await owner!.setValue("");
     await page.wrapper.get("input").setValue("");
     const type = page.wrapper.findAll("select")[2]!;
-    const rarity = (id: string) => page.wrapper.get(`.inventory-rarities [data-rarity=${id}]`).trigger("click");
+    const rarity = (name: string) => page.wrapper.findAll(".inventory-rarities button").find((button) => button.text() === name)!.trigger("click");
     await type.setValue("weapon");
-    await rarity("rare");
-    await rarity("unique");
+    await rarity("Rare");
+    await rarity("Unique");
     expect(page.labels()).toEqual(["Zodiac Sword of Fortitude", "Bo Staff of Healing"]);
-    await rarity("rare");
+    await rarity("Rare");
     expect(page.labels()).toEqual(["Bo Staff of Healing"]);
-    await rarity("unique");
+    await rarity("Unique");
     await type.setValue("27");
     expect(page.labels()).toEqual(["Zodiac Sword of Fortitude"]);
     await page.wrapper.get("input").setValue("no such item");
     expect(page.wrapper.text()).toContain("No match");
     expect(page.actions[0]).toMatchObject({ label: "Copy 0 shown as JSON", disabled: true });
+  });
+
+  it("names each rarity and keeps its colour", async () => {
+    const page = view();
+    await flushPromises();
+    const buttons = page.wrapper.findAll(".inventory-rarities button");
+    expect(buttons.map((button) => [button.text(), button.attributes("data-rarity")])).toEqual([
+      ["Common", "common"], ["Magical", "enhance"], ["Uncommon", "uncommon"], ["Rare", "rare"], ["Unique", "unique"]]);
+    await buttons[1]!.trigger("click");
+    expect(page.labels()).toEqual(["A Shield Whose Very Long Name Does Not Fit On One Line"]);
   });
 
   it("resets every filter at once and keeps the search", async () => {
