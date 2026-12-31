@@ -23,9 +23,6 @@ const TRAIT_QUEST: u32 = 0x2;
 const TRAIT_BOSS: u32 = 0x400;
 /// GWToolbox++ darkens an enemy at or below this share of its health.
 const HURT_HEALTH: f32 = 0.9;
-/// Creature numbers of the spirits whose area GWToolbox++ draws by default:
-/// Edge of Extinction, Quickening Zephyr and Winnowing.
-const AREA_SPIRITS: [u32; 3] = [2_927, 2_937, 2_926];
 
 /// One class record of a non-player character, and the tag of its number.
 const CLASS_BYTES: u32 = 0x30;
@@ -155,13 +152,11 @@ unsafe fn read_agent(layout: Layout, table: &Table, id: u32) -> Option<AgentReco
             }
             let own = word(layout.agent_profession & !3)? >> ((layout.agent_profession & 3) * 8) & 0xff;
             let profession = if own != 0 { own } else { class_profession };
-            let spirit = AREA_SPIRITS.iter().position(|known| !player && *known == creature);
             side | bit(word(layout.agent_status)? & STATUS_DEAD != 0, AGENT_DEAD)
                 | bit(player, AGENT_PLAYER)
                 | bit(traits & TRAIT_BOSS != 0, AGENT_BOSS)
                 | bit(traits & TRAIT_QUEST != 0, AGENT_QUEST)
                 | bit(float(layout.agent_health)? <= HURT_HEALTH, AGENT_HURT)
-                | spirit.map_or(0, |index| (index as u32 + 1) << AGENT_SPIRIT_SHIFT)
                 | if profession <= PROFESSIONS { profession << AGENT_PROFESSION_SHIFT } else { 0 }
         },
         ITEM_AGENT_TYPE => AGENT_ITEM,

@@ -49,8 +49,6 @@ export type MinimapScene = Readonly<{
   aggro: Readonly<{ x: number; y: number; radius: number }>;
   rings: readonly Readonly<{ x: number; y: number; radius: number; color: string; opacity: number }>[];
   lines: readonly MinimapLine[];
-  /** Areas of spirits, stronger toward the edge. */
-  areas: readonly Readonly<{ x: number; y: number; radius: number; color: string }>[];
   dots: readonly MinimapDot[];
   /** `wave` goes from 0 to 1 while the ring grows to `reach`. */
   pings: readonly Readonly<{ x: number; y: number; size: number; reach: number; wave: number; color: string }>[];
@@ -95,7 +93,6 @@ const MIN_RADIUS = 1.5;
 const DEFAULT_MARK_SCALE = 0.85;
 const COMPASS_UNITS = 5_000;
 const EARSHOT_UNITS = 1_012;
-const AREA_UNITS = 3_500;
 const CROSS_UNITS = 150;
 const RETURN_DELAY_MS = 1_000;
 /** World units between a Control-click and the character it selects. */
@@ -103,9 +100,6 @@ const SELECT_UNITS = 600;
 const PING_UNITS = 192;
 const PING_REACH_UNITS = 1_000;
 const DRAWING = "#ffffff";
-const AREA_COLORS = Object.freeze({
-  "edge-of-extinction": "#00ff00", "quickening-zephyr": "#0000ff", winnowing: "#00ffff",
-});
 /** Later layers draw above earlier ones: enemies cover allies, and players cover both. */
 const LAYERS = Object.keys(LOOKS) as (keyof typeof LOOKS)[];
 const TARGET_LAYER = LAYERS.length;
@@ -148,6 +142,10 @@ export function projectMinimap(input: Readonly<{
   ground: MinimapGroundPlace | null;
   shape: MinimapShape;
   letters: boolean;
+  /** The ring of the Compass range, when the minimap shows more. */
+  compassEdge: boolean;
+  /** The ring around a dead ally who is the target. */
+  resurrectRange: boolean;
   /** Percent of the normal mark size. */
   markSize: number;
   marks: MinimapMarks;
@@ -200,12 +198,6 @@ export function projectMinimap(input: Readonly<{
     shape: "tear", angle: angleOf(input.player.facing), target: false,
   }));
 
-  const areas = input.agents.flatMap((agent) => {
-    if (agent.spirit === null || agent.dead) return [];
-    const { right, down } = place(agent);
-    return [Object.freeze({ x: center + right, y: center + down, radius: AREA_UNITS * scale, color: AREA_COLORS[agent.spirit] })];
-  });
-
   let ground: MaskTransform | null = null;
   if (input.ground !== null) {
     const step = scale * input.ground.unitsPerPixel;
@@ -241,9 +233,9 @@ export function projectMinimap(input: Readonly<{
     if (range === undefined || range.units > input.range) return [];
     return [ring(selfX, selfY, range.units, compassRangeColor(range, input.theme), opacity / 100)];
   });
-  if (input.range > COMPASS_UNITS) rings.push(ring(selfX, selfY, COMPASS_UNITS, "#666611", 1));
+  if (input.compassEdge && input.range > COMPASS_UNITS) rings.push(ring(selfX, selfY, COMPASS_UNITS, "#666611", 1));
   // Enemies in this ring notice a character who resurrects the dead ally.
-  const fallen = visible.find(({ agent }) => agent.id === input.targetId && agent.kind === "ally" && agent.dead);
+  const fallen = !input.resurrectRange ? undefined : visible.find(({ agent }) => agent.id === input.targetId && agent.kind === "ally" && agent.dead);
   if (fallen !== undefined) rings.push(ring(fallen.x, fallen.y, EARSHOT_UNITS, "#d6d6d6", 0.4));
 
   const lines: MinimapLine[] = [];
@@ -275,7 +267,7 @@ export function projectMinimap(input: Readonly<{
 
   return Object.freeze({
     shape: input.shape, lines: Object.freeze(lines), letters: Object.freeze(letters),
-    center, radius, ground, aggro: Object.freeze({ x: selfX, y: selfY, radius: EARSHOT_UNITS * scale }), rings: Object.freeze(rings), areas: Object.freeze(areas), dots: Object.freeze(dots),
+    center, radius, ground, aggro: Object.freeze({ x: selfX, y: selfY, radius: EARSHOT_UNITS * scale }), rings: Object.freeze(rings), dots: Object.freeze(dots),
     pings: Object.freeze(pings),
     route: Object.freeze(route), objective, quests: Object.freeze([...others.values()].map(questMark)),
     cross: input.pan.x === 0 && input.pan.y === 0 ? null : CROSS_UNITS * scale,

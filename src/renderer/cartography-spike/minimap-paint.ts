@@ -113,15 +113,6 @@ export function paintMinimap(
   context.globalAlpha = 1;
   paintMarker(NORTH, () => at(scene.north.x, scene.north.y, scene.north.angle, radius, () => trace(context, NORTH_ARROW)));
 
-  for (const area of scene.areas) {
-    const fill = context.createRadialGradient(area.x, area.y, 0, area.x, area.y, area.radius);
-    fill.addColorStop(0, `${area.color}00`);
-    fill.addColorStop(1, `${area.color}32`);
-    context.fillStyle = fill;
-    circle(area.x, area.y, area.radius);
-    context.fill();
-  }
-
   if (scene.route.length > 1) {
     context.beginPath();
     for (const { x, y } of scene.route) context.lineTo(x, y);

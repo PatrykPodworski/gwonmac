@@ -95,6 +95,8 @@ export const SETTINGS: readonly SettingEntry[] = [
   { id: "minimapEnabled", section: "maps", label: "Minimap", detail: "A larger map of nearby characters in PvE areas.", keywords: "compass radar enemies dots" },
   { id: "minimapQuestPath", section: "maps", label: "Path to quest", detail: "Draw the way to your active quest on the minimap.", keywords: "minimap compass quest path route line objective" },
   { id: "minimapLetters", section: "maps", label: "Compass letters", detail: "Show N, E, S and W at the edge of the minimap.", keywords: "minimap compass north east south west letters" },
+  { id: "minimapCompassEdge", section: "maps", label: "Compass edge", detail: "Show how far the game Compass reaches when the minimap shows more.", keywords: "minimap compass circle ring range" },
+  { id: "minimapResurrectRange", section: "maps", label: "Resurrection range", detail: "Show which enemies can notice a resurrection of the dead ally you target.", keywords: "minimap dead ally revive resurrect aggro circle ring" },
   { id: "minimapAllQuests", section: "maps", label: "All quests", detail: "Mark every quest of your log on the minimap.", keywords: "minimap compass quest log markers stars" },
   { id: "minimapHideCompass", section: "maps", label: "Hide the game Compass", detail: "Hides the Compass window of the game while the minimap is on", keywords: "minimap compass hide window original" },
   { id: "minimapRotation", section: "maps", label: "Rotation", detail: "Turn the minimap with your camera, or keep north up.", keywords: "minimap compass north camera turn" },

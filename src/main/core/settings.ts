@@ -325,6 +325,8 @@ export function parseSettings(raw: unknown): AppSettings {
     "minimapHideCompass",
     "minimapAllQuests",
     "minimapLetters",
+    "minimapCompassEdge",
+    "minimapResurrectRange",
     "minimapQuestPath",
     "buildLibrary",
     "tradeChat",

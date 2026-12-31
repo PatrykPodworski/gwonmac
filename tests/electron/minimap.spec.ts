@@ -22,12 +22,12 @@ async function showMinimap(page: Page) {
     const content: Content = {
       direction: { x: 0, y: 1 }, player: { x: 0, y: 0, facing: { x: 0, y: 1 }, dead: false }, ranges: [], targetId: 2, objective: { x: -40_000, y: 0 },
       route: [{ x: 0, y: 0 }, { x: 0, y: -2_500 }, { x: -40_000, y: -2_500 }], theme: "color",
-      quests: [], shape: "circle", letters: true, markSize: 100,
+      quests: [], shape: "circle", letters: true, compassEdge: true, resurrectRange: true, markSize: 100,
       marks: { pings: [], strokes: [{ from: { x: 1_000, y: -3_500 }, to: { x: 3_000, y: -3_500 }, opacity: 1 }] },
       // Ground north of the player, with a slanted west side, and a separate place in the south-east.
       corners: Float32Array.of(-4_000, 5_000, 5_000, -1_000, 5_000, 0, 3_000, 4_000, -1_000, 3_000, 4_000, -2_000),
       agents: [{ id: 2, x: 2_500, y: 0, facing: { x: 1, y: 0 }, kind: "enemy", dead: false, player: false,
-        boss: false, quest: false, hurt: false, spirit: null, profession: null, model: 0 }],
+        boss: false, quest: false, hurt: false, profession: null, model: 0 }],
     };
     window.minimapShown = true;
     window.minimapSquare = false;

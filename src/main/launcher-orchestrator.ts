@@ -138,6 +138,8 @@ export class LauncherOrchestrator {
         minimapHideCompass: settings.minimapHideCompass,
         minimapAllQuests: settings.minimapAllQuests,
         minimapLetters: settings.minimapLetters,
+        minimapCompassEdge: settings.minimapCompassEdge,
+        minimapResurrectRange: settings.minimapResurrectRange,
         minimapQuestPath: settings.minimapQuestPath,
         minimapRotation: settings.minimapRotation,
         minimapShape: settings.minimapShape,

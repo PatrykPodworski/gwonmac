@@ -19,13 +19,10 @@ const MARKS = Object.freeze({ count: 7_480, slots: 7_484, limit: 16, bytes: 144,
 /** World units of one step on the Compass, as GWToolbox++ uses it. */
 const MARK_UNITS = 96;
 const STATE = Object.freeze({ dead: 1 << 8, player: 1 << 9, boss: 1 << 10, quest: 1 << 11, hurt: 1 << 12 });
-const SPIRIT_SHIFT = 16;
 const PROFESSION_SHIFT = 24;
 const PROFESSIONS = 10;
-const KNOWN_STATE = 0xff | 0xf << PROFESSION_SHIFT | STATE.dead | STATE.player | STATE.boss | STATE.quest | STATE.hurt | 0xff << SPIRIT_SHIFT;
+const KNOWN_STATE = 0xff | 0xf << PROFESSION_SHIFT | STATE.dead | STATE.player | STATE.boss | STATE.quest | STATE.hurt;
 const KINDS = Object.freeze(["ally", "neutral", "enemy", "spirit", "minion", "npc", "item", "gadget"] as const);
-/** Spirits that change the rules of a whole area. */
-const AREA_SPIRITS = Object.freeze([null, "edge-of-extinction", "quickening-zephyr", "winnowing"] as const);
 const POSITION_LIMIT = 1_000_000;
 
 type Direction = Readonly<{ x: number; y: number }>;
@@ -43,7 +40,6 @@ export type NearbyAgent = Readonly<{
   quest: boolean;
   /** At or below 90% health. */
   hurt: boolean;
-  spirit: (typeof AREA_SPIRITS)[number];
   /** From 1, Warrior, to 10, Dervish. */
   profession: number | null;
   /** The creature number; zero for a player or a thing. */
@@ -115,15 +111,14 @@ export function readCompanionAgents(buffer: ArrayBuffer, pointer: number): Nearb
     const at = RECORDS_AT + index * RECORD_BYTES;
     const state = view.getUint32(at + 4, true);
     const kind = KINDS[(state & 0xff) - 1];
-    const spirit = AREA_SPIRITS[state >>> SPIRIT_SHIFT & 0xff];
     const profession = state >>> PROFESSION_SHIFT;
     const facing = point(at + 16);
     const x = view.getFloat32(at + 8, true);
     const y = view.getFloat32(at + 12, true);
-    if (kind === undefined || spirit === undefined || (state & ~KNOWN_STATE) !== 0 || profession > PROFESSIONS
+    if (kind === undefined || (state & ~KNOWN_STATE) !== 0 || profession > PROFESSIONS
       || !validDirection(facing) || !validPosition(x) || !validPosition(y)) return waiting("snapshot");
     agents.push(Object.freeze({
-      id: view.getUint32(at, true), x, y, facing, kind, spirit,
+      id: view.getUint32(at, true), x, y, facing, kind,
       profession: profession === 0 ? null : profession, model: view.getUint32(at + 24, true),
       dead: (state & STATE.dead) !== 0, player: (state & STATE.player) !== 0, boss: (state & STATE.boss) !== 0,
       quest: (state & STATE.quest) !== 0, hurt: (state & STATE.hurt) !== 0,

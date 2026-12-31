@@ -449,6 +449,8 @@ const candidateSettingsDomains = Array.from(
       minimapHideCompass: cycle(booleanValues, index + 1),
       minimapAllQuests: cycle(booleanValues, index + 1),
       minimapLetters: cycle(booleanValues, index + 1),
+      minimapCompassEdge: cycle(booleanValues, index + 1),
+      minimapResurrectRange: cycle(booleanValues, index + 1),
       minimapQuestPath: cycle(booleanValues, index + 1),
       minimapRotation: cycle(MINIMAP_ROTATIONS, index),
       minimapShape: cycle(MINIMAP_SHAPES, index + 1),

@@ -42,6 +42,8 @@ export type MinimapContent = Readonly<{
   theme: CompassRangeTheme;
   shape: MinimapShape;
   letters: boolean;
+  compassEdge: boolean;
+  resurrectRange: boolean;
   markSize: number;
   marks: MinimapMarks;
   /** Pathing trapezoids of this map; the same array while the map does not change. */
@@ -361,7 +363,7 @@ export function createMinimapOverlay(
       const scene = projectMinimap({
         size, range: current()!.range, direction: content.direction, player: content.player, pan,
         agents: content.agents, targetId: content.targetId, objective: content.objective, route: content.route, quests: content.quests, ranges: content.ranges, theme: content.theme,
-        ground, shape: content.shape, letters: content.letters, markSize: content.markSize, marks: content.marks,
+        ground, shape: content.shape, letters: content.letters, compassEdge: content.compassEdge, resurrectRange: content.resurrectRange, markSize: content.markSize, marks: content.marks,
       });
       if (scene === null) { hide(); return; }
       const dpr = view.devicePixelRatio;

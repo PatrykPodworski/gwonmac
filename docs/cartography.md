@@ -263,7 +263,7 @@ drag to move, pull the corner to resize, then select the lock. The box keeps its
 
 The companion kernel publishes at most 256 agents, characters first. Each has a
 position, a facing, a kind, and state bits: dead, player, boss, quest giver, and
-90% health or less. Three area spirits have a number. A character also has its profession, and a
+90% health or less. A character also has its profession, and a
 non-player its creature number. The kernel skips a character that the game's own target filter hides.
 It also publishes at most 32 markers of other quests, and the last 16 pings and drawing parts. It never publishes a name, a
 health value, or a pointer. It publishes only in PvE with a known player. A map load, a PvP map, a
@@ -280,12 +280,11 @@ are proved from thirteen official functions; a changed function withdraws only
 | Olive, small teal, blue | Spirit or pet, minion, neutral creature |
 | Black, faint green | Dead enemy, dead friend |
 | Small blue squares | Items and gadgets |
-| Large colored circle | Edge of Extinction, Quickening Zephyr, or Winnowing |
 | Orange arrow at the edge | North |
 
 A pale disc of 1,012 units around you, as on the Compass, shows where enemies notice you. Characters are at
-least 5 pixels in radius at the normal size. A ring of 5,000 units shows the Compass edge when the range is larger. A dead ally
-as the target has a ring that shows which enemies can notice a resurrection.
+least 4.25 pixels in radius at the normal size. **Compass edge** is a ring of 5,000 units and shows
+only when the range is larger. **Resurrection range** is a ring around a dead ally who is the target: enemies in it can notice a resurrection.
 
 Pings and drawings of the party on the Compass also show on the minimap. A ping is a red spot with a
 growing ring for three seconds. A drawing is a white line for five seconds. A ping outside the range

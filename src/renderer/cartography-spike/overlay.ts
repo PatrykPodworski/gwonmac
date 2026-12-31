@@ -716,6 +716,8 @@ export function mountCartographyOverlay(options: Readonly<{
         targetId: targetOn(agents.mapId),
         shape: settings.minimapShape,
         letters: settings.minimapLetters,
+        compassEdge: settings.minimapCompassEdge,
+        resurrectRange: settings.minimapResurrectRange,
         markSize: settings.minimapMarkSize,
         objective: agents.objective,
         route: settings.minimapQuestPath && instance.status === "ready" && instance.epoch.mapId === agents.mapId && minimapCorners !== null

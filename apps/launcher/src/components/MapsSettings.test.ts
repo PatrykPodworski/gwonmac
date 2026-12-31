@@ -86,6 +86,10 @@ describe("Maps settings", () => {
     expect(save).toHaveBeenLastCalledWith({ minimapQuestPath: false });
     await wrapper.get('[aria-label="Minimap compass letters"]').setValue(false);
     expect(save).toHaveBeenLastCalledWith({ minimapLetters: false });
+    await wrapper.get('[aria-label="Minimap Compass edge"]').setValue(false);
+    expect(save).toHaveBeenLastCalledWith({ minimapCompassEdge: false });
+    await wrapper.get('[aria-label="Minimap resurrection range"]').setValue(false);
+    expect(save).toHaveBeenLastCalledWith({ minimapResurrectRange: false });
     await wrapper.get('[aria-label="Minimap all quests"]').setValue(true);
     expect(save).toHaveBeenLastCalledWith({ minimapAllQuests: true });
     await wrapper.get('[aria-label="Minimap hide the game Compass"]').setValue(false);

@@ -6,13 +6,13 @@ import type { NearbyAgent } from "../../src/renderer/companion-agent-snapshot.js
 
 const agent = (value: Partial<NearbyAgent>): NearbyAgent =>
   ({ id: 1, x: 0, y: 0, facing: { x: 1, y: 0 }, kind: "enemy", dead: false, player: false,
-    boss: false, quest: false, hurt: false, spirit: null, profession: null, model: 0, ...value });
+    boss: false, quest: false, hurt: false, profession: null, model: 0, ...value });
 const player = { x: 5_000, y: -3_000, facing: { x: 0, y: 1 }, dead: false };
 type Input = Parameters<typeof projectMinimap>[0];
 /** 200 px wide with a 1,000 unit radius: 10 world units per pixel. */
 const scene = (value: Partial<Input>) => projectMinimap({
   size: 200, range: 1_000, direction: { x: 0, y: 1 }, player,
-  pan: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, route: null, quests: [], ranges: [], theme: "color", ground: null, shape: "circle", letters: false, markSize: 100, marks: { pings: [], strokes: [] }, ...value,
+  pan: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, route: null, quests: [], ranges: [], theme: "color", ground: null, shape: "circle", letters: false, compassEdge: true, resurrectRange: true, markSize: 100, marks: { pings: [], strokes: [] }, ...value,
 })!;
 /** The last dot is always the player. */
 const dotsOf = (value: Partial<Input>) => scene(value).dots.slice(0, -1);
@@ -76,18 +76,14 @@ test("the north marker sits on the edge to the north", () => {
   assert.deepEqual(north({ x: 1, y: 0 }), [0, 100, -90]);
 });
 
-test("a living area spirit shows its area even from outside the range", () => {
-  const spirit = agent({ x: 7_000, y: -3_000, spirit: "winnowing" });
-  assert.deepEqual(scene({ agents: [spirit, agent({ ...spirit, dead: true }), agent({})] }).areas,
-    [{ x: 300, y: 100, radius: 350, color: "#00ffff" }]);
-});
-
 test("the Compass edge shows at far zoom and a dead ally target shows who may notice", () => {
   const fallen = agent({ id: 8, x: 5_500, y: -3_000, kind: "ally", dead: true });
   assert.deepEqual(scene({ range: 10_000 }).rings, [{ x: 100, y: 100, radius: 50, color: "#666611", opacity: 1 }]);
   assert.deepEqual(scene({ agents: [fallen], targetId: 8 }).rings,
     [{ x: 150, y: 100, radius: 101.2, color: "#d6d6d6", opacity: 0.4 }]);
   assert.deepEqual(scene({ agents: [{ ...fallen, dead: false }], targetId: 8 }).rings, []);
+  assert.deepEqual(scene({ range: 10_000, compassEdge: false }).rings, []);
+  assert.deepEqual(scene({ agents: [fallen], targetId: 8, resurrectRange: false }).rings, []);
 });
 
 test("the ground and agents share one position in both rotations", () => {
@@ -128,7 +124,7 @@ test("the edge arrow matches a live Compass reading", () => {
   // 2026-12-29: the native arrow stood at (0.76, -0.65) from the Compass center.
   const { x, y } = projectMinimap({
     size: 200, range: 5_000, direction: { x: -0.75199, y: -0.65561 }, player: { ...player, x: 9_248, y: 12_379 },
-    pan: { x: 0, y: 0 }, objective: { x: -23_172, y: 17_315 }, targetId: null, route: null, quests: [], agents: [], ranges: [], theme: "color", ground: null, shape: "circle", letters: false, markSize: 100, marks: { pings: [], strokes: [] },
+    pan: { x: 0, y: 0 }, objective: { x: -23_172, y: 17_315 }, targetId: null, route: null, quests: [], agents: [], ranges: [], theme: "color", ground: null, shape: "circle", letters: false, compassEdge: true, resurrectRange: true, markSize: 100, marks: { pings: [], strokes: [] },
   })!.objective!;
   assert.deepEqual([Math.round((x - 100) / 0.95), Math.round((y - 100) / 0.95)], [76, -65]);
 });
@@ -143,7 +139,7 @@ test("range rings scale with the minimap and leave when they no longer fit", () 
 });
 
 test("invalid geometry draws nothing", () => {
-  assert.equal(projectMinimap({ size: 200, range: 1_000, direction: { x: 0, y: 0 }, player, pan: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, route: null, quests: [], ranges: [], theme: "color", ground: null, shape: "circle", letters: false, markSize: 100, marks: { pings: [], strokes: [] } }), null);
+  assert.equal(projectMinimap({ size: 200, range: 1_000, direction: { x: 0, y: 0 }, player, pan: { x: 0, y: 0 }, agents: [], targetId: null, objective: null, route: null, quests: [], ranges: [], theme: "color", ground: null, shape: "circle", letters: false, compassEdge: true, resurrectRange: true, markSize: 100, marks: { pings: [], strokes: [] } }), null);
   assert.deepEqual(dotsOf({}), []);
 });
 

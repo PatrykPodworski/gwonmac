@@ -45,11 +45,11 @@ function publication(fields: Fields = {}): ArrayBuffer {
 }
 
 test("a complete publication decodes the player and each agent", () => {
-  assert.deepEqual(readCompanionAgents(publication({ flags: 5, state: 1 | 1 << 8 | 1 << 9 | 1 << 10 | 2 << 16 | 6 << 24, quests: 1 }), POINTER), {
+  assert.deepEqual(readCompanionAgents(publication({ flags: 5, state: 1 | 1 << 8 | 1 << 9 | 1 << 10 | 6 << 24, quests: 1 }), POINTER), {
     status: "ready", sequence: 4, mapId: 81, player: { x: 100, y: -200, facing: { x: 0, y: -1 }, dead: true }, objective: null, quests: [{ x: 5, y: 6 }], truncated: true,
     agents: [{
       id: 7, x: 12.5, y: -3, facing: { x: -0.5, y: 0.5 }, kind: "ally",
-      dead: true, player: true, boss: true, quest: false, hurt: false, spirit: "quickening-zephyr", profession: 6, model: 1_234,
+      dead: true, player: true, boss: true, quest: false, hurt: false, profession: 6, model: 1_234,
     }],
     marks: [],
   });
@@ -89,7 +89,7 @@ test("a torn, foreign or invalid publication shows no agent", () => {
     ["too many agents", { count: 257 }, "snapshot"],
     ["ready without a map", { mapId: 0 }, "snapshot"],
     ["unknown kind", { state: 9 }, "snapshot"],
-    ["unknown spirit", { state: 4 | 4 << 16 }, "snapshot"],
+    ["unknown state byte", { state: 4 | 1 << 16 }, "snapshot"],
     ["unknown profession", { state: 3 | 11 << 24 }, "snapshot"],
     ["too many quests", { quests: 33 }, "snapshot"],
     ["quest is not a place", { quests: 1, questX: Infinity }, "snapshot"],

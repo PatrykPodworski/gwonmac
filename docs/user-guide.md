@@ -216,7 +216,7 @@ point of a mark shows where the character looks. Bosses are larger, and quest
 givers are stars. Choose whether it turns with your camera or keeps north up.
 Scroll over it to zoom, or hold Shift and drag to look around. Hold Control and click a mark to select it as your target. A yellow border marks your target, and a green star or edge
 arrow marks your active quest. **Path to quest** draws the way to it when it is on
-this map. A pale circle shows where enemies notice you. The minimap fades out while the World Map is open.
+this map. A pale circle shows where enemies notice you. **Compass edge** shows how far the game's Compass reaches when you zoom out further. **Resurrection range** shows which enemies can notice a resurrection of the dead ally you target. The minimap fades out while the World Map is open.
 The minimap can also be square, and **Mark size** changes the size of the marks.
 Select **Adjust position and size** to drag it or pull its corner.
 Select its lock when you are done. The game's Compass is hidden while the minimap is

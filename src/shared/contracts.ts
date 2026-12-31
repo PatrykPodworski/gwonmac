@@ -442,6 +442,8 @@ export interface AppSettings {
   minimapHideCompass: boolean;
   minimapAllQuests: boolean;
   minimapLetters: boolean;
+  minimapCompassEdge: boolean;
+  minimapResurrectRange: boolean;
   minimapQuestPath: boolean;
   minimapRotation: MinimapRotation;
   minimapShape: MinimapShape;
@@ -664,6 +666,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   minimapHideCompass: true,
   minimapAllQuests: false,
   minimapLetters: true,
+  minimapCompassEdge: true,
+  minimapResurrectRange: true,
   minimapQuestPath: true,
   minimapRotation: "camera",
   minimapShape: "circle",

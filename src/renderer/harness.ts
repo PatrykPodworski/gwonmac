@@ -576,6 +576,8 @@ window.gwToolsSettings = () => Object.freeze({
   minimapHideCompass: appSettings?.minimapHideCompass ?? true,
   minimapAllQuests: appSettings?.minimapAllQuests ?? false,
   minimapLetters: appSettings?.minimapLetters ?? true,
+  minimapCompassEdge: appSettings?.minimapCompassEdge ?? true,
+  minimapResurrectRange: appSettings?.minimapResurrectRange ?? true,
   minimapQuestPath: appSettings?.minimapQuestPath ?? true,
   minimapRotation: appSettings?.minimapRotation ?? "camera",
   minimapShape: appSettings?.minimapShape ?? "circle",

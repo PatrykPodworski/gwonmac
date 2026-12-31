@@ -77,24 +77,19 @@ test("nearby agents carry their side, life, player flag and position", async () 
   ]);
 });
 
-test("facing, boss glow, quest marker, lost health and area spirits are copied", async () => {
+test("facing, boss glow, quest marker and lost health are copied", async () => {
   const { kernel, state } = await fixture([
     { ...SELF, facing: [0, -1], status: 0x10 },
     { id: 4, x: 1, y: 1, allegiance: 3, facing: [-0.6, 0.8], traits: 0xc00, health: 0.9 },
     { id: 5, x: 1, y: 1, allegiance: 6, traits: 0x2, health: 0.91 },
-    { id: 6, x: 1, y: 1, allegiance: 3, model: 2927 },
-    { id: 7, x: 1, y: 1, allegiance: 4, model: 2937 },
-    { id: 8, x: 1, y: 1, allegiance: 4, model: 2926 },
-    { id: 9, x: 1, y: 1, allegiance: 1, model: 2927, login: 5 },
     { id: 10, x: 1, y: 1, allegiance: 3, facing: [Number.NaN, 0] },
   ]);
   kernel.tick();
   const ready = state();
   if (ready.status !== "ready") return assert.fail(ready.reason);
   assert.deepEqual(ready.player, { x: 100, y: 200, facing: { x: 0, y: -1 }, dead: true });
-  assert.deepEqual(ready.agents.map(({ id, boss, quest, hurt, spirit }) => [id, boss, quest, hurt, spirit]), [
-    [4, true, false, true, null], [5, false, true, false, null], [6, false, false, false, "edge-of-extinction"],
-    [7, false, false, false, "quickening-zephyr"], [8, false, false, false, "winnowing"], [9, false, false, false, null],
+  assert.deepEqual(ready.agents.map(({ id, boss, quest, hurt }) => [id, boss, quest, hurt]), [
+    [4, true, false, true], [5, false, true, false],
   ]);
   const facing = ready.agents[0]!.facing;
   assert.deepEqual([facing.x.toFixed(2), facing.y.toFixed(2)], ["-0.60", "0.80"]);

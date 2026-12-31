@@ -136,7 +136,6 @@ pub(crate) const AGENT_QUEST: u32 = 1 << 11;
 pub(crate) const AGENT_HURT: u32 = 1 << 12;
 pub(crate) const AGENT_ITEM: u32 = 7;
 pub(crate) const AGENT_GADGET: u32 = 8;
-pub(crate) const AGENT_SPIRIT_SHIFT: u32 = 16;
 pub(crate) const AGENT_PROFESSION_SHIFT: u32 = 24;
 pub(crate) const QUEST_RECORDS: usize = 32;
 
@@ -667,9 +666,8 @@ pub(crate) struct ProgressSnapshot {
 }
 
 /// One agent. `state` holds the certified side (1-6), `AGENT_ITEM` or
-/// `AGENT_GADGET` in its low byte, then the `AGENT_*` bits, then the number of
-/// an area spirit and the profession. `facing` is the cosine and sine of its
-/// direction. `model` is the creature number, zero for a player or a thing.
+/// `AGENT_GADGET` in its low byte, then the `AGENT_*` bits, then the
+/// profession. `facing` is the cosine and sine of its direction. `model` is the creature number, zero for a player or a thing.
 #[derive(Clone, Copy)]
 #[repr(C)]
 pub(crate) struct AgentRecord {

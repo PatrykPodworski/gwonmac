@@ -123,10 +123,9 @@ export const COMPANION_KERNEL_DYLINK0 = Object.freeze([
   //               absorbs one word. Its rows go straight to host-owned memory.
   // 4728 -> 5192: the two skill-unlock bitsets grow from 70 to 128 words
   //               (+464), because a live character list held 76.
-  // 5192 -> 5260: nearby agents add ten certified layout words to the zero and
-  //               the live layout, a pointer, a sequence and three spirit
-  //               numbers; the linker repacks the rest. The snapshot is host-owned.
-  0x01, 0x05, 0x8c, 0x29, 0x03, 0x00, 0x00,
+  // 5192 -> 5244: nearby agents add ten certified layout words, a pointer and
+  //               a sequence; the linker repacks the rest. The snapshot is host-owned.
+  0x01, 0x05, 0xfc, 0x28, 0x03, 0x00, 0x00,
 ]);
 
 const WASM_PAGE_BYTES = 65_536;
