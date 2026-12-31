@@ -16,6 +16,7 @@ function view(input: Readonly<{ empty?: boolean; saving?: InventorySaving; resum
   const remember = vi.fn();
   const host: InventoryViewHost = {
     read: async () => inventoryFixture(input.empty ?? false), saving: () => input.saving ?? "on", turnOn: vi.fn(async () => {}), rarityBorders: () => true, askClear: vi.fn(), askRemove: vi.fn(),
+    currentCharacter: () => null, pickedGroup: () => null, pickGroup: vi.fn(),
     characterNames: () => new Map([["monk", "Test Monk"], ["warrior", "Test Warrior"]]), copy: async (text) => { copied.push(text); },
     subscribe: (listener) => { notify = listener; return () => {}; }, ...input.host,
   };
@@ -274,6 +275,102 @@ describe("InventoryView", () => {
     expect(page.wrapper.findAll("select")[1]!.findAll("option").map((option) => option.text())).toEqual(["Everywhere", "Bags", "Equipped"]);
     await page.wrapper.findAll(".ui-segment button")[2]!.trigger("click");
     expect(page.labels()).toEqual(["Fiery Dragon Sword", "Iron Ingots, 40"]);
+  });
+
+  /** The fixture and one more character, in Accord Pre-Searing. */
+  const everyWorld = () => {
+    const fixture = inventoryFixture(false);
+    return { ...fixture, characters: { ...fixture.characters, young: { ...fixture.characters.accord!, preSearing: true } } };
+  };
+  const world = ({ wrapper }: ReturnType<typeof view>) => wrapper.get(".ui-segment [aria-pressed=true]").text();
+
+  it("starts on the world of the current character", async () => {
+    for (const [character, name] of [["monk", "World"], ["0", "Pre-Searing"], ["accord", "Accord"], ["young", "Accord Pre-Searing"], ["not saved", "World"], [null, "World"]] as const) {
+      const page = view({ host: { read: async () => everyWorld(), currentCharacter: () => character } });
+      await flushPromises();
+      expect([character, world(page)]).toEqual([character, name]);
+      page.wrapper.unmount();
+    }
+  });
+
+  it("follows a switch to another character, without the filters of the old world", async () => {
+    let character = "monk";
+    const page = view({ host: { currentCharacter: () => character } });
+    await flushPromises();
+    const [owner, place] = page.wrapper.findAll("select");
+    const values = () => [owner!, place!].map((select) => (select.element as HTMLSelectElement).value);
+    await owner!.setValue("warrior");
+    await place!.setValue("carried");
+    character = "warrior";
+    page.notify();
+    await flushPromises();
+    expect([world(page), ...values()]).toEqual(["World", "warrior", "carried"]);
+    // Only the world has a storage.
+    await place!.setValue("storage");
+    character = "accord";
+    page.notify();
+    await flushPromises();
+    expect([world(page), ...values()]).toEqual(["Accord", "", ""]);
+    expect(page.labels()).toEqual(["Fiery Dragon Sword", "Iron Ingots, 40"]);
+  });
+
+  it("applies a requirement only in the worlds that offer it, through a switch and a removal of the current character", async () => {
+    let document = inventoryFixture(false);
+    let character = "monk";
+    const page = view({ host: { read: async () => document, currentCharacter: () => character } });
+    await flushPromises();
+    const select = (name: string) => page.wrapper.findAll("label").find((label) => label.find("span").exists() && label.get("span").text() === name)!.get("select");
+    const pressed = () => page.wrapper.findAll(".inventory-requirements [aria-pressed=true]").map((button) => button.text());
+    await select("Type").setValue("weapon");
+    await page.wrapper.findAll(".inventory-requirements button").find((button) => button.text() === "12")!.trigger("click");
+    await select("Attribute").setValue("Tactics");
+    expect(page.labels()).toEqual(["Tactics Shield 12"]);
+    character = "accord";
+    page.notify();
+    await flushPromises();
+    expect([world(page), pressed(), page.labels()]).toEqual(["Accord", [], ["Fiery Dragon Sword"]]);
+    await select("Character").setValue("accord");
+    await page.run("Remove this character…");
+    expect(page.host.askRemove).toHaveBeenCalledWith("accord", expect.any(String));
+    document = { ...document, characters: Object.fromEntries(Object.entries(document.characters).filter(([key]) => key !== "accord")) };
+    page.notify();
+    await flushPromises();
+    expect([world(page), (select("Character").element as HTMLSelectElement).value, pressed(), page.labels()]).toEqual(["World", "", ["12"], ["Tactics Shield 12"]]);
+    expect(page.actions.map(({ label }) => label)).not.toContain("Remove this character…");
+  });
+
+  it("moves to the world of a character when its first items are saved", async () => {
+    const { accord, ...others } = inventoryFixture(false).characters;
+    let characters: typeof others = others;
+    const page = view({ host: { currentCharacter: () => "accord", read: async () => ({ ...inventoryFixture(false), characters }) } });
+    await flushPromises();
+    expect(world(page)).toBe("World");
+    characters = { ...others, accord: accord! };
+    page.notify();
+    await flushPromises();
+    expect(world(page)).toBe("Accord");
+  });
+
+  it("puts the world the player picked before the character's, and an item from a search before both", async () => {
+    let picked: "pre-searing" | null = "pre-searing";
+    let character = "accord";
+    const host = { currentCharacter: () => character, pickedGroup: () => picked, pickGroup: vi.fn() };
+    const plain = view({ host });
+    await flushPromises();
+    expect(world(plain)).toBe("Pre-Searing");
+    await plain.wrapper.findAll(".ui-segment button")[0]!.trigger("click");
+    expect(host.pickGroup).toHaveBeenCalledWith("world");
+    plain.wrapper.unmount();
+    expect(plain.remember).toHaveBeenCalledWith(expect.objectContaining({ group: null }));
+
+    const found = view({ host, resume: { query: "iron", owner: null, place: null, type: null, rarities: [], requirements: [], attribute: null, group: "world", selected: null, scroll: 0 } });
+    await flushPromises();
+    expect(world(found)).toBe("World");
+    character = "0";
+    picked = null;
+    found.notify();
+    await flushPromises();
+    expect(world(found)).toBe("Pre-Searing");
   });
 
   it("shows the same tooltip for the pointer and for the keyboard", async () => {

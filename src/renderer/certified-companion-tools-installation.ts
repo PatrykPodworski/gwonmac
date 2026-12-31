@@ -753,7 +753,10 @@ function activateTools(input: ToolsInput): CompanionExtensionSession {
   // Saved items stay usable when this client's items cannot be read.
   inventoryPage = prepare(() => mountInventoryPage(() =>
     !inventory.available ? "unavailable" : inventoryRecorder?.failing() ? "failing" : "on",
-  characterKey => inventoryRecorder?.forget(characterKey)));
+  characterKey => inventoryRecorder?.forget(characterKey), {
+    key: () => { const region = playRegions.state; return region.status === "ready" ? region.characterKey : null; },
+    subscribe: listener => { const unsubscribe = playRegions.subscribe(() => listener()); return () => { unsubscribe(); }; },
+  }));
   if (inventoryPage && inventory.available) {
     const { recorded } = inventoryPage;
     const native = requireToolsApi();

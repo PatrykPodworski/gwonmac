@@ -8,7 +8,7 @@ import { matchHubRows, normaliseHubQuery, parseHubQuery } from "../shared/hub.js
 import type { InventorySaving, InventoryViewHost, InventoryViewResume } from "../shared/inventory-view.js";
 import {
   ITEM_GROUPS, ITEM_GROUP_NAMES, bagName, characterNames, filterInventory, inventoryHasData, inventoryTiles, itemDyes, itemTypeName,
-  type InventoryTile,
+  type InventoryTile, type ItemGroup,
 } from "../shared/inventory.js";
 import { ITEM_PICTURE_ROUTE } from "../shared/contracts.js";
 import { TOOL_PRESENTATION } from "../shared/tool-presentation.js";
@@ -26,6 +26,9 @@ const ROW_DETAIL: Readonly<Record<InventorySaving, string>> = Object.freeze({
 /** The Hub shows the best few items; the rest are one row away, on the page. */
 const ITEMS_SHOWN = 8;
 
+/** Who plays now, by character key. The key is null during a map load and at the character selection. */
+type InventoryPlayer = Readonly<{ key(): string | null; subscribe(listener: () => void): () => void }>;
+
 export function createInventoryPage(input: Readonly<{
   hub: HubPresenter<HTMLElement> & { direct(destination: HubDestination, open: () => void): void };
   native: Pick<ToolsGwNativeApi, "inventory" | "hubSettings">;
@@ -34,6 +37,8 @@ export function createInventoryPage(input: Readonly<{
   recording(): Exclude<InventorySaving, "off">;
   /** The player deletes the saved items of one character, or all: a reading from before must not bring them back. */
   onForget?(characterKey?: string): void;
+  /** Missing where no companion can tell who plays. */
+  player?: InventoryPlayer;
 }>) {
   const { hub, native } = input;
   const listeners = new Set<() => void>();
@@ -48,6 +53,15 @@ export function createInventoryPage(input: Readonly<{
   let reading = 0;
   let mount: Mount | null = null;
   let disposed = false;
+  let character = input.player?.key() ?? null;
+  let picked: ItemGroup | null = null;
+  const stopPlayer = input.player?.subscribe(() => {
+    const next = input.player?.key() ?? null;
+    if (next === null || next === character) return;
+    character = next;
+    picked = null;
+    refresh();
+  });
 
   const checkData = (): Promise<void> => {
     const request = ++reading;
@@ -114,6 +128,9 @@ export function createInventoryPage(input: Readonly<{
     askClear: confirmClear,
     askRemove: confirmRemove,
     characterNames: names,
+    currentCharacter: () => character,
+    pickedGroup: () => picked,
+    pickGroup(group) { picked = group; },
     copy: (text) => native.inventory.copy(text),
     subscribe(listener) {
       listeners.add(listener);
@@ -124,11 +141,13 @@ export function createInventoryPage(input: Readonly<{
 
   function page(start?: InventoryViewResume): HubViewMount<HTMLElement> {
     let resume = start;
+    let resumeCharacter = character;
     return (target, back, footer) => {
+      if (resume && resumeCharacter !== character) resume = { ...resume, group: null };
       let active = true;
       let unmount = () => {};
       const show = (loaded: Mount) => {
-        unmount = loaded(target, { host, back, footer, ...(resume ? { resume } : {}), ...(resume && resume === start ? { reveal: true } : {}), onRemember: (state) => { resume = state; } }).dispose;
+        unmount = loaded(target, { host, back, footer, ...(resume ? { resume } : {}), ...(resume && resume === start ? { reveal: true } : {}), onRemember: (state) => { resume = state; resumeCharacter = character; } }).dispose;
       };
       if (mount) show(mount);
       else {
@@ -220,6 +239,7 @@ export function createInventoryPage(input: Readonly<{
     recorded() { void checkData(); },
     dispose() {
       disposed = true;
+      stopPlayer?.();
       window.removeEventListener("gw:tools-settings", refresh);
       window.removeEventListener("gw:inventory-open", onCommand);
       detach();
@@ -235,10 +255,10 @@ let mounted: InventoryPage | null = null;
  * it, and so do the Tools that run without one. Null without a Hub, or when the
  * page is there already.
  */
-export function mountInventoryPage(recording: () => Exclude<InventorySaving, "off">, onForget: (characterKey?: string) => void = () => {}): InventoryPage | null {
+export function mountInventoryPage(recording: () => Exclude<InventorySaving, "off">, onForget: (characterKey?: string) => void = () => {}, player?: InventoryPlayer): InventoryPage | null {
   const hub = window.gwHub;
   if (!hub || mounted) return null;
-  const page = createInventoryPage({ hub, native: requireToolsApi(), recording, onForget, load: async () => {
+  const page = createInventoryPage({ hub, native: requireToolsApi(), recording, onForget, ...(player ? { player } : {}), load: async () => {
     ensureToolsStylesheet(document);
     const specifier = "./tools/tools-app.js";
     return (await import(specifier) as EmbeddedToolsBundle<HTMLElement>).mountInventory;
