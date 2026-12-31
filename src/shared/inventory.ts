@@ -298,6 +298,31 @@ export function professionName(id: number): string | null {
 
 export const detailsText = (item: SavedItem): string => item.details.map(([, words]) => words).join("");
 
+export type ItemRequirement = Readonly<{ attribute: string; level: number }>;
+/** Guild Wars writes it into the details, such as "(Requires 9 Swordsmanship)"; nothing else holds it. */
+export function itemRequirement(item: SavedItem): ItemRequirement | null {
+  const [, level, attribute] = /\(Requires (\d+) ([^)]+)\)/u.exec(detailsText(item)) ?? [];
+  return level === undefined || attribute === undefined ? null : { attribute, level: Number(level) };
+}
+
+/** Null is the choice of the items without a requirement. */
+export type RequirementLevel = number | null;
+/** What the requirement filter offers: only weapons have one, so every other type offers nothing. */
+export function requirementChoices(
+  tiles: readonly InventoryTile[],
+  type: InventoryFilter["type"],
+  group: ItemGroup | null,
+): Readonly<{ levels: readonly RequirementLevel[]; attributes: readonly string[] }> {
+  const weapons = tiles.filter(({ item, group: own }) => (group === null || own === group)
+    && itemKind(item.type) === "weapon" && (type === "weapon" || type === item.type));
+  const needs = weapons.map(({ item }) => itemRequirement(item));
+  const levels = new Set(needs.map((need) => need?.level ?? null));
+  return {
+    levels: [...levels].sort((a, b) => (a ?? Infinity) - (b ?? Infinity)),
+    attributes: [...new Set(needs.flatMap((need) => need ? [need.attribute] : []))].sort((a, b) => a.localeCompare(b, "en")),
+  };
+}
+
 export type InventoryPlaceFilter = "carried" | "equipped" | "storage";
 export type InventoryFilter = Readonly<{
   query: string;
@@ -308,6 +333,10 @@ export type InventoryFilter = Readonly<{
   type: ItemKind | number | null;
   /** Any of these; an empty list shows all. */
   rarities: readonly ItemRarity[];
+  /** Any of these levels; an empty list shows all. */
+  requirements: readonly RequirementLevel[];
+  /** The attribute an item must require; null shows all. */
+  attribute: string | null;
   /** Null shows every group. */
   group: ItemGroup | null;
 }>;
@@ -332,6 +361,11 @@ export function filterInventory(
     if (filter.group !== null && tile.group !== filter.group) return [];
     if (filter.type !== null && filter.type !== (typeof filter.type === "number" ? type : itemKind(type))) return [];
     if (filter.rarities.length > 0 && (rarity === null || !filter.rarities.includes(rarity))) return [];
+    if (filter.requirements.length > 0 || filter.attribute !== null) {
+      const need = itemRequirement(tile.item);
+      if (filter.requirements.length > 0 && !filter.requirements.includes(need?.level ?? null)) return [];
+      if (filter.attribute !== null && need?.attribute !== filter.attribute) return [];
+    }
     const places = tile.places.filter((place) => (filter.owner === null || place.owner === filter.owner)
       && (filter.place === null || placeKind(place.bag) === filter.place));
     if (places.length === 0) return [];
@@ -386,6 +420,7 @@ export function inventoryJson(
   const money = JSON.stringify({ total: goldTotal(gold), places: Object.fromEntries(gold.map(({ owner, amount }) => [ownerName(owner), amount])) });
   const lines = tiles.map(({ item, quantity, group, places }) => JSON.stringify({
     name: item.name, quantity, type: itemTypeName(item.type), rarity: item.rarity === "enhance" ? "magical" : item.rarity, details: detailsText(item) || null,
+    requirement: itemRequirement(item) ?? undefined,
     profession: professionName(item.profession), valueEach: item.value, customized: item.customized,
     ...(group === "world" ? {} : { group: ITEM_GROUP_NAMES[group] }),
     places: places.map((place) => ({ owner: ownerName(place.owner), location: bagName(place.bag), slot: place.slot + 1, quantity: place.quantity })),

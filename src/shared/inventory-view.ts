@@ -4,7 +4,7 @@
  * The host owns the saved file, the setting and the character names. The view
  * asks for them here and holds no bridge of its own.
  */
-import type { InventoryDocument, InventoryPlaceFilter, ItemGroup, ItemKind, ItemRarity } from "./inventory.js";
+import type { InventoryDocument, InventoryPlaceFilter, ItemGroup, ItemKind, ItemRarity, RequirementLevel } from "./inventory.js";
 import type { HubViewFooter } from "./hub.js";
 
 /**
@@ -29,7 +29,8 @@ export type InventoryViewHost = Readonly<{
 }>;
 export type InventoryViewResume = Readonly<{
   query: string; owner: string | null; place: InventoryPlaceFilter | null;
-  type: ItemKind | number | null; rarities: readonly ItemRarity[]; group: ItemGroup; selected: string | null; scroll: number;
+  type: ItemKind | number | null; rarities: readonly ItemRarity[];
+  requirements: readonly RequirementLevel[]; attribute: string | null; group: ItemGroup; selected: string | null; scroll: number;
 }>;
 export type InventoryViewOptions = Readonly<{
   host: InventoryViewHost;
