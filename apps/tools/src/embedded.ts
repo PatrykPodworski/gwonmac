@@ -6,6 +6,7 @@ import { createNativeHost } from "./host";
 import { mountToolsApp as mount } from "./mount";
 import { createNativeTravelHost } from "./travel-host";
 import { createHubTravel as createTravel } from "./hub-travel";
+import { mountInventory } from "./inventory-mount";
 import { createNativeTradeHost } from "./trade-host";
 import { mountTradeChat as mountTrade } from "./trade-mount";
 import type {
@@ -37,6 +38,7 @@ const embedded: EmbeddedToolsBundle<HTMLElement> = Object.freeze({
   createHubTravel: ({ nativeApi, command, development, hub, leaveArea }) => createTravel(
     createNativeTravelHost(nativeApi, command, development), hub, leaveArea,
   ),
+  mountInventory,
   mountTradeChat: (target, { nativeApi, ...options }) => mountTrade(target, {
     ...options,
     host: createNativeTradeHost(nativeApi),
@@ -44,4 +46,4 @@ const embedded: EmbeddedToolsBundle<HTMLElement> = Object.freeze({
 });
 
 export const { mountEliteSkills, mountToolsApp, createHubTravel, mountTradeChat } = embedded;
-export { mountWhispers };
+export { mountInventory, mountWhispers };

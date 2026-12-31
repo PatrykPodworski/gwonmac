@@ -1,0 +1,112 @@
+/* Inventory: every saved item in one packed grid, with the game's tooltip. */
+.inventory-view { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.hub-view:has(.inventory-view) { overflow: hidden; }
+
+.inventory-search { padding-right: var(--ui-space-3); }
+.inventory-banner { margin: var(--ui-space-3) var(--ui-space-4) 0; }
+.inventory-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-2); padding: var(--ui-space-3) var(--ui-space-4) 0; }
+.inventory-filters .ui-select { max-width: 190px; }
+.inventory-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-2); padding: var(--ui-space-1) var(--ui-space-4) 0; }
+.inventory-rarities { display: flex; flex-wrap: wrap; gap: var(--ui-space-1); }
+.inventory-rarities button {
+  min-height: var(--ui-control-height);
+  padding: 0 var(--ui-space-2);
+  border: 1px solid var(--ui-line-soft);
+  border-radius: var(--ui-radius-sm);
+  background: transparent;
+  color: var(--ui-text-bright);
+  font: var(--ui-font-size-sm) / var(--ui-line-height) var(--ui-font);
+  cursor: pointer;
+}
+.inventory-rarities button:hover { background: var(--ui-hover); }
+.inventory-rarities button[aria-pressed="true"] { border-color: currentColor; background: var(--ui-selection-fill); }
+.inventory-rarities button:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
+.inventory-summary { flex: 1 1 90px; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ui-text-muted); font-size: var(--ui-font-size-sm); font-variant-numeric: tabular-nums; }
+
+.inventory-gold { position: relative; flex: none; margin-inline-start: auto; }
+.inventory-gold button { display: flex; align-items: center; gap: var(--ui-space-1); min-height: var(--ui-control-height); padding: 0 var(--ui-space-1); border: 0; border-radius: var(--ui-radius-sm); background: transparent; color: var(--ui-text-bright); font: var(--ui-font-size-sm) / var(--ui-line-height) var(--ui-font); font-variant-numeric: tabular-nums; }
+.inventory-gold button:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
+.money-amount { display: inline-flex; align-items: center; gap: var(--ui-space-1); }
+.money-amount img { width: 18px; height: 18px; object-fit: contain; }
+.inventory-gold .inventory-tooltip { top: 100%; right: 0; max-width: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.inventory-grid {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  /* The pictures are 64 pixels in the game's files; one pixel stays one pixel. */
+  grid-template-columns: repeat(auto-fill, 64px);
+  grid-auto-rows: 64px;
+  place-content: start center;
+  gap: 4px;
+  margin: var(--ui-space-3) var(--ui-space-4);
+  padding: 3px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.inventory-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-well-fill);
+  --tile-line: var(--ui-line-soft);
+  --tile-line-hover: var(--ui-line);
+}
+/* The line names the rarity, faint so that the pictures stand out; a common item keeps the plain one. */
+.inventory-tile[data-rarity="enhance"] { --tile-line: var(--ui-rarity-enhance-line); --tile-line-hover: var(--ui-rarity-enhance); }
+.inventory-tile[data-rarity="uncommon"] { --tile-line: var(--ui-rarity-uncommon-line); --tile-line-hover: var(--ui-rarity-uncommon); }
+.inventory-tile[data-rarity="rare"] { --tile-line: var(--ui-rarity-rare-line); --tile-line-hover: var(--ui-rarity-rare); }
+.inventory-tile[data-rarity="unique"] { --tile-line: var(--ui-rarity-unique-line); --tile-line-hover: var(--ui-rarity-unique); }
+/* Above the picture, which fills the tile. */
+.inventory-tile::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--tile-line); pointer-events: none; }
+.inventory-tile:hover::after { box-shadow: inset 0 0 0 1px var(--tile-line-hover); }
+/* Its width tells the active tile from a gold item. */
+.inventory-tile[data-active]::after { box-shadow: inset 0 0 0 2px var(--ui-selection-marker); }
+.inventory-tile img { display: block; width: 64px; height: 64px; }
+.inventory-symbol { color: var(--ui-text-muted); font-size: var(--ui-font-size-lg); }
+.inventory-count {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  color: var(--ui-text-bright);
+  font-size: var(--ui-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px var(--ui-outline), 0 0 3px var(--ui-outline);
+}
+
+.inventory-tooltip {
+  position: absolute;
+  z-index: var(--ui-z-sticky);
+  display: grid;
+  width: max-content;
+  max-width: min(300px, 100%);
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-3);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-sm);
+  /* Solid: item pictures behind the text would make it unreadable. */
+  background: var(--ui-well);
+  box-shadow: var(--ui-shadow);
+  color: var(--ui-text);
+  pointer-events: none;
+}
+.inventory-tooltip strong { color: var(--ui-text-bright); overflow-wrap: anywhere; }
+.inventory-rarities [data-rarity="enhance"], .inventory-tooltip strong[data-rarity="enhance"] { color: var(--ui-rarity-enhance); }
+.inventory-rarities [data-rarity="uncommon"], .inventory-tooltip strong[data-rarity="uncommon"] { color: var(--ui-rarity-uncommon); }
+.inventory-rarities [data-rarity="rare"], .inventory-tooltip strong[data-rarity="rare"] { color: var(--ui-rarity-rare); }
+.inventory-rarities [data-rarity="unique"], .inventory-tooltip strong[data-rarity="unique"] { color: var(--ui-rarity-unique); }
+.inventory-tooltip p { margin: 0; font-size: var(--ui-font-size-sm); white-space: pre-line; }
+/* The parts of the text keep the colours the game gives them. */
+.inventory-tooltip [data-tone="dull"] { color: var(--ui-text-muted); }
+.inventory-tooltip [data-tone="bonus"], .inventory-tooltip [data-tone="enhance"] { color: var(--ui-rarity-enhance); }
+.inventory-tooltip [data-tone="uncommon"] { color: var(--ui-rarity-uncommon); }
+.inventory-tooltip [data-tone="rare"] { color: var(--ui-rarity-rare); }
+.inventory-tooltip [data-tone="unique"] { color: var(--ui-rarity-unique); }
+.inventory-tooltip small { color: var(--ui-text-muted); font-size: var(--ui-font-size-sm); }
+.inventory-tooltip ul { display: grid; gap: 2px; margin: 0; padding: var(--ui-space-2) 0 0; border-top: 1px solid var(--ui-line-soft); font-size: var(--ui-font-size-sm); list-style: none; }
+.inventory-tooltip li { display: flex; justify-content: space-between; gap: var(--ui-space-4); }
+.inventory-tooltip li small { flex: none; white-space: nowrap; }
+.inventory-empty { flex: 1; align-content: center; gap: var(--ui-space-3); }
+.inventory-view > .ui-status-line { padding: 0 var(--ui-space-4) var(--ui-space-2); }

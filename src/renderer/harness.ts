@@ -227,6 +227,7 @@ const developerProgramNames: Readonly<Record<
   'xunlai-storage': 'Xunlai Storage',
   'reconnect-probe': 'Reconnect Probe',
   'effect-observer': 'Effect Observer',
+  'inventory-observer': 'Inventory Observer',
 });
 const developerProgram = native().init.enhancementProgram;
 if (developerProgram !== 'none') {
@@ -593,6 +594,8 @@ window.gwToolsSettings = () => Object.freeze({
   effectTimersEnabled: appSettings?.effectTimersEnabled ?? false,
   alcoholTimerEnabled: appSettings?.alcoholTimerEnabled ?? false,
   remindersEnabled: appSettings?.remindersEnabled ?? false,
+  inventoryEnabled: appSettings?.inventoryEnabled ?? false,
+  inventoryRarityBorders: appSettings?.inventoryRarityBorders ?? true,
   reminderCons: appSettings?.reminderCons ?? true,
   reminderPcons: appSettings?.reminderPcons ?? true,
   reminderAlcohol: appSettings?.reminderAlcohol ?? true,

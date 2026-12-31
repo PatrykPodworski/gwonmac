@@ -24,6 +24,7 @@ const off = Object.freeze({
   effectTimersEnabled: false,
   alcoholTimerEnabled: false,
   remindersEnabled: false,
+  inventoryEnabled: false,
 });
 
 test("developer programs replace saved optional-tool selection in PvE", () => {
@@ -48,6 +49,7 @@ test("developer programs replace saved optional-tool selection in PvE", () => {
     alcoholTimer: false,
     progress: false,
     reminders: false,
+    inventory: false,
   });
   assert.deepEqual(enhancementRuntimePolicy("toolbox-commands", off, "pve"), {
     characterSwitch: false,
@@ -70,6 +72,7 @@ test("developer programs replace saved optional-tool selection in PvE", () => {
     alcoholTimer: false,
     progress: true,
     reminders: false,
+    inventory: false,
   });
   assert.deepEqual(enhancementRuntimePolicy("xunlai-storage", off, "pve"), {
     characterSwitch: false,
@@ -92,6 +95,7 @@ test("developer programs replace saved optional-tool selection in PvE", () => {
     alcoholTimer: false,
     progress: true,
     reminders: false,
+    inventory: false,
   });
   assert.deepEqual(enhancementRuntimePolicy("target-observer", off, "pve"), {
     characterSwitch: false,
@@ -114,6 +118,7 @@ test("developer programs replace saved optional-tool selection in PvE", () => {
     alcoholTimer: false,
     progress: false,
     reminders: false,
+    inventory: false,
   });
 });
 
@@ -137,6 +142,7 @@ test("unknown regions keep local Tools while live PvE features fail closed", () 
     effectTimersEnabled: false,
     alcoholTimerEnabled: false,
     remindersEnabled: false,
+    inventoryEnabled: false,
   });
   assert.deepEqual(enhancementRuntimePolicy("none", on, "unknown"), {
     characterSwitch: false,
@@ -159,6 +165,7 @@ test("unknown regions keep local Tools while live PvE features fail closed", () 
     alcoholTimer: false,
     progress: false,
     reminders: false,
+    inventory: false,
   });
 });
 
@@ -182,6 +189,7 @@ test("a confirmed PvP map disables every product and developer tool", () => {
     effectTimersEnabled: false,
     alcoholTimerEnabled: false,
     remindersEnabled: false,
+    inventoryEnabled: false,
   });
   for (const program of [
     "none",
@@ -211,6 +219,7 @@ test("a confirmed PvP map disables every product and developer tool", () => {
     alcoholTimer: false,
     progress: false,
     reminders: false,
+    inventory: false,
     }, program);
   }
 });
@@ -235,6 +244,7 @@ test("product tool settings remain live once the capability is present", () => {
     effectTimersEnabled: false,
     alcoholTimerEnabled: false,
     remindersEnabled: false,
+    inventoryEnabled: false,
   }, "pve"), {
     characterSwitch: false,
     resign: false,
@@ -256,6 +266,7 @@ test("product tool settings remain live once the capability is present", () => {
     alcoholTimer: false,
     progress: true,
     reminders: false,
+    inventory: false,
   });
 });
 
@@ -274,6 +285,7 @@ test("skill feature selection distinguishes labels from cooldowns", () => {
     effectTimersEnabled: false,
     alcoholTimerEnabled: false,
     remindersEnabled: false,
+    inventoryEnabled: false,
   }, "pve");
   assert.equal(empty.skillKeyLabels, false);
   assert.equal(empty.skillCooldowns, false);
@@ -291,6 +303,7 @@ test("skill feature selection distinguishes labels from cooldowns", () => {
     effectTimersEnabled: false,
     alcoholTimerEnabled: false,
     remindersEnabled: false,
+    inventoryEnabled: false,
   }, "pve");
   assert.equal(labels.skillKeyLabels, true);
   assert.equal(labels.skillCooldowns, false);

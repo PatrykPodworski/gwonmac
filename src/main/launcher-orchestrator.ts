@@ -108,6 +108,7 @@ export class LauncherOrchestrator {
         reminderBeforeEnd: settings.reminderBeforeEnd,
         reminderAtEnd: settings.reminderAtEnd,
         reminderSound: settings.reminderSound,
+        inventoryRarityBorders: settings.inventoryRarityBorders,
         autoCheckUpdates: settings.autoCheckUpdates,
         updateTrack: settings.updateTrack,
         renderScale: settings.renderScale,

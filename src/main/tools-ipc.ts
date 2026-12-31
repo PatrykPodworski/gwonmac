@@ -12,6 +12,7 @@ import { isDigest } from "../shared/digest.js";
 import type { ClientSession, AppSettings } from "../shared/contracts.js";
 import { eliteWikiUrl } from "../shared/elite-wiki.js";
 import { parseEliteCharacter, parseEliteUpdate, type EliteTracking, type EliteUpdate } from "../shared/elite-skills.js";
+import { parseInventoryCopy, parseInventoryObservation, type InventoryDocument, type InventoryObservation } from "../shared/inventory.js";
 import type { BrowserWindow } from "electron";
 import type { ToolsInvokeChannel } from "../shared/contracts.js";
 import type { BuildLibrary } from "../shared/builds/library.js";
@@ -64,7 +65,12 @@ export interface ToolsIpcContext extends TradeIpcContext {
   setTravelPreferences(update: TravelUserPreferencesUpdate): Promise<TravelUserPreferences>;
   getTravelHistory(characterKey: TravelCharacterKey): Promise<TravelHistory>;
   recordTravelHistory(characterKey: TravelCharacterKey, mapId: number): Promise<TravelHistory>;
-  isFeatureEnabled(feature: "buildLibrary" | "travelPalette" | "cartography" | "tradeChat"): boolean;
+  getInventory(win: BrowserWindow): Promise<InventoryDocument>;
+  /** Refuses while Inventory is off; it holds the feature gate only for the write. */
+  recordInventory(win: BrowserWindow, value: InventoryObservation): Promise<void>;
+  clearInventory(win: BrowserWindow): Promise<void>;
+  copyInventory(text: string): Promise<void>;
+  isFeatureEnabled(feature: "buildLibrary" | "travelPalette" | "cartography" | "inventory" | "tradeChat"): boolean;
   runFeature<Value>(
     feature: "buildLibrary" | "travelPalette" | "cartography",
     label: string,
@@ -129,6 +135,11 @@ export function registerToolsIpcHandlers(ctx: ToolsIpcContext): void {
     travelHistoryRecord: channel(one(parseTravelHistoryRecord), (_win, value) =>
       ctx.runFeature("travelPalette", "travel", () =>
         ctx.recordTravelHistory(value.characterKey, value.mapId))),
+    // Saved items stay readable and deletable after the player turns saving off.
+    inventoryGet: channel(nothing, (win) => ctx.getInventory(win)),
+    inventoryRecord: channel(one(parseInventoryObservation), (win, value) => ctx.recordInventory(win, value)),
+    inventoryClear: channel(nothing, (win) => ctx.clearInventory(win)),
+    inventoryCopy: channel(one(parseInventoryCopy), (_win, text) => ctx.copyInventory(text)),
   } satisfies Record<ToolsInvokeChannel, AnyChannelDef>;
   registerChannelDefinitions(ctx.windows, handlers);
 }

@@ -41,6 +41,12 @@ api.travelHistory = {
   get: (value) => ipcRenderer.invoke(IPC.travelHistoryGet, value),
   record: (value) => ipcRenderer.invoke(IPC.travelHistoryRecord, value),
 };
+api.inventory = {
+  get: () => ipcRenderer.invoke(IPC.inventoryGet),
+  record: (value) => ipcRenderer.invoke(IPC.inventoryRecord, value),
+  clear: () => ipcRenderer.invoke(IPC.inventoryClear),
+  copy: (text) => ipcRenderer.invoke(IPC.inventoryCopy, text),
+};
 api.buildLibrary = {
   get: () => ipcRenderer.invoke(IPC.buildLibraryGet),
   set: (value) => ipcRenderer.invoke(IPC.buildLibrarySet, value),

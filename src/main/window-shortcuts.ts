@@ -87,6 +87,7 @@ const SHORTCUT_FEATURES = [
   ["trade.toggle", "tradeChat"],
   ["storage.open", "xunlaiStorage"],
   ["travel.open", "travel"],
+  ["inventory.open", "inventory"],
   ["cartography.grid.toggle", "cartography"],
   ["cartography.walkability.toggle", "cartography"],
 ] as const satisfies readonly (readonly [ShortcutAction, FeatureId])[];

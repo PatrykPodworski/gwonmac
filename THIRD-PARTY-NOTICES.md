@@ -91,6 +91,9 @@ The minimap in `src/renderer/cartography-spike/minimap-*.ts` is adapted from
 sizes, shapes, markers, and panning. GWToolbox++ distributes those files under
 its MIT License.
 
+`src/main/core/item-picture.ts` contains dye weights reduced from the
+`kDyeColorMatrix` table in GWToolbox++, under the same MIT License.
+
 Both grants are included as `COPYING-GWTOOLBOX` and
 `COPYING-GUILDWARSMAPBROWSER` beside the source and in the packaged
 application's Resources directory.

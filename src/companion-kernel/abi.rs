@@ -43,7 +43,8 @@ pub(crate) const FEATURE_WHISPER_OBSERVATION: u32 = 1 << 11;
 pub(crate) const FEATURE_ALCOHOL_OBSERVATION: u32 = 1 << 12;
 pub(crate) const ALCOHOL_BYTES: u32 = 32;
 pub(crate) const FEATURE_PROGRESS_OBSERVATION: u32 = 1 << 13;
-pub(crate) const FEATURE_AGENT_OBSERVATION: u32 = 1 << 14;
+pub(crate) const FEATURE_INVENTORY_OBSERVATION: u32 = 1 << 14;
+pub(crate) const FEATURE_AGENT_OBSERVATION: u32 = 1 << 15;
 pub(crate) const KNOWN_FEATURES: u32 = FEATURE_NATIVE_CURSOR
     | FEATURE_GAME_SNAPSHOT
     | FEATURE_TOOLBOX_FOUNDATION
@@ -58,6 +59,7 @@ pub(crate) const KNOWN_FEATURES: u32 = FEATURE_NATIVE_CURSOR
     | FEATURE_WHISPER_OBSERVATION
     | FEATURE_ALCOHOL_OBSERVATION
     | FEATURE_PROGRESS_OBSERVATION
+    | FEATURE_INVENTORY_OBSERVATION
     | FEATURE_AGENT_OBSERVATION;
 
 pub(crate) const CHARACTER_LIST_BYTES: u32 = size_of::<CharacterListSnapshot>() as u32;
@@ -96,6 +98,26 @@ pub(crate) const PROGRESS_TITLE_IDS: [u32; 3] = [1, 2, 18];
 /// Covers every AreaInfo row the October client defines (898).
 pub(crate) const PROGRESS_AREA_ROWS: usize = 900;
 pub(crate) const PROGRESS_AREA_WORDS: usize = 5;
+
+/// Header, bag rows, item rows, then one pool for modifiers and
+/// encoded text.
+/// The region exceeds 64 KiB, so its size has a header word of its own.
+pub(crate) const INVENTORY_BYTES: u32 = 139_788;
+pub(crate) const INVENTORY_MAGIC: u32 = 0x5649_5747;
+pub(crate) const INVENTORY_ABI: u32 = 5;
+pub(crate) const INVENTORY_BAGS: u32 = 23;
+pub(crate) const INVENTORY_ITEMS: u32 = 640;
+pub(crate) const INVENTORY_POOL_WORDS: u32 = 24_576;
+pub(crate) const FLAG_INVENTORY_READY: u32 = 1 << 0;
+pub(crate) const FLAG_INVENTORY_LOADING: u32 = 1 << 1;
+pub(crate) const FLAG_INVENTORY_OVERFLOW: u32 = 1 << 2;
+/// The appearance word was read from the account's record of this character.
+pub(crate) const FLAG_INVENTORY_APPEARANCE: u32 = 1 << 3;
+pub(crate) const FLAG_INVENTORY_PRE_SEARING: u32 = 1 << 4;
+/// Both gold words were read and are within the limits of the game.
+pub(crate) const FLAG_INVENTORY_GOLD: u32 = 1 << 5;
+/// The character is in Melandru's Accord. It means nothing without the appearance flag.
+pub(crate) const FLAG_INVENTORY_ACCORD: u32 = 1 << 6;
 
 pub(crate) const AGENT_BYTES: u32 = size_of::<AgentSnapshot>() as u32;
 pub(crate) const AGENT_MAGIC: u32 = 0x4147_5747;
@@ -167,7 +189,7 @@ pub(crate) const EFFECT_DIRTY_MESSAGE_COUNT: usize = 4;
 
 pub(crate) const PARTY_BYTES: u32 = size_of::<PartySnapshot>() as u32;
 pub(crate) const PARTY_MAGIC: u32 = 0x5054_5747;
-pub(crate) const PARTY_ABI_AND_SIZE: u32 = (PARTY_BYTES << 16) | 7;
+pub(crate) const PARTY_ABI_AND_SIZE: u32 = (PARTY_BYTES << 16) | 8;
 
 /// The walk completed on a live game. Same meaning, and the same reason, as
 /// `FLAG_PARTY_OBSERVED` on the toolbox region: an empty roster and an unread
@@ -210,9 +232,10 @@ pub(crate) const SLOT_ATTRIBUTES: u32 = 1 << 4;
 pub(crate) const PARTY_SLOTS: usize = 8;
 pub(crate) const ACCOUNT_HERO_SLOTS: usize = 40;
 pub(crate) const SKILL_SLOTS: usize = 8;
-/// The official client currently publishes 70 words, covering skill ids
-/// 0..2239. A fixed bound keeps account data finite and the wire shape closed.
-pub(crate) const SKILL_UNLOCK_WORDS: usize = 70;
+/// The client sizes each list by the highest skill it holds: 70 and 76 words
+/// were observed. 128 words cover skill ids 0..4095, and the fixed bound keeps
+/// account data finite and the wire shape closed.
+pub(crate) const SKILL_UNLOCK_WORDS: usize = 128;
 /// Covers map ids 0..895, including every reviewed Quick Travel destination.
 pub(crate) const TRAVEL_UNLOCK_WORDS: usize = 28;
 
@@ -876,7 +899,7 @@ const _: [(); 18616] = [(); size_of::<ProgressSnapshot>()];
 const _: [(); 72] = [(); size_of::<CharacterRecord>()];
 const _: [(); 4632] = [(); size_of::<CharacterListSnapshot>()];
 const _: [(); 96] = [(); size_of::<PartySlot>()];
-const _: [(); 1560] = [(); size_of::<PartySnapshot>()];
+const _: [(); 2024] = [(); size_of::<PartySnapshot>()];
 const _: [(); 64] = [(); size_of::<Snapshot>()];
 const _: [(); 148] = [(); size_of::<PlayRegionSnapshot>()];
 const _: [(); 4160] = [(); size_of::<CursorSnapshot>()];

@@ -712,8 +712,8 @@ function assembleEnhancementTransform(
   const minimapTargetGlobalIndex = capabilities.minimapActions ? allocateGlobals(1) : 0;
   const chatPrintPointerGlobalIndex = capabilities.chatPrint ? allocateGlobals(1) : 0;
   const chatPrintEnabledGlobalIndex = capabilities.chatPrint ? allocateGlobals(1) : 0;
-  const tradeEnabledGlobalIndex = capabilities.chatAliases ? allocateGlobals(1) : 0;
-  const tradeToggleGlobalIndex = capabilities.chatAliases ? allocateGlobals(1) : 0;
+  const pagesEnabledGlobalIndex = capabilities.chatAliases ? allocateGlobals(1) : 0;
+  const pagePendingGlobalIndex = capabilities.chatAliases ? allocateGlobals(1) : 0;
   const chatFilterMaskGlobalIndex = capabilities.chatFiltering ? allocateGlobals(1) : 0;
   const characterPayloadGlobalIndex = capabilities.characterSwitchAction ? allocateGlobals(1) : 0;
   const characterEnabledGlobalIndex = capabilities.characterSwitchAction ? allocateGlobals(1) : 0;
@@ -769,10 +769,10 @@ function assembleEnhancementTransform(
   const minimapActionTypeIndex = capabilities.minimapActions ? appendType({ params: [0x7f], results: [0x7f] }) : null;
   const chatPrintConfigureTypeIndex = capabilities.chatPrint ? appendType({ params: [0x7f, 0x7f], results: [0x7f] }) : null;
   const chatPrintEnqueueTypeIndex = capabilities.chatPrint ? appendType({ params: [], results: [0x7f] }) : null;
-  const tradeConfigureTypeIndex = capabilities.chatAliases
+  const pageConfigureTypeIndex = capabilities.chatAliases
     ? appendType({ params: [0x7f], results: [0x7f] })
     : null;
-  const tradeToggleTypeIndex = capabilities.chatAliases
+  const pageTakeTypeIndex = capabilities.chatAliases
     ? appendType({ params: [], results: [0x7f] })
     : null;
   const chatFilterDecisionTypeIndex = capabilities.chatFiltering
@@ -913,7 +913,7 @@ function assembleEnhancementTransform(
       travelEnqueue: travelEnqueueTypeIndex,
       travelConfigure: travelConfigureTypeIndex,
       travelToggle: travelToggleTypeIndex,
-      tradeConfigure: tradeConfigureTypeIndex,
+      pageConfigure: pageConfigureTypeIndex,
       whisperDispatch: dispatchTypeIndex,
       whisperConfigure: whisperConfigureTypeIndex,
       whisperEnqueue: whisperEnqueueTypeIndex,
@@ -922,7 +922,7 @@ function assembleEnhancementTransform(
       minimapAction: minimapActionTypeIndex,
       chatPrintConfigure: chatPrintConfigureTypeIndex,
       chatPrintEnqueue: chatPrintEnqueueTypeIndex,
-      tradeToggle: tradeToggleTypeIndex,
+      pageTake: pageTakeTypeIndex,
       characterEnqueue: characterEnqueueTypeIndex,
       characterConfigure: characterConfigureTypeIndex,
       characterExecute: characterExecuteTypeIndex,
@@ -944,8 +944,8 @@ function assembleEnhancementTransform(
       minimapTarget: minimapTargetGlobalIndex,
       chatPrintPointer: chatPrintPointerGlobalIndex,
       chatPrintEnabled: chatPrintEnabledGlobalIndex,
-      tradeEnabled: tradeEnabledGlobalIndex,
-      tradeToggle: tradeToggleGlobalIndex,
+      pagesEnabled: pagesEnabledGlobalIndex,
+      pagePending: pagePendingGlobalIndex,
       characterPayload: characterPayloadGlobalIndex,
       characterEnabled: characterEnabledGlobalIndex,
       characterExpectedIndex: characterExpectedIndexGlobalIndex,

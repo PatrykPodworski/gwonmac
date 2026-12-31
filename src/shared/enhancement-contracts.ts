@@ -23,6 +23,7 @@ export const ENHANCEMENT_PROGRAMS = [
   "xunlai-storage",
   "reconnect-probe",
   "effect-observer",
+  "inventory-observer",
 ] as const;
 
 export type EnhancementProgram = (typeof ENHANCEMENT_PROGRAMS)[number];
@@ -425,7 +426,10 @@ export {
   ENHANCEMENT_LAYOUT_WORD_COUNT,
   ENHANCEMENT_PARTY_DIRTY_MESSAGE_COUNT,
 } from "./enhancement-config.js";
-export const ENHANCEMENT_TRANSFORM_ABI = 76;
+export const ENHANCEMENT_TRANSFORM_ABI = 77;
+
+/** The bit of each chat command that opens a page of the host. */
+export const PAGE_ALIAS = Object.freeze({ trade: 1, inventory: 2 });
 
 export const ENHANCEMENT_CHAT_FILTER_MASKS = Object.freeze({
   allyDrops: 1,
@@ -472,6 +476,9 @@ export function enhancementCapabilitiesFor(
     // that required Core installs in production.
     case "reconnect-probe": return ENHANCEMENT_CAPABILITY_PRESETS.reconnect;
     case "effect-observer": return ENHANCEMENT_CAPABILITY_PRESETS.effectObserver;
+    // The item reader relies on the offsets that Quick Item Move certifies.
+    // The release Tools profile is the one derived artifact already proved.
+    case "inventory-observer": return ENHANCEMENT_CAPABILITY_PRESETS.all;
   }
 }
 

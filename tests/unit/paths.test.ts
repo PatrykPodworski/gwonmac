@@ -60,6 +60,7 @@ describe("resolved profile paths", () => {
       cartographyMapKnowledge: `${root}/cartography-map-knowledge.json`,
       tradeSaved: `${root}/trade-saved.json`,
       buildLibrary: `${root}/build-library.json`,
+      inventory: `${root}/inventory.json`,
       windowState: `${root}/window-state.json`,
       launcherState: `${root}/launcher-state.json`,
       launcherWindowState: `${root}/launcher-window-state.json`,
@@ -121,6 +122,7 @@ describe("resolved profile paths", () => {
     assert.deepEqual(multiProfilePaths(gamePaths(root), id), {
       root: `${root}/multi/profiles/${id}`,
       buildLibrary: `${root}/multi/profiles/${id}/build-library.json`,
+      inventory: `${root}/multi/profiles/${id}/inventory.json`,
       templates: `${root}/multi/profiles/${id}/templates.json`,
       windowState: `${root}/multi/profiles/${id}/window-state.json`,
       gameStorageClearRequest: `${root}/multi/profiles/${id}/clear-game-storage-on-start`,

@@ -49,6 +49,7 @@ saving with an older build can discard the remembered page or adopted name.
 | Application settings, client downloads, repair, updates, Tools install | Global main-process owners |
 | Cartography visited-map knowledge | Global `cartography-map-knowledge.json` |
 | Login, Steam session, game storage, private libraries, window state | Resolved profile storage |
+| Saved items of the Inventory tool | `inventory.json` in the resolved profile storage; never shared. One profile holds one Guild Wars account |
 | Shared templates and builds | Existing shared Multi libraries |
 
 The renderer displays validated snapshots and sends narrow commands. It never

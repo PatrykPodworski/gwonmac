@@ -115,6 +115,7 @@ every account. The launcher exposes:
 - **Xunlai Storage** — open storage in supported PvE outposts;
 - **Quick Item Move** — Control-click whole stacks between inventory and an
   open Xunlai chest or player trade. Hold Shift too to choose the quantity;
+- **Inventory** — search the items of all characters and storage of this account;
 - **Trade Chat** — browse the trade feed;
 - **Maps** — enable exploration and walkability guidance;
 - **Target Distance** — show distance to the selected target in PvE;
@@ -138,6 +139,35 @@ search bar always shows.
 
 Build Library defaults to **Command-B**. **Control-Shift-Space** remains a
 Guild Wars control for calling the selected target without attacking.
+
+**Inventory** is off by default. While it is on, gwonmac saves the items of the
+character you play whenever they change: bags, equipped items, storage and gold. A
+character appears after you have played it once, and storage after the game has
+loaded it. Press **Command-I**, type `/inv` in chat, or open Hub and choose
+**Inventory**, to see one grid for the account. Change the shortcut in **Settings → Tools**.
+The line around an item shows its rarity; turn off **Show rarity borders** in the
+same place to hide the colours.
+Search by name, attribute, property or profession, or filter by character, place,
+type and one or more rarities. **Reset filters** clears the filters and keeps the
+search. Characters that cannot share items with the rest have a list
+of their own: Pre-Searing, Melandru's Accord (**Accord**), and Accord characters
+still in Pre-Searing. A list appears only while it has a character. In Hub, type
+`item` and a name or attribute, such as `item iron`, to see matching items from
+every list and who holds them; Enter opens the item in Inventory. `items`, `inv`
+and `inventory` work too. Point at an item,
+or move to it with the arrow keys, to see each place that holds it and how old
+that reading is. The gold total follows the character and place you choose; point at it to see each
+amount. **Actions** (Command-J) copies all items, or only the shown ones, to the
+clipboard as JSON for a spreadsheet or an AI assistant. The copy includes
+character names; the saved file does not. Turning Inventory off stops saving and
+keeps the saved items. After a Guild Wars update the page can say that your items
+cannot be read yet; the saved items stay usable. **Delete saved items…** in **Actions**
+removes them after a confirmation.
+Use one gwonmac account profile for each Guild Wars account. Inventory cannot tell
+two Guild Wars accounts in one profile apart: it mixes their characters and gold,
+and the storage of one replaces the storage of the other.
+Item pictures come from your own game files; dye colours are close to the game's,
+not exact.
 
 **Call target** is off by default. Enable it in **Settings → Tools** with
 **Enable Tools** on. Its shortcut defaults to **Command-G** and can be changed

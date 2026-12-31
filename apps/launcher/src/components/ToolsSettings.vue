@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { InGameNative, InGamePatch, InGameSnapshot } from "../settings-host";
-import { CHARACTER_DETAILS, CHAT_FILTERS, REMINDER_GROUPS, REMINDER_SOUND, REMINDER_TIMING } from "@shared/setting-copy";
+import { CHARACTER_DETAILS, CHAT_FILTERS, INVENTORY_OPTIONS, REMINDER_GROUPS, REMINDER_SOUND, REMINDER_TIMING } from "@shared/setting-copy";
 import { DEFAULT_ALCOHOL_TIMER_POSITION } from "@shared/alcohol-timer";
 import { computed, ref } from "vue";
 import { GLOBAL_TOOLS, type GlobalTool, type LauncherSnapshot } from "@shared/launcher-contracts";
@@ -27,7 +27,7 @@ async function perform(action: () => Promise<unknown> | undefined, nativeSave = 
   catch { message.value = "This setting could not be saved. Try again."; }
 }
 /** Tools whose options open under their row; closed by default so the list stays short. */
-const OPTION_TOOLS: readonly GlobalTool[] = ["character-switch", "alcohol-timer", "skill-key-labels", "chat-filters", "reminders", "skill-cooldowns"];
+const OPTION_TOOLS: readonly GlobalTool[] = ["character-switch", "alcohol-timer", "skill-key-labels", "chat-filters", "reminders", "skill-cooldowns", "inventory"];
 const hasOptions = (tool: GlobalTool) => OPTION_TOOLS.includes(tool);
 const openOptions = ref(new Set<GlobalTool>());
 function toggleOptions(tool: GlobalTool, event: Event) {
@@ -85,6 +85,9 @@ function customColor(value: string) {
           </fieldset>
           <label :data-setting="REMINDER_SOUND.key"><span>{{ REMINDER_SOUND.label }}<small>{{ REMINDER_SOUND.detail }}</small></span><input type="checkbox" :checked="snapshot.settings[REMINDER_SOUND.key]" @change="perform(() => save({ [REMINDER_SOUND.key]: ($event.target as HTMLInputElement).checked }))" /></label>
           <p v-if="remindersSilent" class="reminder-note">Choose at least one item and one time, or no reminder appears.</p>
+        </div>
+        <div v-if="tool === 'inventory'" class="chat-filter-details">
+          <label v-for="option in INVENTORY_OPTIONS" :key="option.key" :data-setting="option.key"><span>{{ option.label }}</span><input type="checkbox" :checked="snapshot.settings[option.key]" @change="perform(() => save({ [option.key]: ($event.target as HTMLInputElement).checked }))" /></label>
         </div>
         <template v-if="tool === 'skill-cooldowns'">
           <label data-setting="skillCooldownColor"><span>Timer color</span><select :value="snapshot.settings.skillCooldownColor.kind === 'preset' ? snapshot.settings.skillCooldownColor.preset : 'custom'" @change="perform(() => save({ skillCooldownColor: ($event.target as HTMLSelectElement).value === 'custom' ? { kind: 'custom', value: '#e35a4f' } : { kind: 'preset', preset: ($event.target as HTMLSelectElement).value as typeof SKILL_COOLDOWN_PRESETS[number] } }))"><option v-for="preset in SKILL_COOLDOWN_PRESETS" :key="preset" :value="preset">{{ preset }}</option><option value="custom">Custom</option></select></label>

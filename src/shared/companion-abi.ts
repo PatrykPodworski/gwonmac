@@ -11,13 +11,14 @@ export const COMPANION_ABI = Object.freeze({
   travelUnlockWords: 28,
   cursor: Object.freeze({ abi: 1, bytes: 4_160 }),
   toolbox: Object.freeze({ abi: 4, bytes: 64 }),
-  party: Object.freeze({ abi: 7, bytes: 1_560 }),
+  party: Object.freeze({ abi: 8, bytes: 2_024 }),
   skillSlots: Object.freeze({ abi: 2, bytes: 164 }),
   skillCooldowns: Object.freeze({ abi: 1, bytes: 60 }),
   playRegion: Object.freeze({ abi: 4, bytes: 148 }),
   characterList: Object.freeze({ abi: 2, bytes: 4_632, slots: 64, nameUnits: 20 }),
   alcohol: Object.freeze({ abi: 1, bytes: 32 }),
   progress: Object.freeze({ abi: 1, bytes: 18_616, missionSets: 4, titles: 3, areaRows: 900, areaWords: 5 }),
+  inventory: Object.freeze({ abi: 5, bytes: 139_788, bags: 23, items: 640, poolWords: 24_576 }),
   agents: Object.freeze({ abi: 1, bytes: 9_788, records: 256 }),
   playerEffects: Object.freeze({ abi: 1, bytes: 1_572, records: 64 }),
   effectIcons: Object.freeze({ abi: 2, bytes: 1_340, records: 64 }),
@@ -38,7 +39,8 @@ export const COMPANION_FEATURE_BITS = Object.freeze({
   whisperObservation: 1 << 11,
   alcoholObservation: 1 << 12,
   progressObservation: 1 << 13,
-  agentObservation: 1 << 14,
+  inventoryObservation: 1 << 14,
+  agentObservation: 1 << 15,
 });
 
 export const COMPANION_DISPATCH_KINDS = Object.freeze({

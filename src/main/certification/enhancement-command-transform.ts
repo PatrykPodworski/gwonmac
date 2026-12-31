@@ -2,6 +2,7 @@
  * Shared mailbox, Team Apply, Xunlai, and slash-parser WASM builders.
  * It emits bounded mailbox builders without owning the surrounding module transform.
  */
+import { PAGE_ALIAS } from "../../shared/enhancement-contracts.js";
 import { concat, sleb, uleb } from "../core/wasm-binary.js";
 
 const COMMAND_ARGS = 4;
@@ -94,6 +95,12 @@ function exactSlashCommand(pointerLocalIndex: number, value: string): Uint8Array
   return concat(...comparisons);
 }
 
+/**
+ * The commands that open a page of the host. They share one gate and one
+ * pending signal: each owns a bit in both, so a new page needs no new export.
+ */
+const PAGE_COMMANDS = [["/trade", PAGE_ALIAS.trade], ["/inv", PAGE_ALIAS.inventory]] as const;
+
 /** Consumes the exact local-action slash commands at their named boundaries. */
 export function localActionSlashParser(
   originalIndex: number,
@@ -102,9 +109,9 @@ export function localActionSlashParser(
   enabledGlobalIndex: number,
   travelEnabledGlobalIndex: number,
   travelToggleGlobalIndex: number,
-  tradeEnabledGlobalIndex: number,
-  tradeToggleGlobalIndex: number,
-  tradeAliases: boolean,
+  pagesEnabledGlobalIndex: number,
+  pagePendingGlobalIndex: number,
+  pageAliases: boolean,
   travelAliases: boolean,
   xunlaiAliases: boolean,
 ): Uint8Array {
@@ -115,16 +122,17 @@ export function localActionSlashParser(
   );
   return concat(
     uleb(0),
-    ...(tradeAliases ? [concat(
+    ...(pageAliases ? PAGE_COMMANDS.map(([command, page]) => concat(
       Uint8Array.of(0x02, 0x40),
-      exactSlashCommand(1, "/trade"),
+      exactSlashCommand(1, command),
       Uint8Array.of(0x45, 0x0d), uleb(0),
-      Uint8Array.of(0x23), uleb(tradeEnabledGlobalIndex),
-      Uint8Array.of(0x45, 0x0d), uleb(0),
-      Uint8Array.of(0x41), sleb(1),
-      Uint8Array.of(0x24), uleb(tradeToggleGlobalIndex),
+      Uint8Array.of(0x23), uleb(pagesEnabledGlobalIndex),
+      Uint8Array.of(0x41), sleb(page),
+      Uint8Array.of(0x71, 0x45, 0x0d), uleb(0),
+      Uint8Array.of(0x41), sleb(page),
+      Uint8Array.of(0x24), uleb(pagePendingGlobalIndex),
       Uint8Array.of(0x41), sleb(1), Uint8Array.of(0x0f, 0x0b),
-    )] : []),
+    )) : []),
     ...(travelAliases ? [concat(
       // Travel has its own setting and does not borrow the storage mailbox or
       // payload. The renderer takes this bounded signal.
@@ -158,28 +166,27 @@ export function localActionSlashParser(
   );
 }
 
-/** Enables the exact host-only `/trade` alias and clears stale signals when off. */
-export function tradeToggleConfigure(
+/** Takes the page commands that are on, and drops a pending page that is now off. */
+export function pageAliasConfigure(
   enabledGlobalIndex: number,
-  toggleGlobalIndex: number,
+  pendingGlobalIndex: number,
 ): Uint8Array {
   return concat(
     uleb(0),
-    Uint8Array.of(0x20), uleb(0), Uint8Array.of(0x45, 0x45),
-    Uint8Array.of(0x24), uleb(enabledGlobalIndex),
-    Uint8Array.of(0x23), uleb(enabledGlobalIndex), Uint8Array.of(0x45, 0x04, 0x40),
-    Uint8Array.of(0x41), sleb(0), Uint8Array.of(0x24), uleb(toggleGlobalIndex),
-    Uint8Array.of(0x0b),
+    Uint8Array.of(0x20), uleb(0), Uint8Array.of(0x24), uleb(enabledGlobalIndex),
+    Uint8Array.of(0x23), uleb(pendingGlobalIndex),
+    Uint8Array.of(0x20), uleb(0), Uint8Array.of(0x71),
+    Uint8Array.of(0x24), uleb(pendingGlobalIndex),
     Uint8Array.of(0x41), sleb(1), Uint8Array.of(0x0b),
   );
 }
 
-/** Reads and clears the single pending Trade Chat toggle. */
-export function tradeToggleTake(toggleGlobalIndex: number): Uint8Array {
+/** Reads and clears the page the last command asked for; zero is none. */
+export function pageAliasTake(pendingGlobalIndex: number): Uint8Array {
   return concat(
     uleb(0),
-    Uint8Array.of(0x23), uleb(toggleGlobalIndex),
-    Uint8Array.of(0x41), sleb(0), Uint8Array.of(0x24), uleb(toggleGlobalIndex),
+    Uint8Array.of(0x23), uleb(pendingGlobalIndex),
+    Uint8Array.of(0x41), sleb(0), Uint8Array.of(0x24), uleb(pendingGlobalIndex),
     Uint8Array.of(0x0b),
   );
 }

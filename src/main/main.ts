@@ -749,12 +749,15 @@ if (primaryInstance) void app.whenReady().then(async () => {
     resumeFullDownloadAfterWake = false;
     void clientRuntime.stopDownload().then(() => clientRuntime.downloadAll());
   });
+  // A Core launch loads no Tools runtime, so it serves no item pictures.
+  let itemPicture: (fileId: number, dyes: number) => Promise<Buffer | null> = async () => null;
   const protocolDeps = {
     getActiveClient: () => clientRuntime.active,
     getTexturePackAsset: (generation: string, asset: "manifest.json" | "textures.rgba") =>
       texturePacks.runtimeAsset(generation, asset),
     diagnosticOwnerId: () => SINGLE_DIAGNOSTIC_OWNER_ID,
     launcherNewsImage: (key: string) => launcherNews.image(key),
+    itemPicture: (fileId: number, dyes: number) => itemPicture(fileId, dyes),
   };
   const host = buildWindowHost(
     clientRuntime,
@@ -798,10 +801,11 @@ if (primaryInstance) void app.whenReady().then(async () => {
         accounts,
         preferences,
         initialSettings: settings,
-        clientFingerprint: () => clientRuntime.active?.clientFingerprint,
+        activeClient: () => clientRuntime.active,
         getClientSession,
       })
     : null;
+  if (toolsRuntime) itemPicture = toolsRuntime.itemPicture;
   applyToolsSettings = toolsRuntime?.applySettings ?? null;
   await toolsRuntime?.applySettings(settings);
 

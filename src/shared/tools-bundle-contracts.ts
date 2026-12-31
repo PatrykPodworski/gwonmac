@@ -5,6 +5,7 @@
  */
 import type { EliteMapHandle, EliteMapHost } from "./elite-map.js";
 import type { HubPresenter, HubSource, HubViewMount } from "./hub.js";
+import type { InventoryViewOptions } from "./inventory-view.js";
 import type { WhisperSession } from "./whisper-session.js";
 import type { TravelFriends } from "./friends.js";
 import type { GameProgressState } from "./game-progress.js";
@@ -124,6 +125,7 @@ export type EmbeddedToolsBundle<Target> = Readonly<{
     updateProgress(progress: GameProgressState): void;
     dispose(): void;
   };
+  mountInventory: (target: Target, options: InventoryViewOptions) => { dispose(): void };
   mountTradeChat: (
     target: Target,
     options: TradeChatMountOptions & Readonly<{ nativeApi: ToolsGwNativeApi }>,

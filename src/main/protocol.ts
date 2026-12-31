@@ -21,6 +21,7 @@ import { Readable } from "node:stream";
 import {
   SKILL_CATALOGUE_ROUTE,
   SKILL_ICON_PATTERN,
+  parseItemPictureRoute,
 } from "../shared/contracts.js";
 import { CLIENT_ARTIFACTS } from "./core/access-key.js";
 import type { ChunkStore } from "./core/chunk-store.js";
@@ -105,6 +106,7 @@ export interface ProtocolDeps {
   ) => Promise<Uint8Array | null>;
   diagnosticOwnerId?: () => number;
   launcherNewsImage?: (key: string) => Promise<Response>;
+  itemPicture?: (fileId: number, dyes: number) => Promise<Buffer | null>;
 }
 
 /**
@@ -610,28 +612,28 @@ async function handleGwRequest(
     });
   }
 
-  // Bounded by the pattern, not by a check afterwards: only decimal digits
-  // reach `icon`, so no request can name a path.
+  // Bounded by the route parsers: only decimal digits
+  // reach the readers, so no request can name a path.
   const iconMatch = SKILL_ICON_PATTERN.exec(base);
-  if (iconMatch) {
+  const picture = parseItemPictureRoute(base);
+  if (iconMatch || picture) {
     const active = deps.getActiveClient();
-    const missing = () =>
-      new Response("not found", {
-        status: 404,
-        headers: headers({ "Cache-Control": "no-store" }),
-      });
-    if (!active || request.method !== "GET") return missing();
-    const icon = await assetsFor(active).icon(Number(iconMatch[1]));
-    return icon
-      ? new Response(compactResponseBody(icon), {
+    const image = !active || request.method !== "GET" ? null
+      : iconMatch ? await assetsFor(active).icon(Number(iconMatch[1]))
+        : await deps.itemPicture?.(picture!.fileId, picture!.dyes) ?? null;
+    return image
+      ? new Response(compactResponseBody(image), {
           status: 200,
           headers: headers({
             "Content-Type": "image/bmp",
-            "Content-Length": String(icon.byteLength),
+            "Content-Length": String(image.byteLength),
             "Cache-Control": "no-store",
           }),
         })
-      : missing();
+      : new Response("not found", {
+          status: 404,
+          headers: headers({ "Cache-Control": "no-store" }),
+        });
   }
 
   const artifactName = CLIENT_ARTIFACTS.includes(

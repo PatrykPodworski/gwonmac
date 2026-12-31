@@ -20,6 +20,7 @@ import type { EliteWikiRequest } from "./elite-wiki.js";
 import type { EliteMissionMapMarkers } from "./elite-map-settings.js";
 import { DEFAULT_MINIMAP_MARK_SIZE, DEFAULT_MINIMAP_PLACEMENT, DEFAULT_MINIMAP_RANGE, type MinimapPlacement, type MinimapRotation, type MinimapShape } from "./minimap-settings.js";
 import type { EliteTracking, EliteUpdate } from "./elite-skills.js";
+import type { InventoryDocument, InventoryObservation } from "./inventory.js";
 import type { SettingsTarget } from "./settings-catalogue.js";
 import type { HubSettingsApi } from "./hub-settings.js";
 import type { MarketSnapshot } from "./market-rates.js";
@@ -500,6 +501,10 @@ export interface AppSettings {
   effectTimersEnabled: boolean;
   alcoholTimerEnabled: boolean;
   remindersEnabled: boolean;
+  /** Saves the items of each character and the shared storage on this Mac for the Inventory page. */
+  inventoryEnabled: boolean;
+  /** Colour the line around each Inventory item by its rarity. */
+  inventoryRarityBorders: boolean;
   reminderCons: boolean;
   reminderPcons: boolean;
   reminderAlcohol: boolean;
@@ -695,6 +700,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   effectTimersEnabled: false,
   alcoholTimerEnabled: false,
   remindersEnabled: false,
+  inventoryEnabled: false,
+  inventoryRarityBorders: true,
   reminderCons: true,
   reminderPcons: true,
   reminderAlcohol: true,
@@ -1107,6 +1114,7 @@ export type RendererCommand =
   | { type: "trade.toggle" }
   | { type: "whispers.toggle" }
   | { type: "storage.open" }
+  | { type: "inventory.open" }
   | { type: "travel.toggle" }
   | { type: "character.toggle" }
   | { type: "game.call-target" }
@@ -1166,6 +1174,15 @@ export const SKILL_ICON_ROUTE = (skillId: number): string =>
   `skill-icons/${skillId}.bmp`;
 /** What `SKILL_ICON_ROUTE` produces, as the server's matcher. */
 export const SKILL_ICON_PATTERN = /^skill-icons\/([0-9]{1,7})\.bmp$/u;
+/** An item's inventory picture, by the number of the game file that holds it. */
+export const ITEM_PICTURE_ROUTE = (fileId: number, dyes: number): string =>
+  `item-pictures/${fileId}-${dyes}.bmp`;
+const ITEM_PICTURE_PATTERN = /^item-pictures\/([0-9]{1,10})-([0-9]{1,5})\.bmp$/u;
+/** The numbers in what `ITEM_PICTURE_ROUTE` produces, or null. Dyes have 16 bits; a larger number would only repeat a picture. */
+export function parseItemPictureRoute(path: string): Readonly<{ fileId: number; dyes: number }> | null {
+  const [, fileId, dyes] = (ITEM_PICTURE_PATTERN.exec(path) ?? []).map(Number);
+  return fileId === undefined || dyes === undefined || fileId > 0xffff_ffff || dyes > 0xffff ? null : Object.freeze({ fileId, dyes });
+}
 
 /** Channels and events exposed by every preload. */
 export const CORE_IPC = {
@@ -1248,6 +1265,10 @@ export const TOOLS_IPC = {
   eliteTrackingUpdate: "gw:eliteTracking:update",
   travelHistoryGet: "gw:travelHistory:get",
   travelHistoryRecord: "gw:travelHistory:record",
+  inventoryGet: "gw:inventory:get",
+  inventoryRecord: "gw:inventory:record",
+  inventoryClear: "gw:inventory:clear",
+  inventoryCopy: "gw:inventory:copy",
   buildLibraryGet: "gw:buildLibrary:get",
   buildLibrarySet: "gw:buildLibrary:set",
 } as const;
@@ -1512,6 +1533,13 @@ export interface ToolsNativeApiExtension {
     get(value: { characterKey: string }): Promise<readonly number[]>;
     record(value: { characterKey: string; mapId: number }): Promise<readonly number[]>;
   };
+  /** The saved items of the account that this game window plays. */
+  inventory: {
+    get(): Promise<InventoryDocument>;
+    record(value: InventoryObservation): Promise<void>;
+    clear(): Promise<void>;
+    copy(text: string): Promise<void>;
+  };
   buildLibrary: {
     get(): Promise<{ library: BuildLibrary; recovered: boolean }>;
     set(value: BuildLibrary): Promise<BuildLibrary>;
@@ -1526,6 +1554,7 @@ const TOOL_NATIVE_NAMESPACE_MAP = {
   travelPreferences: true,
   travelHistory: true,
   eliteTracking: true,
+  inventory: true,
   buildLibrary: true,
 } as const satisfies Record<ToolNativeNamespace, true>;
 

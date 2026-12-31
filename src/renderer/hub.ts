@@ -125,8 +125,8 @@ export function createHub(parent: HTMLElement) {
   let scope: RowScope | null = null;
   type MountedView = { title: string; mount: HubViewMount<HTMLElement>; available?: () => boolean; destination?: HubDestination; owner?: HubSource };
   let activeView: MountedView | null = null;
-  /** The mounted view's footer: its named primary and secondary. */
-  type ViewFooter = { primary: HubViewAction | null; secondary: HubViewAction | null };
+  /** The mounted view's footer: its named primary and the secondaries in Actions. */
+  type ViewFooter = { primary: HubViewAction | null; secondary: readonly HubViewAction[] };
   let viewFooter: ViewFooter | null = null;
   let viewRunning = false;
   let viewArming: { label: string; arming: ReturnType<typeof armConfirmation> } | null = null;
@@ -360,7 +360,7 @@ export function createHub(parent: HTMLElement) {
    */
   function commandExamples(): HubRow[] {
     const enabled = new Set(commands(true).map(row => row.id));
-    for (const owned of ['builds', 'travel']) if (lookup(owned)) enabled.add(owned);
+    for (const owned of ['builds', 'travel', 'inventory']) if (lookup(owned)) enabled.add(owned);
     const example = (group: string, tool: string, title: string, fill: string, detail: string) => ({ group, tool, title, fill, detail });
     const examples = [
       example('Places', 'travel', 'travel <place>', 'travel ', 'Find an outpost by name or alias'),
@@ -373,6 +373,7 @@ export function createHub(parent: HTMLElement) {
       example('People', 'whispers', 'invite <name>', 'invite ', 'Invite a person to your party from an outpost'),
       example('Trade', 'trade', 'trade <item>', 'trade ', 'Find offers or a seller in Trade Chat'),
       example('Accounts', '', 'acc <name>', 'acc ', 'Choose how to open a saved account'),
+      example('Items', 'inventory', 'item <name or attribute>', 'item ', 'Find a saved item and who holds it'),
       example('Calculate', '', '1p in g', '1p in g', 'Platinum to gold'),
       example('Calculate', 'trade', '10e in p', '10e in p', 'Ectos at recent Kamadan prices'),
       example('Calculate', '', '2 * 250 + 75', '2 * 250 + 75', 'Plain arithmetic'),
@@ -382,8 +383,8 @@ export function createHub(parent: HTMLElement) {
     // Keys: a tool's shortcut can change in Settings; the Hub's own keys are fixed.
     const bindings = resolveShortcuts(window.gwToolsSettings?.().shortcutOverrides ?? {});
     const keys = (action: ShortcutAction) => shortcutKeycaps(bindings[action]).map(cap => cap.label).join('') || 'Not set';
-    const KEY_TOOLS: Record<string, GlobalTool> = { travel: 'quick-travel', character: 'character-switch', builds: 'build-management', trade: 'trade-chat', whispers: 'whispers' };
-    const toolKeys: [string, ShortcutAction, string][] = [['travel', 'travel.open', TOOL_PRESENTATION['quick-travel'].label], ['character', 'character.switch', TOOL_PRESENTATION['character-switch'].label], ['builds', 'tools.toggle', TOOL_PRESENTATION['build-management'].label], ['trade', 'trade.toggle', TOOL_PRESENTATION['trade-chat'].label], ['whispers', 'whispers.toggle', TOOL_PRESENTATION['whispers'].label]];
+    const KEY_TOOLS: Record<string, GlobalTool> = { travel: 'quick-travel', character: 'character-switch', builds: 'build-management', trade: 'trade-chat', whispers: 'whispers', inventory: 'inventory' };
+    const toolKeys: [string, ShortcutAction, string][] = [['travel', 'travel.open', TOOL_PRESENTATION['quick-travel'].label], ['character', 'character.switch', TOOL_PRESENTATION['character-switch'].label], ['builds', 'tools.toggle', TOOL_PRESENTATION['build-management'].label], ['trade', 'trade.toggle', TOOL_PRESENTATION['trade-chat'].label], ['whispers', 'whispers.toggle', TOOL_PRESENTATION['whispers'].label], ['inventory', 'inventory.open', TOOL_PRESENTATION['inventory'].label]];
     rows.push(...toolKeys.filter(([tool]) => enabled.has(tool)).map(([tool, action, name]) => ({ id: `key:${tool}`, title: name, detail: keys(action), group: 'Keys & shortcuts', action: 'Change shortcut', run: openSettings({ section: 'tools', control: `tool:${KEY_TOOLS[tool]}` }) })));
     for (const [id, name, detail] of [['actions', 'Actions for the selected row', '⌘J'], ['back', 'Back', '⌘⌫'], ['escape', 'Clear, back, then close', '⎋'], ['open', 'Open a row with a page', '→']] as const)
       rows.push({ id: `key:${id}`, title: name, detail, group: 'Keys & shortcuts', action: 'Fixed key', unavailable: 'The Hub’s own keys do not change.', run() {} });
@@ -522,7 +523,7 @@ export function createHub(parent: HTMLElement) {
     // A footer update invalidates menu snapshots before their actions can be activated.
     closeMenu(false);
     slotLabel(actionsButton, 'Actions', ['⌘', 'J']);
-    disableSlot(actionsButton, !viewFooter.secondary || viewRunning);
+    disableSlot(actionsButton, !viewFooter.secondary.length || viewRunning);
     count.textContent = '';
     paintLegend(undefined);
     paintBusy();
@@ -770,7 +771,7 @@ export function createHub(parent: HTMLElement) {
     const tierOf = (row: HubRow) => phraseIds.has(row.id) ? -1 : row.conversion || row.group === 'Calculator' ? 0 : hubTier(row, parsed.term) ?? 3;
     const best = new Map<string, number>();
     if (ranked) for (const row of rows) best.set(row.group, Math.min(best.get(row.group) ?? Infinity, tierOf(row)));
-    const groups = ["Pinned", "Calculator", "Teams", "Folders", "Characters", "Builds", "Targets", "Current build", "Accounts", "In your party", "Unlocked heroes", "Heroes", "People", "Places", "Friends", "Continue", "Tools", "Commands", "Settings", "Sources", "Trade", "Calculate", "Keys & shortcuts"];
+    const groups = ["Pinned", "Calculator", "Teams", "Folders", "Characters", "Builds", "Targets", "Current build", "Accounts", "In your party", "Unlocked heroes", "Heroes", "People", "Places", "Items", "Friends", "Continue", "Tools", "Commands", "Settings", "Sources", "Trade", "Calculate", "Keys & shortcuts"];
     // A typed query that names a tool or command as well as places answers with the tool: the Hub
     // has a few of those and hundreds of places (`ma` is Maps before Maguuma Stade, HUB-058).
     const typedFirst = ranked ? ['Tools', 'Commands'] : [];
@@ -850,7 +851,7 @@ export function createHub(parent: HTMLElement) {
         for (const [url,side] of [[row.conversion.iconFrom,'from'],[row.conversion.iconTo,'to']] as const) { if (!url) continue; const art=document.createElement('img'); art.onerror=() => art.remove(); art.src=url; art.alt=''; art.className=`hub-conversion-art hub-conversion-art-${side}`; option.append(art); }
       } else {
         const type = document.createElement('span'); type.className = 'hub-row-type';
-        const shortcutActions: Record<string, ShortcutAction> = { travel: 'travel.open', character: 'character.switch', builds: 'tools.toggle', trade: 'trade.toggle', whispers: 'whispers.toggle', storage: 'storage.open' };
+        const shortcutActions: Record<string, ShortcutAction> = { travel: 'travel.open', character: 'character.switch', builds: 'tools.toggle', trade: 'trade.toggle', whispers: 'whispers.toggle', storage: 'storage.open', inventory: 'inventory.open' };
         const keyRow = row.id.startsWith('key:');
         const shortcut = shortcutActions[keyRow ? row.id.slice(4) : row.id];
         if (keyRow && !row.unavailable && row.detail !== 'Not set') detail.textContent = '';
@@ -1254,14 +1255,15 @@ export function createHub(parent: HTMLElement) {
       ...(action.destructive ? { destructive: true } : {}),
       run: () => { if (viewFooter === state) return runViewAction(action); },
     });
-    return [entry(state.primary ?? done, 'Primary', true), ...(state.secondary ? [entry(state.secondary, 'Details', false)] : [])];
+    // An unnamed primary is only "Done", so the menu starts at the first real action.
+    return [...(state.primary ? [entry(state.primary, 'Primary', true)] : []), ...state.secondary.map(action => entry(action, 'Details', false))];
   }
   /** Opens the current page's Actions over the footer; the page, query and selection stay. */
   function openMenu() {
     const row = rows.find(row => row.id === selected);
     if (busy() || viewRunning || (!viewFooter && !row)) return;
     const entries = viewFooter ? viewMenuEntries(viewFooter) : menuEntries(row!);
-    if (entries.length < 2) return;
+    if (viewFooter ? !viewFooter.secondary.length : entries.length < 2) return;
     menu.replaceChildren(); menuRow = viewFooter ? null : row!.id;
     let section = '';
     for (const entry of entries) {
@@ -1346,12 +1348,12 @@ export function createHub(parent: HTMLElement) {
     required<HTMLElement>('.hub-preview').hidden = true; required<HTMLElement>('.hub-rate-controls').hidden = true; required<HTMLElement>('.hub-hint').hidden = true;
     search.hidden = true; list.hidden = true; content.hidden = false;
     activeView = view;
-    const state: ViewFooter = { primary: null, secondary: null };
+    const state: ViewFooter = { primary: null, secondary: [] };
     viewFooter = state;
     // A disposed view's late update never repaints the next page's footer.
     const shell: HubViewFooter = {
       primary: next => { state.primary = next; if (viewFooter === state) paintViewFooter(); },
-      secondary: next => { state.secondary = next; if (viewFooter === state) paintViewFooter(); },
+      secondary: next => { state.secondary = next === null ? [] : 'label' in next ? [next] : next; if (viewFooter === state) paintViewFooter(); },
       openActions: () => { if (viewFooter === state) openMenu(); },
     };
     paintViewFooter();

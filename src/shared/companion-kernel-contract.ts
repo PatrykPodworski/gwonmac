@@ -33,6 +33,7 @@ export const COMPANION_KERNEL_SIGNATURES: readonly Readonly<{
   { name: "companion_alcohol_bytes", typeIndex: 2 },
   { name: "companion_whisper_bytes", typeIndex: 2 },
   { name: "companion_progress_bytes", typeIndex: 2 },
+  { name: "companion_inventory_bytes", typeIndex: 2 },
   { name: "companion_agent_bytes", typeIndex: 2 },
 ]);
 
@@ -79,8 +80,8 @@ function encodeSection(id: number, payload: number[]): number[] {
  */
 export function companionKernelSignatureBytes(): Uint8Array<ArrayBuffer> {
   const types = [
-    // Sixteen region pointer/size pairs, the certified friend root, and features.
-    i32FunctionType(34, true),
+    // Seventeen region pointer/size pairs, the certified friend root, and features.
+    i32FunctionType(36, true),
     i32FunctionType(6, false),
     i32FunctionType(0, true),
   ];

@@ -478,6 +478,8 @@ const candidateSettingsDomains = Array.from(
       effectTimersEnabled: cycle(booleanValues, index + 1),
       alcoholTimerEnabled: cycle(booleanValues, index),
       remindersEnabled: cycle(booleanValues, index + 0),
+      inventoryEnabled: cycle(booleanValues, index + 1),
+      inventoryRarityBorders: cycle(booleanValues, index),
       reminderCons: cycle(booleanValues, index + 1),
       reminderPcons: cycle(booleanValues, index + 2),
       reminderAlcohol: cycle(booleanValues, index + 3),

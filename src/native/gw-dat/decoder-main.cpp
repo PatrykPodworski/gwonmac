@@ -9,6 +9,7 @@
 namespace {
 constexpr std::size_t kMaxCompressedBytes = 1024 * 1024;
 constexpr std::uint32_t kMaxDecodedBytes = 1024 * 1024;
+constexpr std::size_t kTexturePaddingBytes = 4096;
 
 void writeU16(std::uint16_t value) {
   std::cout.put(static_cast<char>(value & 0xff));
@@ -21,11 +22,32 @@ void writeU32(std::uint32_t value) {
   std::cout.put(static_cast<char>((value >> 16) & 0xff));
   std::cout.put(static_cast<char>((value >> 24) & 0xff));
 }
+
+int writeTexture(const DatTexture& texture) {
+  if (
+      texture.width <= 0 || texture.height <= 0
+      || texture.rgba_data.size()
+          != static_cast<std::size_t>(texture.width)
+              * static_cast<std::size_t>(texture.height)
+  ) {
+    return 5;
+  }
+
+  std::cout.write("GWIC", 4);
+  writeU16(static_cast<std::uint16_t>(texture.width));
+  writeU16(static_cast<std::uint16_t>(texture.height));
+  std::cout.write(
+      reinterpret_cast<const char*>(texture.rgba_data.data()),
+      static_cast<std::streamsize>(texture.rgba_data.size() * 4));
+  return std::cout.good() ? 0 : 6;
+}
 }
 
 int main(int argc, char** argv) {
   const bool raw = argc == 2 && std::string_view(argv[1]) == "--raw";
-  if (argc != (raw ? 2 : 1)) return 1;
+  // The input is a texture that a caller already took out of a larger file.
+  const bool plainTexture = argc == 2 && std::string_view(argv[1]) == "--texture";
+  if (argc != (raw || plainTexture ? 2 : 1)) return 1;
   std::vector<unsigned char> input(kMaxCompressedBytes + 1);
   std::cin.read(
       reinterpret_cast<char*>(input.data()),
@@ -38,6 +60,13 @@ int main(int argc, char** argv) {
     return 2;
   }
   input.resize(static_cast<std::size_t>(inputSize));
+
+  if (plainTexture) {
+    // Zeroes after the texture, as the unpacker's own buffer has.
+    const int size = static_cast<int>(input.size());
+    input.resize(input.size() + kTexturePaddingBytes);
+    return writeTexture(ProcessImageFile(input.data(), size));
+  }
 
   const std::size_t tail = input.size() - 4;
   const std::uint32_t declared =
@@ -67,20 +96,5 @@ int main(int argc, char** argv) {
 
   const DatTexture texture = ProcessImageFile(unpacked, unpackedSize);
   delete[] unpacked;
-  if (
-      texture.width <= 0 || texture.height <= 0
-      || texture.rgba_data.size()
-          != static_cast<std::size_t>(texture.width)
-              * static_cast<std::size_t>(texture.height)
-  ) {
-    return 5;
-  }
-
-  std::cout.write("GWIC", 4);
-  writeU16(static_cast<std::uint16_t>(texture.width));
-  writeU16(static_cast<std::uint16_t>(texture.height));
-  std::cout.write(
-      reinterpret_cast<const char*>(texture.rgba_data.data()),
-      static_cast<std::streamsize>(texture.rgba_data.size() * 4));
-  return std::cout.good() ? 0 : 6;
+  return writeTexture(texture);
 }

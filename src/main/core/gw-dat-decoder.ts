@@ -10,15 +10,18 @@ import { spawn } from "node:child_process";
 
 const HELPER_TIMEOUT_MS = 5_000;
 
-export function runGwDatDecoder(
+/** The decoder ran and could not use this input; the same input fails each time. */
+export class DecoderRefusal extends Error {}
+
+export function runGwDatDecoder<Output>(
   executable: string,
   input: Uint8Array,
   options: {
     readonly args: readonly string[];
     readonly maxOutput: number;
-    parse(output: Uint8Array): Buffer;
+    parse(output: Uint8Array): Output;
   },
-): Promise<Buffer> {
+): Promise<Output> {
   return new Promise((resolve, reject) => {
     const child = spawn(executable, options.args, {
       stdio: ["pipe", "pipe", "ignore"],
@@ -36,7 +39,7 @@ export function runGwDatDecoder(
       child.removeListener("close", onChildClose);
     }
     function settle(
-      outcome: { readonly value: Buffer } | { readonly error: unknown },
+      outcome: { readonly value: Output } | { readonly error: unknown },
     ): void {
       if (settled) return;
       settled = true;
@@ -53,7 +56,7 @@ export function runGwDatDecoder(
       length += chunk.length;
       if (length > options.maxOutput) {
         settle({
-          error: new Error("the archive decoder exceeded its output bound"),
+          error: new DecoderRefusal("the archive decoder exceeded its output bound"),
         });
       } else {
         chunks.push(chunk);
@@ -69,13 +72,15 @@ export function runGwDatDecoder(
     }
     function onChildClose(code: number | null): void {
       if (code !== 0) {
-        settle({ error: new Error("the archive decoder refused the local asset") });
+        // Without a code a signal ended it, which says nothing about the input.
+        const message = "the archive decoder refused the local asset";
+        settle({ error: code === null ? new Error(message) : new DecoderRefusal(message) });
         return;
       }
       try {
         settle({ value: options.parse(Buffer.concat(chunks, length)) });
-      } catch (error) {
-        settle({ error });
+      } catch (cause) {
+        settle({ error: new DecoderRefusal(cause instanceof Error ? cause.message : "invalid decoder output", { cause }) });
       }
     }
     function onStdinError(error: NodeJS.ErrnoException): void {

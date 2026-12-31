@@ -66,6 +66,8 @@ type CompanionKernelInit = (
   alcoholBytes: number,
   progressPointer: number,
   progressBytes: number,
+  inventoryPointer: number,
+  inventoryBytes: number,
   agentPointer: number,
   agentBytes: number,
 ) => number;
@@ -107,6 +109,7 @@ type CompanionKernelRequest = Readonly<{
     whispers?: KernelRegion;
     alcohol?: KernelRegion;
     progress?: KernelRegion;
+    inventory?: KernelRegion;
     agents?: KernelRegion;
   }>;
 }>;
@@ -196,6 +199,7 @@ function bindCompanionKernel(
     || Number((exports.companion_whisper_bytes as () => number)()) !== COMPANION_ABI.whispers.bytes
     || Number((exports.companion_alcohol_bytes as () => number)()) !== COMPANION_ABI.alcohol.bytes
     || Number((exports.companion_progress_bytes as () => number)()) !== COMPANION_ABI.progress.bytes
+    || Number((exports.companion_inventory_bytes as () => number)()) !== COMPANION_ABI.inventory.bytes
     || Number((exports.companion_agent_bytes as () => number)()) !== COMPANION_ABI.agents.bytes
     || effectIconBytes() !== COMPANION_EFFECT_ICON_BYTES
   ) {
@@ -235,6 +239,8 @@ function bindCompanionKernel(
     regions.alcohol?.bytes ?? 0,
     regions.progress?.pointer ?? 0,
     regions.progress?.bytes ?? 0,
+    regions.inventory?.pointer ?? 0,
+    regions.inventory?.bytes ?? 0,
     regions.agents?.pointer ?? 0,
     regions.agents?.bytes ?? 0,
   ) !== 1) {
