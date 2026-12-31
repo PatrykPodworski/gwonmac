@@ -14,6 +14,8 @@ import {
 } from "../../../../src/shared/inventory";
 import type { InventorySaving, InventoryViewOptions } from "../../../../src/shared/inventory-view";
 import MoneyAmount from "./MoneyAmount.vue";
+import { slideToNewPlace } from "../slide-to-new-place";
+import { loadFiltersFolded, saveFiltersFolded } from "../inventory-filters-fold";
 
 const props = defineProps<{ options: InventoryViewOptions }>();
 const { host, resume } = props.options;
@@ -63,6 +65,28 @@ const feedback = ref("");
 /** Pictures that failed since the last reading, by address: another dye can still load. */
 const missing = ref(new Set<string>());
 const now = ref(Date.now());
+
+/** Below this the open filters leave no full row of items. */
+const isSmall = (width: number, height: number) => width < 440 || height < 330;
+const small = ref(false);
+const folded = ref(loadFiltersFolded());
+/** On a small page the filters are a panel over the items; it never stays open between visits. */
+const panelOpen = ref(false);
+const filtersOpen = computed(() => small.value ? panelOpen.value : !folded.value);
+/** The filters move for a click, not when a resize changes the layout. */
+const animated = ref(false);
+const results = ref<HTMLElement | null>(null);
+const filtersButton = ref<HTMLButtonElement | null>(null);
+const sizes = new ResizeObserver(([entry]) => { if (entry) small.value = isSmall(entry.contentRect.width, entry.contentRect.height); });
+watch(small, () => { animated.value = false; panelOpen.value = false; hovered.value = null; });
+function toggleFilters(): void {
+  animated.value = true;
+  if (small.value) { panelOpen.value = !panelOpen.value; return; }
+  const fold = () => { folded.value = !folded.value; return nextTick(); };
+  if (results.value) void slideToNewPlace(results.value, fold, folded.value ? 200 : 150);
+  else void fold();
+  saveFiltersFolded(folded.value);
+}
 
 let reading = 0;
 async function read(): Promise<void> {
@@ -120,12 +144,16 @@ const gold = computed(() => saved.value === null ? [] : inventoryGold(saved.valu
 const goldOpen = ref(false);
 const hasFilters = computed(() => [owner, place, type].some((filter) => filter.value !== "") || rarities.value.length > 0);
 const filtered = computed(() => query.value.trim() !== "" || hasFilters.value);
+/** One for each kind of filter in use, not for each pressed button. */
+const filterCount = computed(() => [owner.value, place.value, type.value, attribute.value].filter((value) => value !== "").length
+  + Number(rarities.value.length > 0) + Number(requirements.value.length > 0));
 /** The search and the group stay: each has its own way back. */
 function resetFilters(): void {
   owner.value = "";
   place.value = "";
   type.value = "";
   rarities.value = [];
+  panelOpen.value = false;
   // The button goes away with the last filter, so the focus needs a new place.
   input.value?.focus();
 }
@@ -233,6 +261,7 @@ function onKeydown(event: KeyboardEvent): void {
   if (event.key === "Escape" || isHubBackKey(event)) {
     event.preventDefault();
     if (event.repeat) return;
+    if (panelOpen.value) { panelOpen.value = false; filtersButton.value?.focus(); return; }
     if (query.value) query.value = "";
     else props.options.back();
     return;
@@ -244,6 +273,7 @@ function onKeydown(event: KeyboardEvent): void {
     // With a typed search, ← and → move the caret.
     if (event.target === input.value && query.value) return;
     event.preventDefault();
+    panelOpen.value = false;
     void move(event.key === "ArrowLeft" ? -1 : 1);
     return;
   }
@@ -252,6 +282,7 @@ function onKeydown(event: KeyboardEvent): void {
   const step = listKeyStep(event, listPage(grid.value, grid.value?.querySelector<HTMLElement>("[data-tile]")));
   if (step === null) return;
   event.preventDefault();
+  panelOpen.value = false;
   // One row at a time; a step past the last row stays in it.
   const target = Number.isFinite(step) ? selectedIndex.value + step * columns() : step;
   if (!Number.isFinite(target)) void move(step);
@@ -263,6 +294,10 @@ function onPointer(event: PointerEvent): void {
   hovered.value = tile?.dataset.tile ?? null;
   if (hovered.value !== null) keyboard.value = false;
 }
+function onGridFocus(): void {
+  keyboard.value = hovered.value === null;
+  panelOpen.value = false;
+}
 function choose(id: string): void { selected.value = id; }
 function pictureMissing(address: string | null): void {
   if (address !== null) missing.value = new Set([...missing.value, address]);
@@ -271,6 +306,7 @@ function pictureMissing(address: string | null): void {
 const clock = setInterval(() => { now.value = Date.now(); saving.value = host.saving(); }, 60_000);
 onMounted(async () => {
   input.value?.focus();
+  if (root.value) sizes.observe(root.value);
   await read();
   await nextTick();
   if (resume && grid.value) grid.value.scrollTop = resume.scroll;
@@ -281,6 +317,7 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => {
   clearInterval(clock);
+  sizes.disconnect();
   unsubscribe();
   reading += 1;
   props.options.onRemember({
@@ -293,51 +330,18 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="root" class="inventory-view" @keydown="onKeydown">
+  <section ref="root" class="inventory-view" :data-small="small ? '' : undefined" :data-animated="animated ? '' : undefined" @keydown="onKeydown">
     <div class="travel-search inventory-search">
-      <label for="inventory-search-input" class="ui-hub-search"><svg class="travel-search-icon" viewBox="0 0 24 24" aria-hidden="true" v-html="HUB_SEARCH_GLYPH"></svg><input id="inventory-search-input" ref="input" v-model="query" role="combobox" aria-label="Search items" aria-controls="inventory-grid" aria-autocomplete="list" :aria-expanded="shown.length > 0" :aria-activedescendant="selectedIndex >= 0 ? `inventory-tile-${selectedIndex}` : undefined" placeholder="Search names, attributes and places" autocomplete="off" spellcheck="false"></label>
+      <label for="inventory-search-input" class="ui-hub-search"><svg class="travel-search-icon" viewBox="0 0 24 24" aria-hidden="true" v-html="HUB_SEARCH_GLYPH"></svg><input id="inventory-search-input" ref="input" v-model="query" @input="panelOpen = false" role="combobox" aria-label="Search items" aria-controls="inventory-grid" aria-autocomplete="list" :aria-expanded="shown.length > 0" :aria-activedescendant="selectedIndex >= 0 ? `inventory-tile-${selectedIndex}` : undefined" placeholder="Search names, attributes and places" autocomplete="off" spellcheck="false"></label>
     </div>
 
     <div v-if="hasData && saving !== 'on'" class="ui-banner inventory-banner" data-tone="warning" role="status">
       <span>{{ NOT_SAVING[saving] }}</span>
       <button v-if="saving === 'off'" type="button" class="ui-button" @click="turnOn">Turn on saving</button>
     </div>
-    <div v-if="hasData" class="inventory-filters">
-      <label><span class="ui-sr-only">Character</span><select v-model="owner" class="ui-select" :disabled="place === 'storage'">
-        <option value="">All characters</option>
-        <option v-for="each in owners" :key="each.key" :value="each.key">{{ each.name }} · {{ age(each.seenAt) }}</option>
-      </select></label>
-      <label><span class="ui-sr-only">Place</span><select v-model="place" class="ui-select">
-        <option v-for="[id, label] in places" :key="id" :value="id">{{ label }}</option>
-      </select></label>
-      <label><span class="ui-sr-only">Type</span><select v-model="type" class="ui-select">
-        <option value="">All types</option>
-        <template v-for="group in TYPE_GROUPS" :key="group.id">
-          <optgroup v-if="group.types.length > 1" :label="group.label">
-            <option :value="group.id">All {{ group.label.toLowerCase() }}</option>
-            <option v-for="each in group.types" :key="each.type" :value="each.type">{{ each.label }}</option>
-          </optgroup>
-          <option v-else :value="group.id">{{ group.label }}</option>
-        </template>
-      </select></label>
-      <label v-if="attributes.length > 0"><span class="ui-sr-only">Attribute</span><select v-model="attribute" class="ui-select">
-        <option value="">All attributes</option>
-        <option v-for="each in attributes" :key="each" :value="each">{{ each }}</option>
-      </select></label>
-      <div v-if="groups.length > 1" class="ui-segment" role="group" aria-label="Group of characters">
-        <button v-for="id in groups" :key="id" type="button" :aria-pressed="id === group" @click="chooseGroup(id)">{{ ITEM_GROUP_NAMES[id] }}</button>
-      </div>
-    </div>
-    <div v-if="hasData" class="inventory-status">
-      <div class="inventory-toggles inventory-rarities" role="group" aria-label="Rarity">
-        <button v-for="[id, label] in RARITIES" :key="id" type="button" :data-rarity="id" :aria-pressed="rarities.includes(id)" @click="toggleRarity(id)">{{ label }}</button>
-      </div>
-      <div v-if="choices.levels.length > 0" class="inventory-toggles inventory-requirements" role="group" aria-labelledby="inventory-requirements-label">
-        <span id="inventory-requirements-label">Requires</span>
-        <button v-for="level in choices.levels" :key="level ?? 'none'" type="button" :aria-pressed="requirements.includes(level)" @click="toggleRequirement(level)">{{ level ?? "None" }}</button>
-      </div>
-      <button v-if="hasFilters" type="button" class="ui-button" @click="resetFilters">Reset filters</button>
-      <span class="inventory-summary">{{ summary }}</span>
+    <div v-if="hasData" class="inventory-toolbar">
+      <button ref="filtersButton" type="button" class="ui-button inventory-filters-button" :aria-expanded="filtersOpen" aria-controls="inventory-panel" @click="toggleFilters">Filters<b v-if="filterCount > 0">{{ filterCount }}<span class="ui-sr-only"> active</span></b><span class="inventory-chevron" aria-hidden="true"></span></button>
+      <span class="inventory-summary" :title="summary">{{ summary }}</span>
       <div v-if="gold.length > 0" class="inventory-gold" @pointerenter="goldOpen = true" @pointerleave="goldOpen = false">
         <button type="button" :aria-describedby="goldOpen ? 'inventory-gold-places' : undefined" @focus="goldOpen = true" @blur="goldOpen = false"><span class="ui-sr-only">Gold in total: </span><MoneyAmount :amount="goldTotal(gold)" /></button>
         <div v-if="goldOpen" id="inventory-gold-places" class="inventory-tooltip" role="tooltip">
@@ -346,17 +350,60 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
+    <div class="inventory-body">
+      <div v-if="hasData" id="inventory-panel" class="inventory-panel ui-scroll" :data-open="filtersOpen" :inert="!filtersOpen">
+        <div class="inventory-filters">
+          <label><span class="ui-sr-only">Character</span><select v-model="owner" class="ui-select" :disabled="place === 'storage'">
+            <option value="">All characters</option>
+            <option v-for="each in owners" :key="each.key" :value="each.key">{{ each.name }} · {{ age(each.seenAt) }}</option>
+          </select></label>
+          <label><span class="ui-sr-only">Place</span><select v-model="place" class="ui-select">
+            <option v-for="[id, label] in places" :key="id" :value="id">{{ label }}</option>
+          </select></label>
+          <label><span class="ui-sr-only">Type</span><select v-model="type" class="ui-select">
+            <option value="">All types</option>
+            <template v-for="group in TYPE_GROUPS" :key="group.id">
+              <optgroup v-if="group.types.length > 1" :label="group.label">
+                <option :value="group.id">All {{ group.label.toLowerCase() }}</option>
+                <option v-for="each in group.types" :key="each.type" :value="each.type">{{ each.label }}</option>
+              </optgroup>
+              <option v-else :value="group.id">{{ group.label }}</option>
+            </template>
+          </select></label>
+          <label v-if="attributes.length > 0"><span class="ui-sr-only">Attribute</span><select v-model="attribute" class="ui-select">
+            <option value="">All attributes</option>
+            <option v-for="each in attributes" :key="each" :value="each">{{ each }}</option>
+          </select></label>
+          <div v-if="groups.length > 1" class="ui-segment" role="group" aria-label="Group of characters">
+            <button v-for="id in groups" :key="id" type="button" :aria-pressed="id === group" @click="chooseGroup(id)">{{ ITEM_GROUP_NAMES[id] }}</button>
+          </div>
+        </div>
+        <div class="inventory-status">
+          <div class="inventory-toggles inventory-rarities" role="group" aria-label="Rarity">
+            <button v-for="[id, label] in RARITIES" :key="id" type="button" :data-rarity="id" :aria-pressed="rarities.includes(id)" @click="toggleRarity(id)">{{ label }}</button>
+          </div>
+          <div v-if="choices.levels.length > 0" class="inventory-toggles inventory-requirements" role="group" aria-labelledby="inventory-requirements-label">
+            <span id="inventory-requirements-label">Requires</span>
+            <button v-for="level in choices.levels" :key="level ?? 'none'" type="button" :aria-pressed="requirements.includes(level)" @click="toggleRequirement(level)">{{ level ?? "None" }}</button>
+          </div>
+          <button v-if="hasFilters" type="button" class="ui-button" @click="resetFilters">Reset filters</button>
+        </div>
+      </div>
 
-    <p v-if="failed" class="ui-empty inventory-empty" role="alert"><strong>Your saved items could not be read</strong><button type="button" class="ui-button" @click="read">Try again</button></p>
-    <p v-else-if="saved === null" class="ui-empty inventory-empty" role="status">Reading your saved items…</p>
-    <p v-else-if="!hasData" class="ui-empty inventory-empty" role="status"><strong>No items saved yet</strong><span v-if="saving === 'on'">Items appear a few seconds after a character enters an outpost or explorable area. Log in with each character once to see them all.</span><span v-else-if="saving !== 'off'">{{ NOT_SAVING[saving] }}</span><button v-else type="button" class="ui-button" @click="turnOn">Turn on saving</button></p>
-    <p v-else-if="shown.length === 0" class="ui-empty inventory-empty" role="status"><strong>No match</strong><span>No saved item matches this search and these filters.</span></p>
-    <div v-else id="inventory-grid" ref="grid" class="inventory-grid ui-scroll" role="listbox" aria-label="Items" tabindex="0" :aria-activedescendant="selectedIndex >= 0 ? `inventory-tile-${selectedIndex}` : undefined"
-      @pointermove="onPointer" @pointerleave="hovered = null" @scroll.passive="hovered = null" @focus="keyboard = hovered === null">
-      <div v-for="(tile, index) in shown" :id="`inventory-tile-${index}`" :key="tile.id" :data-tile="tile.id" :data-rarity="rarityBorders ? tile.item.rarity ?? undefined : undefined" :data-active="keyboard && tile.id === selected ? '' : undefined" class="inventory-tile" role="option" :aria-selected="tile.id === selected" :aria-label="tileLabel(tile)" @click="choose(tile.id)">
-        <img v-if="pictureOf(tile) !== null && !missing.has(pictureOf(tile)!)" :src="pictureOf(tile)!" alt="" loading="lazy" draggable="false" @error="pictureMissing(pictureOf(tile))">
-        <span v-else class="inventory-symbol" aria-hidden="true">{{ initials(tile) }}</span>
-        <span v-if="tile.quantity > 1" class="inventory-count" aria-hidden="true">{{ quantityText(tile.quantity) }}</span>
+      <div ref="results" class="inventory-results">
+        <p v-if="failed" class="ui-empty inventory-empty" role="alert"><strong>Your saved items could not be read</strong><button type="button" class="ui-button" @click="read">Try again</button></p>
+        <p v-else-if="saved === null" class="ui-empty inventory-empty" role="status">Reading your saved items…</p>
+        <p v-else-if="!hasData" class="ui-empty inventory-empty" role="status"><strong>No items saved yet</strong><span v-if="saving === 'on'">Items appear a few seconds after a character enters an outpost or explorable area. Log in with each character once to see them all.</span><span v-else-if="saving !== 'off'">{{ NOT_SAVING[saving] }}</span><button v-else type="button" class="ui-button" @click="turnOn">Turn on saving</button></p>
+        <p v-else-if="shown.length === 0" class="ui-empty inventory-empty" role="status"><strong>No match</strong><span>No saved item matches this search and these filters.</span></p>
+        <div v-else id="inventory-grid" ref="grid" class="inventory-grid ui-scroll" role="listbox" aria-label="Items" tabindex="0" :aria-activedescendant="selectedIndex >= 0 ? `inventory-tile-${selectedIndex}` : undefined"
+          @pointermove="onPointer" @pointerleave="hovered = null" @scroll.passive="hovered = null" @focus="onGridFocus">
+          <div v-for="(tile, index) in shown" :id="`inventory-tile-${index}`" :key="tile.id" :data-tile="tile.id" :data-rarity="rarityBorders ? tile.item.rarity ?? undefined : undefined" :data-active="keyboard && tile.id === selected ? '' : undefined" class="inventory-tile" role="option" :aria-selected="tile.id === selected" :aria-label="tileLabel(tile)" @click="choose(tile.id)">
+            <img v-if="pictureOf(tile) !== null && !missing.has(pictureOf(tile)!)" :src="pictureOf(tile)!" alt="" loading="lazy" draggable="false" @error="pictureMissing(pictureOf(tile))">
+            <span v-else class="inventory-symbol" aria-hidden="true">{{ initials(tile) }}</span>
+            <span v-if="tile.quantity > 1" class="inventory-count" aria-hidden="true">{{ quantityText(tile.quantity) }}</span>
+          </div>
+        </div>
+
       </div>
     </div>
 

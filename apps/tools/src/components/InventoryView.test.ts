@@ -29,9 +29,92 @@ function view(input: Readonly<{ empty?: boolean; saving?: InventorySaving; resum
     labels: () => wrapper.findAll("[data-tile]").map((tile) => tile.attributes("aria-label")) };
 }
 
-afterEach(() => { document.body.replaceChildren(); });
+/** Gives the page a size, as the Hub window does. */
+function sizedView(size: Readonly<{ width: number; height: number }>) {
+  let report: (size: Readonly<{ width: number; height: number }>) => void = () => {};
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(changed: (entries: readonly { contentRect: typeof size }[]) => void) { report = (contentRect) => changed([{ contentRect }]); }
+    observe() { report(size); }
+    disconnect() {}
+  });
+  const page = view();
+  const button = () => page.wrapper.get<HTMLButtonElement>(".inventory-filters-button");
+  return { ...page, button, open: () => button().attributes("aria-expanded"),
+    resize: async (next: typeof size) => { report(next); await flushPromises(); } };
+}
+const NORMAL = { width: 700, height: 420 };
+const SMALLEST = { width: 304, height: 260 };
+
+afterEach(() => { document.body.replaceChildren(); window.localStorage.clear(); vi.unstubAllGlobals(); });
 
 describe("InventoryView", () => {
+  it("folds the filters with one button and remembers it for the next visit", async () => {
+    const page = sizedView(NORMAL);
+    await flushPromises();
+    expect(page.open()).toBe("true");
+    await page.wrapper.get("input").setValue("iron");
+    await page.wrapper.get("input").trigger("keydown", { key: "ArrowDown" });
+    expect(page.open()).toBe("true");
+    await page.button().trigger("click");
+    expect(page.open()).toBe("false");
+    page.wrapper.unmount();
+
+    const next = sizedView(NORMAL);
+    await flushPromises();
+    expect(next.open()).toBe("false");
+    await next.button().trigger("click");
+    expect(next.open()).toBe("true");
+  });
+
+  it("counts each kind of filter in use on the button", async () => {
+    const page = sizedView(NORMAL);
+    await flushPromises();
+    expect(page.button().text()).toBe("Filters");
+    await page.wrapper.findAll("select")[2]!.setValue("weapon");
+    for (const name of ["Rare", "Unique"]) await page.wrapper.findAll(".inventory-rarities button").find((button) => button.text() === name)!.trigger("click");
+    expect(page.button().text()).toBe("Filters2 active");
+    await page.wrapper.findAll("button").find((button) => button.text() === "Reset filters")!.trigger("click");
+    expect(page.button().text()).toBe("Filters");
+  });
+
+  it("keeps the filters of a small page closed until asked, and closes them on the way to the items", async () => {
+    const page = sizedView(SMALLEST);
+    await flushPromises();
+    const input = page.wrapper.get("input");
+    const reopen = async () => { await page.button().trigger("click"); expect(page.open()).toBe("true"); };
+    expect(page.open()).toBe("false");
+
+    await reopen();
+    await page.wrapper.findAll("select")[0]!.trigger("keydown", { key: "Escape" });
+    expect(page.open()).toBe("false");
+    expect(document.activeElement).toBe(page.button().element);
+    expect(page.back).not.toHaveBeenCalled();
+    await page.button().trigger("keydown", { key: "Escape" });
+    expect(page.back).toHaveBeenCalledTimes(1);
+
+    await reopen();
+    await input.setValue("iron");
+    expect(page.open()).toBe("false");
+    await reopen();
+    await input.trigger("keydown", { key: "ArrowDown" });
+    expect(page.open()).toBe("false");
+    await reopen();
+    await page.wrapper.get(".inventory-grid").trigger("focus");
+    expect(page.open()).toBe("false");
+  });
+
+  it("keeps the fold of the normal size apart from the panel of a small page", async () => {
+    const page = sizedView(NORMAL);
+    await flushPromises();
+    await page.resize(SMALLEST);
+    expect(page.open()).toBe("false");
+    await page.button().trigger("click");
+    await page.resize(NORMAL);
+    expect(page.open()).toBe("true");
+    await page.resize(SMALLEST);
+    expect(page.open()).toBe("false");
+  });
+
   it("merges stacks, searches and filters by character and place", async () => {
     const page = view();
     await flushPromises();
