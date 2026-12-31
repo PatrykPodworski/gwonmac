@@ -7,8 +7,8 @@
 .inventory-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-2); padding: var(--ui-space-3) var(--ui-space-4) 0; }
 .inventory-filters .ui-select { max-width: 190px; }
 .inventory-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-2); padding: var(--ui-space-1) var(--ui-space-4) 0; }
-.inventory-rarities { display: flex; flex-wrap: wrap; gap: var(--ui-space-1); }
-.inventory-rarities button {
+.inventory-toggles { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-1); }
+.inventory-toggles button {
   min-height: var(--ui-control-height);
   padding: 0 var(--ui-space-2);
   border: 1px solid var(--ui-line-soft);
@@ -18,9 +18,10 @@
   font: var(--ui-font-size-sm) / var(--ui-line-height) var(--ui-font);
   cursor: pointer;
 }
-.inventory-rarities button:hover { background: var(--ui-hover); }
-.inventory-rarities button[aria-pressed="true"] { border-color: currentColor; background: var(--ui-selection-fill); }
-.inventory-rarities button:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
+.inventory-toggles button:hover { background: var(--ui-hover); }
+.inventory-toggles button[aria-pressed="true"] { border-color: currentColor; background: var(--ui-selection-fill); }
+.inventory-toggles button:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
+.inventory-requirements span { color: var(--ui-text-muted); font-size: var(--ui-font-size-sm); }
 .inventory-summary { flex: 1 1 90px; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ui-text-muted); font-size: var(--ui-font-size-sm); font-variant-numeric: tabular-nums; }
 
 .inventory-gold { position: relative; flex: none; margin-inline-start: auto; }

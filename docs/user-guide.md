@@ -148,7 +148,11 @@ loaded it. Press **Command-I**, type `/inv` in chat, or open Hub and choose
 The line around an item shows its rarity; turn off **Show rarity borders** in the
 same place to hide the colours.
 Search by name, attribute, property or profession, or filter by character, place,
-type and one or more rarities. **Reset filters** clears the filters and keeps the
+type and one or more rarities. For all weapons or one weapon type, offhands and
+shields included, **Requires** filters by the attribute level an item needs: choose
+one or more values, or **None** for weapons without a requirement. When the weapons
+need different attributes, a list also filters by attribute. A new type clears both.
+**Reset filters** clears the filters and keeps the
 search. Characters that cannot share items with the rest have a list
 of their own: Pre-Searing, Melandru's Accord (**Accord**), and Accord characters
 still in Pre-Searing. A list appears only while it has a character. In Hub, type

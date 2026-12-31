@@ -168,10 +168,10 @@ export function createInventoryPage(input: Readonly<{
     const words = term.split(" ");
     const rank = (tile: InventoryTile) => ITEM_GROUPS.indexOf(tile.group)
       + (words.every((word) => normaliseHubQuery(tile.item.name).includes(word)) ? 0 : ITEM_GROUPS.length);
-    const found = [...filterInventory(tiles, { query: text, owner: null, place: null, type: null, rarities: [], group: null }, ownerName)]
+    const found = [...filterInventory(tiles, { query: text, owner: null, place: null, type: null, rarities: [], requirements: [], attribute: null, group: null }, ownerName)]
       .sort((a, b) => rank(a) - rank(b));
     const start = (tile: InventoryTile): InventoryViewResume =>
-      ({ query: text, owner: null, place: null, type: null, rarities: [], group: tile.group, selected: tile.id, scroll: 0 });
+      ({ query: text, owner: null, place: null, type: null, rarities: [], requirements: [], attribute: null, group: tile.group, selected: tile.id, scroll: 0 });
     const rows = found.slice(0, ITEMS_SHOWN).map((tile): HubRow => {
       const { item, group, quantity, places } = tile;
       const holders = [...new Set(places.map(({ owner, bag }) => owner === null ? bagName(bag) : ownerName(owner)))];

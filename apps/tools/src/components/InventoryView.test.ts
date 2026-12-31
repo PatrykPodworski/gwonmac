@@ -93,6 +93,92 @@ describe("InventoryView", () => {
     expect(document.activeElement).toBe(page.wrapper.get("input").element);
   });
 
+  describe("requirement filter", () => {
+    const LONG = "A Shield Whose Very Long Name Does Not Fit On One Line";
+    async function open(input: Parameters<typeof view>[0] = {}) {
+      const page = view(input);
+      await flushPromises();
+      const select = (name: string) => page.wrapper.findAll("label").find((label) => label.find("span").exists() && label.get("span").text() === name)?.get("select");
+      const values = () => page.wrapper.findAll(".inventory-requirements button");
+      return { ...page, values: () => values().map((button) => button.text()), attribute: () => select("Attribute"),
+        pressed: () => values().filter((button) => button.attributes("aria-pressed") === "true").map((button) => button.text()),
+        type: (value: string) => select("Type")!.setValue(value),
+        press: (name: string) => values().find((button) => button.text() === name)!.trigger("click") };
+    }
+
+    it("shows the shields that need the chosen value and attribute", async () => {
+      const page = await open();
+      await page.type("24");
+      expect(page.values()).toEqual(["9", "12", "None"]);
+      expect(page.attribute()!.findAll("option").map((option) => option.text())).toEqual(["All attributes", "Strength", "Tactics"]);
+      await page.press("9");
+      expect(page.labels()).toEqual(["Strength Shield 9", "Tactics Shield 9"]);
+      await page.attribute()!.setValue("Tactics");
+      expect(page.labels()).toEqual(["Tactics Shield 9"]);
+      await page.press("12");
+      expect(page.labels()).toEqual(["Tactics Shield 12", "Tactics Shield 9"]);
+      await page.attribute()!.setValue("");
+      await page.press("9");
+      await page.press("12");
+      await page.press("None");
+      expect(page.labels()).toEqual([LONG]);
+    });
+
+    it("offers what the chosen type has, whatever the other filters are", async () => {
+      const page = await open();
+      expect(page.values()).toEqual([]);
+      await page.type("27");
+      expect([page.values(), page.attribute()]).toEqual([["9"], undefined]);
+      await page.type("weapon");
+      await page.wrapper.get("input").setValue("no such item");
+      await page.wrapper.get(".inventory-rarities [data-rarity=unique]").trigger("click");
+      expect(page.values()).toEqual(["9", "12", "None"]);
+      expect(page.attribute()!.findAll("option")).toHaveLength(6);
+      await page.type("armor");
+      expect([page.values(), page.attribute()]).toEqual([[], undefined]);
+    });
+
+    it("clears with every change of the type and with the reset", async () => {
+      const page = await open();
+      const choose = async () => {
+        await page.type("24");
+        await page.press("9");
+        await page.attribute()!.setValue("Tactics");
+      };
+      await choose();
+      await page.type("weapon");
+      expect(page.pressed()).toEqual([]);
+      expect((page.attribute()!.element as HTMLSelectElement).value).toBe("");
+      expect(page.labels()).toContain("Chaos Axe");
+      await choose();
+      await page.type("armor");
+      expect(page.labels()).toEqual(["Woven Vestments"]);
+      await choose();
+      await page.wrapper.findAll("button").find((button) => button.text() === "Reset filters")!.trigger("click");
+      await page.type("24");
+      expect(page.pressed()).toEqual([]);
+      expect(page.labels()).toHaveLength(4);
+    });
+
+    it("ignores a value and an attribute that the group of characters does not offer", async () => {
+      const page = await open();
+      await page.type("weapon");
+      await page.press("12");
+      await page.attribute()!.setValue("Tactics");
+      expect(page.labels()).toEqual(["Tactics Shield 12"]);
+      await page.wrapper.findAll(".ui-segment button")[2]!.trigger("click");
+      expect(page.values()).toEqual(["None"]);
+      expect(page.labels()).toEqual(["Fiery Dragon Sword"]);
+    });
+
+    it("comes back with the page", async () => {
+      const page = await open({ resume: { query: "", owner: null, place: null, type: 24, rarities: [], requirements: [9], attribute: "Tactics", group: "world", selected: null, scroll: 0 } });
+      expect(page.labels()).toEqual(["Tactics Shield 9"]);
+      page.wrapper.unmount();
+      expect(page.remember).toHaveBeenCalledWith(expect.objectContaining({ type: 24, requirements: [9], attribute: "Tactics" }));
+    });
+  });
+
   it("keeps each group of characters in a list of its own", async () => {
     const page = view();
     await flushPromises();
@@ -183,7 +269,7 @@ describe("InventoryView", () => {
     await page.run("Copy all as JSON");
     const [shown, all] = page.copied.map((text) => JSON.parse(text) as { items: { name: string }[] });
     expect(shown!.items.map(({ name }) => name)).toEqual(["Salvage Kit"]);
-    expect(all!.items).toHaveLength(72);
+    expect(all!.items).toHaveLength(75);
   });
 
   it("offers to turn saving on and to delete, and reads again after a save", async () => {
@@ -231,7 +317,7 @@ describe("InventoryView", () => {
   });
 
   it("clears the search on Escape, then goes back, and remembers its state", async () => {
-    const page = view({ resume: { query: "bones", owner: null, place: "storage", type: null, rarities: [], group: "world", selected: null, scroll: 0 } });
+    const page = view({ resume: { query: "bones", owner: null, place: "storage", type: null, rarities: [], requirements: [], attribute: null, group: "world", selected: null, scroll: 0 } });
     await flushPromises();
     expect(page.labels()).toEqual(["Bones, 170"]);
     await page.wrapper.get("input").trigger("keydown", { key: "Escape" });

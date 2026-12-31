@@ -9,8 +9,8 @@ import { listIndexAfter, listKeyStep, listPage } from "../../../../src/shared/ui
 import { isHubBackKey } from "../../../../src/shared/keyboard-shortcuts";
 import { ITEM_PICTURE_ROUTE } from "../../../../src/shared/contracts";
 import {
-  ITEM_GROUP_NAMES, bagName, characterGroup, characterNames, filterInventory, goldTotal, inventoryGold, inventoryHasData, inventoryJson, inventoryTiles, itemDyes, itemTypeName, kindTypes, professionName, savedGroups,
-  type InventoryDocument, type InventoryPlaceFilter, type InventoryTile, type ItemGroup, type ItemKind, type ItemRarity,
+  ITEM_GROUP_NAMES, bagName, characterGroup, characterNames, filterInventory, goldTotal, inventoryGold, inventoryHasData, inventoryJson, inventoryTiles, itemDyes, itemTypeName, kindTypes, professionName, requirementChoices, savedGroups,
+  type InventoryDocument, type InventoryPlaceFilter, type InventoryTile, type ItemGroup, type ItemKind, type ItemRarity, type RequirementLevel,
 } from "../../../../src/shared/inventory";
 import type { InventorySaving, InventoryViewOptions } from "../../../../src/shared/inventory-view";
 import MoneyAmount from "./MoneyAmount.vue";
@@ -52,6 +52,8 @@ const owner = ref(resume?.owner ?? "");
 const place = ref<InventoryPlaceFilter | "">(resume?.place ?? "");
 const type = ref<ItemKind | number | "">(resume?.type ?? "");
 const rarities = ref<readonly ItemRarity[]>(resume?.rarities ?? []);
+const chosenRequirements = ref<readonly RequirementLevel[]>(resume?.requirements ?? []);
+const chosenAttribute = ref(resume?.attribute ?? "");
 const chosenGroup = ref<ItemGroup>(resume?.group ?? "world");
 const selected = ref<string | null>(resume?.selected ?? null);
 const hovered = ref<string | null>(null);
@@ -96,8 +98,22 @@ const where = computed(() => ({
   // Storage belongs to every character, so the character filter does not hide it there.
   owner: place.value === "storage" ? null : owner.value || null, place: place.value || null, group: group.value,
 }));
+const choices = computed(() => requirementChoices(tiles.value, type.value === "" ? null : type.value, group.value));
+/** One attribute is no choice. */
+const attributes = computed(() => choices.value.attributes.length > 1 ? choices.value.attributes : []);
+/** A choice that the page does not offer now, such as in another group, has no effect. */
+const requirements = computed(() => chosenRequirements.value.filter((level) => choices.value.levels.includes(level)));
+const attribute = computed({
+  get: () => attributes.value.includes(chosenAttribute.value) ? chosenAttribute.value : "",
+  set: (next) => { chosenAttribute.value = next; },
+});
+watch(type, () => {
+  chosenRequirements.value = [];
+  chosenAttribute.value = "";
+}, { flush: "sync" });
 const shown = computed(() => filterInventory(tiles.value, {
   ...where.value, query: query.value, type: type.value === "" ? null : type.value, rarities: rarities.value,
+  requirements: requirements.value, attribute: attribute.value || null,
 }, ownerName));
 /** Gold is no item: only the choice of character, place and group applies to it. */
 const gold = computed(() => saved.value === null ? [] : inventoryGold(saved.value, where.value));
@@ -120,6 +136,9 @@ function chooseGroup(next: ItemGroup): void {
 }
 function toggleRarity(id: ItemRarity): void {
   rarities.value = rarities.value.includes(id) ? rarities.value.filter((each) => each !== id) : [...rarities.value, id];
+}
+function toggleRequirement(level: RequirementLevel): void {
+  chosenRequirements.value = requirements.value.includes(level) ? requirements.value.filter((each) => each !== level) : [...requirements.value, level];
 }
 const selectedIndex = computed(() => shown.value.findIndex((tile) => tile.id === selected.value));
 watch(shown, (next) => {
@@ -266,7 +285,8 @@ onBeforeUnmount(() => {
   reading += 1;
   props.options.onRemember({
     query: query.value, owner: owner.value || null, place: place.value || null,
-    type: type.value === "" ? null : type.value, rarities: rarities.value, group: group.value ?? chosenGroup.value, selected: selected.value, scroll: grid.value?.scrollTop ?? 0,
+    type: type.value === "" ? null : type.value, rarities: rarities.value,
+    requirements: chosenRequirements.value, attribute: chosenAttribute.value || null, group: group.value ?? chosenGroup.value, selected: selected.value, scroll: grid.value?.scrollTop ?? 0,
   });
   props.options.footer.secondary(null);
 });
@@ -300,13 +320,21 @@ onBeforeUnmount(() => {
           <option v-else :value="group.id">{{ group.label }}</option>
         </template>
       </select></label>
+      <label v-if="attributes.length > 0"><span class="ui-sr-only">Attribute</span><select v-model="attribute" class="ui-select">
+        <option value="">All attributes</option>
+        <option v-for="each in attributes" :key="each" :value="each">{{ each }}</option>
+      </select></label>
       <div v-if="groups.length > 1" class="ui-segment" role="group" aria-label="Group of characters">
         <button v-for="id in groups" :key="id" type="button" :aria-pressed="id === group" @click="chooseGroup(id)">{{ ITEM_GROUP_NAMES[id] }}</button>
       </div>
     </div>
     <div v-if="hasData" class="inventory-status">
-      <div class="inventory-rarities" role="group" aria-label="Rarity">
+      <div class="inventory-toggles inventory-rarities" role="group" aria-label="Rarity">
         <button v-for="[id, label] in RARITIES" :key="id" type="button" :data-rarity="id" :aria-pressed="rarities.includes(id)" @click="toggleRarity(id)">{{ label }}</button>
+      </div>
+      <div v-if="choices.levels.length > 0" class="inventory-toggles inventory-requirements" role="group" aria-labelledby="inventory-requirements-label">
+        <span id="inventory-requirements-label">Requires</span>
+        <button v-for="level in choices.levels" :key="level ?? 'none'" type="button" :aria-pressed="requirements.includes(level)" @click="toggleRequirement(level)">{{ level ?? "None" }}</button>
       </div>
       <button v-if="hasFilters" type="button" class="ui-button" @click="resetFilters">Reset filters</button>
       <span class="inventory-summary">{{ summary }}</span>
