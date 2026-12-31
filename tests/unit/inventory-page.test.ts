@@ -29,6 +29,9 @@ let page: ReturnType<typeof createInventoryPage>;
 let source: HubSource;
 let recording: "on" | "failing" | "unavailable";
 let view: View | null = null;
+let playing: string | null;
+let characterChanged = () => {};
+const play = (key: string | null) => { playing = key; characterChanged(); };
 const opened: InventoryViewOptions[] = [];
 const task = { live: () => true, progress() {}, done() {} };
 
@@ -36,11 +39,13 @@ beforeEach(async () => {
   const names = new Map([["0000000000000001", "Test Monk"]]);
   Object.defineProperty(globalThis, "window", { configurable: true, value: Object.assign(new EventTarget(), {
     gwToolsSettings: () => ({ gwonmacTools: true, inventoryEnabled: true }),
-    gwCharacterList: { state: { status: "ready", characters: [...names].map(([characterKey, name]) => ({ characterKey, name })) } },
+    gwCharacterList: { subscribe: () => () => {}, state: { status: "ready", characters: [...names].map(([characterKey, name]) => ({ characterKey, name })) } },
   }) });
   recording = "on";
+  playing = "0000000000000001";
   page = createInventoryPage({
     recording: () => recording,
+    player: { key: () => playing, subscribe: (listener) => { characterChanged = listener; return () => { characterChanged = () => {}; }; } },
     hub: { attach: (next: HubSource) => { source = next; return () => {}; }, showView: (_title: string, next: View) => { view = next; },
       direct: (_destination: string, open: () => void) => open() } as unknown as Input["hub"],
     native: { inventory: { get: async () => document } } as unknown as Input["native"],
@@ -60,6 +65,10 @@ afterEach(() => {
 const titles = (query: string) => source.search(query).map(({ title }) => title);
 async function open(row: HubRow): Promise<InventoryViewOptions> {
   void row.navigate!(task);
+  return mountOpened();
+}
+/** Mounts the page that is open in the Hub: a new one, or again as Back does. */
+async function mountOpened(): Promise<InventoryViewOptions> {
   const element = () => ({ append() {}, remove() {}, setAttribute() {}, focus() {} });
   view!({ ...element(), ownerDocument: { createElement: element } } as unknown as HTMLElement, () => {}, { primary() {}, secondary() {}, openActions() {} });
   await new Promise((resolve) => setImmediate(resolve));
@@ -106,5 +115,41 @@ describe("Hub item search", () => {
     assert.equal(claimed(), true);
     page.dispose();
     assert.equal(claimed(), false);
+  });
+});
+
+describe("Inventory world", () => {
+  const openPlain = () => open(source.lookup!("inventory")!);
+
+  it("keeps a picked world on every later page until the character changes", async () => {
+    const { host } = await openPlain();
+    host.pickGroup("accord");
+    assert.equal((await openPlain()).host.pickedGroup(), "accord");
+    // A map load has no character, and the same one comes back.
+    play(null);
+    play("0000000000000001");
+    assert.deepEqual([host.currentCharacter(), host.pickedGroup()], ["0000000000000001", "accord"]);
+    play("0000000000000002");
+    assert.deepEqual([host.currentCharacter(), host.pickedGroup()], ["0000000000000002", null]);
+    play("0000000000000001");
+    assert.equal(host.pickedGroup(), null);
+  });
+
+  it("tells an open page about the new character", async () => {
+    const { host } = await openPlain();
+    const seen: (string | null)[] = [];
+    host.subscribe(() => { seen.push(host.currentCharacter()); });
+    play("0000000000000003");
+    play(null);
+    assert.deepEqual(seen, ["0000000000000003"]);
+  });
+
+  it("keeps the world of a found item on the way back, until the character changes", async () => {
+    const { onRemember, resume } = await open(source.search("item Iron")[2]!);
+    onRemember({ ...resume!, scroll: 40 });
+    assert.deepEqual((({ group, scroll }) => [group, scroll])((await mountOpened()).resume!), ["accord", 40]);
+    onRemember({ ...resume!, scroll: 40 });
+    play("0000000000000002");
+    assert.deepEqual((({ group, scroll }) => [group, scroll])((await mountOpened()).resume!), [null, 40]);
   });
 });

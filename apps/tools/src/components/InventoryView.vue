@@ -52,7 +52,10 @@ const owner = ref(resume?.owner ?? "");
 const place = ref<InventoryPlaceFilter | "">(resume?.place ?? "");
 const type = ref<ItemKind | number | "">(resume?.type ?? "");
 const rarities = ref<readonly ItemRarity[]>(resume?.rarities ?? []);
-const chosenGroup = ref<ItemGroup>(resume?.group ?? "world");
+const character = ref(host.currentCharacter());
+const pickedGroup = ref(host.pickedGroup());
+/** The world of an item from a search goes before the player's pick, on this page only. */
+const openedGroup = ref<ItemGroup | null>(resume?.group ?? null);
 const selected = ref<string | null>(resume?.selected ?? null);
 const hovered = ref<string | null>(null);
 /** The selected tile shows its line and tooltip only while the keyboard moves the selection: the pointer has no use for it. */
@@ -78,18 +81,30 @@ const unsubscribe = host.subscribe(() => {
   saving.value = host.saving();
   rarityBorders.value = host.rarityBorders();
   known.value = host.characterNames();
+  if (character.value !== host.currentCharacter()) openedGroup.value = null;
+  character.value = host.currentCharacter();
+  pickedGroup.value = host.pickedGroup();
   void read();
 });
 
 const ownerName = (key: string | null) => key === null ? STORAGE : names.value.get(key) ?? "Character";
 const groups = computed(() => saved.value === null ? [] : savedGroups(saved.value));
 /** Always a group with a character; null while nothing is saved. */
-const group = computed<ItemGroup | null>(() => groups.value.includes(chosenGroup.value) ? chosenGroup.value : groups.value[0] ?? null);
+const group = computed<ItemGroup | null>(() => {
+  const playing = saved.value?.characters[character.value ?? ""];
+  return [openedGroup.value, pickedGroup.value, playing ? characterGroup(playing) : null]
+    .find((each) => each !== null && groups.value.includes(each)) ?? groups.value[0] ?? null;
+});
 const places = computed(() => PLACES.filter(([id]) => id !== "storage" || group.value === "world"));
 const owners = computed(() => Object.entries(saved.value?.characters ?? {})
   .filter(([, snapshot]) => characterGroup(snapshot) === group.value)
   .map(([key, snapshot]) => ({ key, name: ownerName(key), seenAt: snapshot.seenAt }))
   .sort((a, b) => a.name.localeCompare(b.name)));
+/** The world also changes with the character, and then a filter of the old world matches nothing. */
+watch(group, () => {
+  if (!owners.value.some(({ key }) => key === owner.value)) owner.value = "";
+  if (!places.value.some(([id]) => id === place.value)) place.value = "";
+});
 const hasData = computed(() => saved.value !== null && inventoryHasData(saved.value));
 const tiles = computed(() => saved.value === null ? [] : inventoryTiles(saved.value));
 const where = computed(() => ({
@@ -114,7 +129,9 @@ function resetFilters(): void {
   input.value?.focus();
 }
 function chooseGroup(next: ItemGroup): void {
-  chosenGroup.value = next;
+  host.pickGroup(next);
+  pickedGroup.value = next;
+  openedGroup.value = null;
   owner.value = "";
   place.value = "";
 }
@@ -266,7 +283,7 @@ onBeforeUnmount(() => {
   reading += 1;
   props.options.onRemember({
     query: query.value, owner: owner.value || null, place: place.value || null,
-    type: type.value === "" ? null : type.value, rarities: rarities.value, group: group.value ?? chosenGroup.value, selected: selected.value, scroll: grid.value?.scrollTop ?? 0,
+    type: type.value === "" ? null : type.value, rarities: rarities.value, group: openedGroup.value, selected: selected.value, scroll: grid.value?.scrollTop ?? 0,
   });
   props.options.footer.secondary(null);
 });

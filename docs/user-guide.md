@@ -151,7 +151,9 @@ Search by name, attribute, property or profession, or filter by character, place
 type and one or more rarities. **Reset filters** clears the filters and keeps the
 search. Characters that cannot share items with the rest have a list
 of their own: Pre-Searing, Melandru's Accord (**Accord**), and Accord characters
-still in Pre-Searing. A list appears only while it has a character. In Hub, type
+still in Pre-Searing. A list appears only while it has a character. The page starts
+on the list of the character you play, or on **World** while that character has no
+saved items. A list you choose by hand stays until you change the character. In Hub, type
 `item` and a name or attribute, such as `item iron`, to see matching items from
 every list and who holds them; Enter opens the item in Inventory. `items`, `inv`
 and `inventory` work too. Point at an item,

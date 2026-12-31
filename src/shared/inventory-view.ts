@@ -23,13 +23,20 @@ export type InventoryViewHost = Readonly<{
   askClear(): void;
   /** The names this game session knows, by character key. The saved file has none. */
   characterNames(): ReadonlyMap<string, string>;
+  /** The key of the character that plays, or of the last one that did. Null until one is known. */
+  currentCharacter(): string | null;
+  /** The world the player picked by hand. It lasts until the character changes. */
+  pickedGroup(): ItemGroup | null;
+  pickGroup(group: ItemGroup): void;
   copy(text: string): Promise<void>;
-  /** Called after a save, a change of the setting, and when names arrive. */
+  /** Called after a save, a change of the setting or the character, and when names arrive. */
   subscribe(listener: () => void): () => void;
 }>;
 export type InventoryViewResume = Readonly<{
   query: string; owner: string | null; place: InventoryPlaceFilter | null;
-  type: ItemKind | number | null; rarities: readonly ItemRarity[]; group: ItemGroup; selected: string | null; scroll: number;
+  type: ItemKind | number | null; rarities: readonly ItemRarity[];
+  /** The world of the item that a search opened. Null follows the player's pick, then the character. */
+  group: ItemGroup | null; selected: string | null; scroll: number;
 }>;
 export type InventoryViewOptions = Readonly<{
   host: InventoryViewHost;

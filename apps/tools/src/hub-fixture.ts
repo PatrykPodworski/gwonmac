@@ -157,6 +157,7 @@ export function mountHubFixture(target: HTMLElement) {
   // The controller's refusals and explorable confirmation, without its native selector.
   let characterAction: CharacterSwitchActionState = { status: 'idle' };
   let pendingCharacter: string | null = null;
+  let playing = params.get('playing') ?? 'monk';
   const switchFailure = params.get('switch-fail') as CharacterSwitchFailureCode | null;
   const characterListeners = new Set<() => void>();
   const publishCharacter = (next: CharacterSwitchActionState) => { characterAction = next; for (const listener of [...characterListeners]) listener(); };
@@ -171,7 +172,7 @@ export function mountHubFixture(target: HTMLElement) {
       pendingCharacter = null; record(`Character ${key}`); publishCharacter({ status: 'switching', stage: 'logout' });
       setTimeout(() => publishCharacter({ status: 'failed', code: switchFailure, retryable: true }), Number(params.get('switch-ms')) || 1000);
     }
-    else { pendingCharacter = null; record(`Character ${key}`); hub.close(); publishCharacter({ status: 'idle' }); }
+    else { pendingCharacter = null; record(`Character ${key}`); hub.close(); playing = key; publishCharacter({ status: 'idle' }); }
   };
   const characterList: CharacterSwitchSource['characters'] = { status: 'ready', sequence: 1, selectedIndex: 0, characters: [
     { name: 'Fixture Monk', characterKey: 'monk', primaryProfession: 3, secondaryProfession: 0, characterType: 'roleplaying', campaign: 1, level: 20, mapId: 449 },
@@ -238,12 +239,13 @@ export function mountHubFixture(target: HTMLElement) {
   const travelLoadMs = Number(params.get('travel-load-ms')) || 0;
   if (travelLoadMs) setTimeout(() => hub.attach(travel.source), travelLoadMs); else hub.attach(travel.source);
   // `?inventory=` shows saved items ("saved"), saving with none yet ("empty") saved items with saving off ("off"),
-  // or saved items that get no new ones ("failing", "unavailable").
+  // or saved items that get no new ones ("failing", "unavailable"). `?playing=` names the character that plays first.
   const inventoryState = params.get('inventory');
   if (inventoryState) {
     settings = { ...settings, inventoryEnabled: inventoryState !== 'off' };
     let document = inventoryFixture(inventoryState === 'empty');
-    createInventoryPage({ hub, recording: () => inventoryState === 'failing' || inventoryState === 'unavailable' ? inventoryState : 'on', load: async () => mountInventory, native: { ...window.gwNative, hubSettings,
+    createInventoryPage({ hub, recording: () => inventoryState === 'failing' || inventoryState === 'unavailable' ? inventoryState : 'on', load: async () => mountInventory,
+      player: { key: () => playing, subscribe: listener => characterSource.subscribe(listener) }, native: { ...window.gwNative, hubSettings,
       inventory: { get: async () => document, record: async () => {}, clear: async () => { record('INVENTORY.CLEAR'); document = inventoryFixture(true); },
         copy: async (text: string) => { target.dataset.copied = text; } },
     } as Parameters<typeof createInventoryPage>[0]['native'] });
