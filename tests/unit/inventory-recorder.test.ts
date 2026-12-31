@@ -208,6 +208,43 @@ describe("Inventory recorder", () => {
     assert.equal(run.calls.length, 3);
   });
 
+  it("drops the waiting reading of a removed character only, and then saves it again", async () => {
+    const other = { characterKey: "fedcba9876543210" };
+    let fail = true;
+    const run = harness(async () => { if (fail) throw new Error("offline"); });
+    run.recorder.update(ready([item(1, 0)]));
+    await run.fire();
+    run.recorder.update(ready([item(1, 1)], other));
+    run.recorder.forget("0123456789abcdef");
+    fail = false;
+    await run.fire();
+    await run.fire();
+    assert.deepEqual(run.calls.map(({ characterKey }) => characterKey[0]), ["0", "f"]);
+    const save = async (more: Partial<Ready> = {}) => { run.recorder.update(ready([item(1, more === other ? 1 : 0)], more)); await run.fire(); };
+    await save();
+    run.recorder.forget("0123456789abcdef");
+    await save();
+    await save(other);
+    assert.deepEqual(run.calls.map(({ characterKey }) => characterKey[0]), ["0", "f", "0", "0"]);
+  });
+
+  it("does not count a save that was under way when its character was removed", async () => {
+    for (const outcome of ["written", "failed"] as const) {
+      let finish = () => {};
+      const run = harness(() => new Promise((resolve, reject) => { finish = () => { if (outcome === "written") resolve(); else reject(new Error("offline")); }; }));
+      run.recorder.update(ready([item(1, 0)]));
+      await run.fire();
+      run.recorder.forget("0123456789abcdef");
+      finish();
+      await new Promise((resolve) => setImmediate(resolve));
+      // Nothing is tried again by itself.
+      assert.deepEqual([run.calls.length, run.timers.length], [1, 0]);
+      run.recorder.update(ready([item(1, 0)]));
+      await run.fire();
+      assert.equal(run.calls.length, 2);
+    }
+  });
+
   it("keeps a complete reading when the character leaves with an incomplete one", () => {
     const run = harness();
     run.recorder.update(ready([item(1, 0)]));

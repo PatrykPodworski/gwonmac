@@ -25,6 +25,7 @@ import {
 import {
   parseTravelHistoryCharacter,
   parseTravelHistoryRecord,
+  travelCharacterKey,
   type TravelCharacterKey,
   type TravelHistory,
 } from "../shared/travel-history.js";
@@ -69,6 +70,7 @@ export interface ToolsIpcContext extends TradeIpcContext {
   /** Refuses while Inventory is off; it holds the feature gate only for the write. */
   recordInventory(win: BrowserWindow, value: InventoryObservation): Promise<void>;
   clearInventory(win: BrowserWindow): Promise<void>;
+  removeInventoryCharacter(win: BrowserWindow, characterKey: TravelCharacterKey): Promise<void>;
   copyInventory(text: string): Promise<void>;
   isFeatureEnabled(feature: "buildLibrary" | "travelPalette" | "cartography" | "inventory" | "tradeChat"): boolean;
   runFeature<Value>(
@@ -139,6 +141,7 @@ export function registerToolsIpcHandlers(ctx: ToolsIpcContext): void {
     inventoryGet: channel(nothing, (win) => ctx.getInventory(win)),
     inventoryRecord: channel(one(parseInventoryObservation), (win, value) => ctx.recordInventory(win, value)),
     inventoryClear: channel(nothing, (win) => ctx.clearInventory(win)),
+    inventoryRemove: channel(one(travelCharacterKey), (win, characterKey) => ctx.removeInventoryCharacter(win, characterKey)),
     inventoryCopy: channel(one(parseInventoryCopy), (_win, text) => ctx.copyInventory(text)),
   } satisfies Record<ToolsInvokeChannel, AnyChannelDef>;
   registerChannelDefinitions(ctx.windows, handlers);

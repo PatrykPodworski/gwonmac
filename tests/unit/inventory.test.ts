@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parseItemPictureRoute } from "../../src/shared/contracts.ts";
 import {
-  characterNames, filterInventory, goldTotal, inventoryGold, inventoryJson, inventoryTiles, isStorageBag, parseInventoryCopy, parseInventoryDocument, parseInventoryObservation, savedGroups,
+  characterNames, filterInventory, goldTotal, inventoryGold, inventoryJson, inventoryTiles, isStorageBag, parseInventoryCopy, parseInventoryDocument, parseInventoryObservation, requirementChoices, savedGroups,
   type InventoryDocument, type ItemGroup, type SavedItem,
 } from "../../src/shared/inventory.ts";
 
@@ -23,7 +23,7 @@ const document: InventoryDocument = {
   },
 };
 const ownerName = (key: string | null) => key === null ? "Storage" : key === MONK ? "Test Monk" : "Test Axe";
-const all = { query: "", owner: null, place: null, type: null, rarities: [], group: null };
+const all = { query: "", owner: null, place: null, type: null, rarities: [], requirements: [], attribute: null, group: null };
 
 describe("Inventory tiles", () => {
   it("merges stacks across characters and storage, and nothing else", () => {
@@ -69,6 +69,45 @@ describe("Inventory tiles", () => {
     assert.deepEqual(names({ ...all, query: "health sword" }), ["Zodiac Sword 1"]);
     assert.deepEqual(names({ ...all, query: "test axe" }), ["Salvage Kit 1", "Salvage Kit 1"]);
     assert.deepEqual(names({ ...all, query: "nothing like this" }), []);
+  });
+
+  describe("with requirements", () => {
+    const shield = (slot: number, name: string, needs: string) => item({ bag: 8, slot, type: 24, name, details: [["basic", "Armor: 16"], ["dull", needs]] });
+    const armed: InventoryDocument = { formatVersion: 1, characters: {
+      [MONK]: { seenAt: "2026-12-28T18:00:00.000Z", preSearing: true, accord: false, gold: 0, items: [shield(0, "Early", " (Requires 1 Motivation)")] },
+    }, storage: { seenAt: "2026-12-28T17:00:00.000Z", gold: 0, items: [
+      shield(0, "A", " (Requires 12 Tactics)\nHealth +30"), shield(1, "B", " (Requires 9 Tactics)"), shield(2, "C", " (Requires 9 Strength)"), shield(3, "D", ""),
+      item({ bag: 8, slot: 4, type: 26, name: "E", details: [["basic", "Healing Prayers (Requires 10 "], ["dull", "Healing Prayers)"]] }),
+      item({ bag: 8, slot: 5, type: 8, name: "F", details: [["basic", "Requires 9 Tactics"]] }),
+    ] } };
+    const tiles = inventoryTiles(armed);
+
+    it("keeps any of the chosen values, and the chosen attribute", () => {
+      const names = (filter: Partial<Parameters<typeof filterInventory>[1]>) =>
+        filterInventory(tiles, { ...all, type: "weapon", group: "world", ...filter }, ownerName).map((tile) => tile.item.name);
+      assert.deepEqual(names({}), ["E", "A", "B", "C", "D"]);
+      assert.deepEqual(names({ requirements: [9] }), ["B", "C"]);
+      assert.deepEqual(names({ requirements: [9, 12] }), ["A", "B", "C"]);
+      assert.deepEqual(names({ requirements: [null] }), ["D"]);
+      assert.deepEqual(names({ requirements: [9, null] }), ["B", "C", "D"]);
+      assert.deepEqual(names({ attribute: "Tactics" }), ["A", "B"]);
+      assert.deepEqual(names({ requirements: [9], attribute: "Tactics" }), ["B"]);
+      assert.deepEqual(names({ requirements: [10], attribute: "Healing Prayers" }), ["E"]);
+    });
+
+    it("offers the values and attributes of weapons in one group, in order", () => {
+      assert.deepEqual(requirementChoices(tiles, "weapon", "world"), { levels: [9, 10, 12, null], attributes: ["Healing Prayers", "Strength", "Tactics"] });
+      assert.deepEqual(requirementChoices(tiles, 24, "world"), { levels: [9, 12, null], attributes: ["Strength", "Tactics"] });
+      assert.deepEqual(requirementChoices(tiles, 26, "world"), { levels: [10], attributes: ["Healing Prayers"] });
+      assert.deepEqual(requirementChoices(tiles, 24, "pre-searing"), { levels: [1], attributes: ["Motivation"] });
+      for (const type of [null, "upgrade", 8] as const) assert.deepEqual(requirementChoices(tiles, type, "world"), { levels: [], attributes: [] });
+    });
+
+    it("copies the requirement as a field of its own", () => {
+      const copied = JSON.parse(inventoryJson(filterInventory(tiles, { ...all, type: 24, group: "world" }, ownerName), [], armed, ownerName)) as { items: { name: string; requirement?: unknown }[] };
+      assert.deepEqual(copied.items.map(({ name, requirement }) => [name, requirement]), [
+        ["A", { attribute: "Tactics", level: 12 }], ["B", { attribute: "Tactics", level: 9 }], ["C", { attribute: "Strength", level: 9 }], ["D", undefined]]);
+    });
   });
 
   it("gives characters without a name different ones", () => {

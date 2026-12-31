@@ -68,8 +68,8 @@ export function createInventoryRecorder(input: Readonly<{
   /** Whose reading had each storage bag last. A waiting reading of anyone else holds an older bag. */
   const storageReaders = new Map<number, string>();
   let storageGold: number | null = null;
-  /** Raised when readings are dropped: a save from before counts for nothing and is not tried again. */
-  let generation = 0;
+  /** Whose save is under way. Null once its reading is dropped: the save counts for nothing and is not tried again. */
+  let underWay: string | null = null;
   /** Since when the current character, or the whole publication, cannot be read. */
   let unreadableSince: number | null = null;
   /** Since when the storage cannot be saved, because the Accord of the current character is unknown. */
@@ -100,7 +100,7 @@ export function createInventoryRecorder(input: Readonly<{
       if (waiting.size > 0) wait(SETTLE_MS);
       return;
     }
-    const started = generation;
+    underWay = key;
     saving = true;
     // The storage is shared: after this save an equal reading of anyone else is no longer what the file holds.
     if (observation.storage.length > 0) saved.clear();
@@ -109,7 +109,7 @@ export function createInventoryRecorder(input: Readonly<{
     let next = SETTLE_MS;
     input.record(observation).then(
       () => {
-        if (started === generation) {
+        if (underWay === key) {
           saved.set(key, content);
           unsavedSince.delete(key);
         }
@@ -117,7 +117,7 @@ export function createInventoryRecorder(input: Readonly<{
       },
       (error: unknown) => {
         input.onRefused(error instanceof Error ? error.message : "unknown");
-        if (started !== generation) return;
+        if (underWay !== key) return;
         next = RETRY_MS;
         if (waiting.has(key)) return;
         // Behind the readings that arrived since.
@@ -132,7 +132,7 @@ export function createInventoryRecorder(input: Readonly<{
   }
 
   function discard(): void {
-    generation += 1;
+    underWay = null;
     waiting.clear();
     unsavedSince.clear();
     unreadableSince = null;
@@ -179,10 +179,17 @@ export function createInventoryRecorder(input: Readonly<{
       unreadableSince = null;
       modeUnknownSince = null;
     },
-    /** The player deleted the saved items: older readings are dropped, and every character counts as new. */
-    forget(): void {
-      discard();
-      saved.clear();
+    /** The player deleted the saved items of one character, or all: older readings are dropped, and each one counts as new. */
+    forget(characterKey?: string): void {
+      if (characterKey === undefined) {
+        discard();
+        saved.clear();
+        return;
+      }
+      waiting.delete(characterKey);
+      saved.delete(characterKey);
+      unsavedSince.delete(characterKey);
+      if (underWay === characterKey) underWay = null;
     },
     /** The player turned saving off: what is not saved yet is dropped. */
     discard,
